@@ -1,0 +1,89 @@
+"""
+Flow execution runner for Django-Q2.
+
+This module provides the entry point for async flow execution.
+"""
+import logging
+
+from common.exceptions import FlowExecutionError
+from core.enums import FlowType
+from flows.engine import AutonomousSentinelFlow, DirectedSentinelFlow
+from flows.engine.base import FlowContext
+from flows.models import FlowExecution
+
+logger = logging.getLogger(__name__)
+
+
+def execute_flow(flow_execution_id: str, flow_type: str) -> dict:
+    """
+    Execute a Sentinel flow.
+
+    This is the main entry point for Django-Q2 async task execution.
+
+    Args:
+        flow_execution_id: UUID of the FlowExecution record
+        flow_type: Type of flow to execute (autonomous or directed)
+
+    Returns:
+        Dictionary with execution summary
+    """
+    logger.info(f"Starting flow execution: {flow_execution_id}")
+
+    try:
+        # Get flow execution record
+        flow_execution = FlowExecution.objects.select_related(
+            "listening_session"
+        ).get(id=flow_execution_id)
+
+    except FlowExecution.DoesNotExist:
+        logger.error(f"Flow execution not found: {flow_execution_id}")
+        return {"error": f"Flow execution {flow_execution_id} not found"}
+
+    # Initialize the appropriate flow
+    if flow_type == FlowType.AUTONOMOUS.value:
+        flow = AutonomousSentinelFlow()
+    elif flow_type == FlowType.DIRECTED.value:
+        flow = DirectedSentinelFlow()
+    else:
+        error_msg = f"Unknown flow type: {flow_type}"
+        logger.error(error_msg)
+        flow_execution.fail(error_msg)
+        return {"error": error_msg}
+
+    # Create flow context
+    context = FlowContext(
+        flow_execution_id=str(flow_execution.id),
+        listening_session_id=str(flow_execution.listening_session.id),
+        user_id=str(flow_execution.initiated_by.id) if flow_execution.initiated_by else None,
+        config=flow_execution.config or {},
+    )
+
+    try:
+        # Execute the flow
+        result_context = flow.execute(context)
+
+        logger.info(f"Flow execution completed: {flow_execution_id}")
+
+        return {
+            "status": "completed",
+            "flow_execution_id": flow_execution_id,
+            "summary": result_context.to_dict(),
+        }
+
+    except FlowExecutionError as e:
+        logger.exception(f"Flow execution failed: {e}")
+        return {
+            "status": "failed",
+            "flow_execution_id": flow_execution_id,
+            "error": str(e),
+            "step": e.step,
+        }
+
+    except Exception as e:
+        logger.exception(f"Unexpected error in flow execution: {e}")
+        flow_execution.fail(str(e), step="unknown")
+        return {
+            "status": "failed",
+            "flow_execution_id": flow_execution_id,
+            "error": str(e),
+        }

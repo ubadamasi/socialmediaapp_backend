@@ -1,0 +1,3688 @@
+openapi: 3.1.0
+info:
+  title: Project Sentinel API
+  description: |
+    Social Media and News Intelligence Platform API for monitoring Nigerian public digital discourse.
+
+    ## Overview
+    Project Sentinel provides automated intelligence gathering through:
+    - **Autonomous Sentinel Flow**: News-driven discovery that automatically identifies trending topics
+    - **Directed Sentinel Flow**: Keyword-driven monitoring for specific topics of interest
+
+    ## Authentication
+    The API uses JWT (JSON Web Token) Bearer authentication. To access protected endpoints:
+    1. Obtain tokens via `POST /api/v1/auth/token/`
+    2. Include the access token in the `Authorization` header: `Bearer <access_token>`
+    3. Refresh expired tokens via `POST /api/v1/auth/token/refresh/`
+
+    ## Rate Limiting
+    API requests are subject to rate limiting. Contact support for enterprise limits.
+
+  version: 1.0.0
+  contact:
+    name: Project Sentinel Team
+    email: support@projectsentinel.io
+  license:
+    name: Proprietary
+    url: https://projectsentinel.io/license
+
+servers:
+  - url: http://localhost:8001
+    description: Development server
+  - url: https://api.projectsentinel.io
+    description: Production server
+
+tags:
+  - name: Authentication
+    description: JWT token management and user authentication
+  - name: Users
+    description: User profile and account management
+  - name: Roles
+    description: |
+      Role and permission management. Project Sentinel uses a hierarchical role-based access control system.
+
+      **Role Hierarchy:**
+      - **Viewer** (Level 10): Read-only access to signals, posts, articles, analytics
+      - **Analyst** (Level 20): + Generate reports, trigger enrichment, export data
+      - **Operator** (Level 30): + Initiate/cancel flows, archive/activate signals, manage sessions
+      - **Administrator** (Level 40): Full access including user management and system settings
+  - name: Flows
+    description: Sentinel Flow execution and monitoring
+  - name: News
+    description: News article management
+  - name: Posts
+    description: Social media post management
+  - name: Sessions
+    description: Listening session management
+  - name: Signals
+    description: Signal detection and management
+  - name: Dashboard
+    description: Analytics, metrics, and reporting
+  - name: Reports
+    description: Report generation and management
+  - name: Analytics
+    description: Advanced analytics endpoints
+  - name: System
+    description: System monitoring and health checks
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ============================================
+  # AUTHENTICATION ENDPOINTS
+  # ============================================
+  /api/v1/auth/token/:
+    post:
+      tags:
+        - Authentication
+      summary: Obtain JWT Token Pair
+      description: |
+        Authenticate with email and password to obtain JWT access and refresh tokens.
+        The access token is used for API authorization and expires after 1 hour.
+        The refresh token can be used to obtain new access tokens.
+      operationId: obtainToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainRequest'
+            examples:
+              default:
+                summary: Standard login
+                value:
+                  email: "admin@example.com"
+                  password: "securepassword123"
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+
+  /api/v1/auth/token/refresh/:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh Access Token
+      description: Use a valid refresh token to obtain a new access token.
+      operationId: refreshToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefreshResponse'
+        '401':
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+
+  # ============================================
+  # USER MANAGEMENT ENDPOINTS
+  # ============================================
+  /api/v1/users/:
+    get:
+      tags:
+        - Users
+      summary: List All Users
+      description: Retrieve a paginated list of all admin users.
+      operationId: listUsers
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: search
+          in: query
+          description: Search by email or name
+          schema:
+            type: string
+        - name: is_active
+          in: query
+          description: Filter by active status
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags:
+        - Users
+      summary: Create New User
+      description: Create a new admin user account. Requires superuser privileges.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/users/{id}/:
+    get:
+      tags:
+        - Users
+      summary: Get User Details
+      operationId: getUser
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Users
+      summary: Update User
+      operationId: updateUser
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags:
+        - Users
+      summary: Partial Update User
+      operationId: partialUpdateUser
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Users
+      summary: Delete User
+      operationId: deleteUser
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      responses:
+        '204':
+          description: User deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/users/me/:
+    get:
+      tags:
+        - Users
+      summary: Get Current User Profile
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/users/update_profile/:
+    patch:
+      tags:
+        - Users
+      summary: Update Current User Profile
+      operationId: updateCurrentUserProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/users/change_password/:
+    post:
+      tags:
+        - Users
+      summary: Change Password
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+      responses:
+        '200':
+          description: Password changed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ============================================
+  # ROLE MANAGEMENT ENDPOINTS
+  # ============================================
+  /api/v1/roles/:
+    get:
+      tags:
+        - Roles
+      summary: List All Roles
+      description: |
+        Retrieve all available roles in the system.
+        Requires Administrator role.
+      operationId: listRoles
+      responses:
+        '200':
+          description: List of roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoleList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/roles/{id}/:
+    get:
+      tags:
+        - Roles
+      summary: Get Role Details
+      description: |
+        Retrieve detailed information about a specific role including its permissions.
+        Requires Administrator role.
+      operationId: getRole
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Role UUID
+      responses:
+        '200':
+          description: Role details with permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/roles/{id}/permissions/:
+    get:
+      tags:
+        - Roles
+      summary: Get Role Permissions
+      description: |
+        Get all permissions for a specific role as a module-action mapping.
+        Requires Administrator role.
+      operationId: getRolePermissions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Role permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                example:
+                  signals: ["view", "enrich"]
+                  reporting: ["view", "generate_report", "export"]
+
+  /api/v1/user-roles/:
+    get:
+      tags:
+        - Roles
+      summary: List User Role Assignments
+      description: |
+        Retrieve all user-role assignments. Can filter by user_id.
+        Requires Administrator role.
+      operationId: listUserRoles
+      parameters:
+        - name: user_id
+          in: query
+          description: Filter by user ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of user role assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserRole'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags:
+        - Roles
+      summary: Create User Role Assignment
+      description: |
+        Assign a role to a user.
+        Requires Administrator role.
+      operationId: createUserRole
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRoleCreateRequest'
+      responses:
+        '201':
+          description: Role assigned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRole'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/user-roles/assign_role/:
+    post:
+      tags:
+        - Roles
+      summary: Assign Role to User
+      description: |
+        Assign a role to a user by user ID and role code.
+        Creates or updates the user-role assignment.
+        Requires Administrator role.
+      operationId: assignRole
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleAssignRequest'
+      responses:
+        '200':
+          description: Role assignment updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRole'
+        '201':
+          description: Role assigned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRole'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/user-roles/{id}/revoke/:
+    post:
+      tags:
+        - Roles
+      summary: Revoke User Role
+      description: |
+        Revoke (deactivate) a user role assignment.
+        Requires Administrator role.
+      operationId: revokeUserRole
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Role revoked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+  /api/v1/user-roles/{id}/set_primary/:
+    post:
+      tags:
+        - Roles
+      summary: Set Primary Role
+      description: |
+        Set a user role as the user's primary role.
+        Requires Administrator role.
+      operationId: setPrimaryRole
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Primary role set successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRole'
+
+  # ============================================
+  # FLOW EXECUTION ENDPOINTS
+  # ============================================
+  /api/v1/flows/:
+    get:
+      tags:
+        - Flows
+      summary: List Flow Executions
+      description: Retrieve a paginated list of flow executions.
+      operationId: listFlows
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: flow_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/FlowType'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/FlowStatus'
+      responses:
+        '200':
+          description: List of flow executions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFlowList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/flows/{id}/:
+    get:
+      tags:
+        - Flows
+      summary: Get Flow Execution Details
+      operationId: getFlow
+      parameters:
+        - $ref: '#/components/parameters/FlowIdParam'
+      responses:
+        '200':
+          description: Flow execution details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowExecution'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/flows/initiate/:
+    post:
+      tags:
+        - Flows
+      summary: Initiate New Flow
+      description: |
+        Start a new Sentinel Flow execution.
+
+        ## Flow Types
+        - **Autonomous Flow**: News-driven intelligence (requires `news_categories` OR `news_keywords`)
+        - **Directed Flow**: Keyword-driven monitoring (requires `keywords` OR `hashtags`)
+      operationId: initiateFlow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowInitiateRequest'
+      responses:
+        '201':
+          description: Flow initiated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowExecution'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/flows/{id}/cancel/:
+    post:
+      tags:
+        - Flows
+      summary: Cancel Flow Execution
+      operationId: cancelFlow
+      parameters:
+        - $ref: '#/components/parameters/FlowIdParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowCancelRequest'
+      responses:
+        '200':
+          description: Flow cancelled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowExecution'
+        '400':
+          description: Flow cannot be cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/flows/{id}/progress/:
+    get:
+      tags:
+        - Flows
+      summary: Get Flow Progress
+      operationId: getFlowProgress
+      parameters:
+        - $ref: '#/components/parameters/FlowIdParam'
+      responses:
+        '200':
+          description: Flow progress information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowProgress'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/flows/statistics/:
+    get:
+      tags:
+        - Flows
+      summary: Get Flow Statistics
+      operationId: getFlowStatistics
+      responses:
+        '200':
+          description: Flow statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowStatistics'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ============================================
+  # NEWS ARTICLES ENDPOINTS
+  # ============================================
+  /api/v1/news/:
+    get:
+      tags:
+        - News
+      summary: List News Articles
+      description: Retrieve a paginated list of news articles with filtering options.
+      operationId: listNewsArticles
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: source
+          in: query
+          description: Filter by source name
+          schema:
+            type: string
+        - name: category
+          in: query
+          description: Filter by category
+          schema:
+            type: string
+        - name: search
+          in: query
+          description: Search in title and content
+          schema:
+            type: string
+        - name: date_from
+          in: query
+          description: Filter articles from date (ISO format)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Filter articles until date (ISO format)
+          schema:
+            type: string
+            format: date
+        - name: session_id
+          in: query
+          description: Filter by listening session ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of news articles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNewsArticleList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/news/{id}/:
+    get:
+      tags:
+        - News
+      summary: Get News Article Details
+      operationId: getNewsArticle
+      parameters:
+        - $ref: '#/components/parameters/NewsIdParam'
+      responses:
+        '200':
+          description: News article details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsArticleDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/news/recent/:
+    get:
+      tags:
+        - News
+      summary: Get Recent News Articles
+      description: Get news articles from the last 24 hours.
+      operationId: getRecentNews
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum articles to return (1-100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: List of recent news articles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsArticleList'
+
+  /api/v1/news/by-session/{session_id}/:
+    get:
+      tags:
+        - News
+      summary: Get News Articles by Session
+      operationId: getNewsBySession
+      parameters:
+        - $ref: '#/components/parameters/SessionIdParam'
+      responses:
+        '200':
+          description: List of news articles for the session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNewsArticleList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/news/sources/:
+    get:
+      tags:
+        - News
+      summary: List News Sources
+      description: Get list of available news sources.
+      operationId: listNewsSources
+      responses:
+        '200':
+          description: List of source names
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: ["Punch", "Vanguard", "The Guardian"]
+
+  /api/v1/news/categories/:
+    get:
+      tags:
+        - News
+      summary: List News Categories
+      description: Get list of available news categories.
+      operationId: listNewsCategories
+      responses:
+        '200':
+          description: List of category names
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: ["politics", "business", "technology"]
+
+  # ============================================
+  # SOCIAL POSTS ENDPOINTS
+  # ============================================
+  /api/v1/posts/:
+    get:
+      tags:
+        - Posts
+      summary: List Social Posts
+      description: Retrieve a paginated list of social media posts.
+      operationId: listPosts
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: platform
+          in: query
+          description: Filter by platform
+          schema:
+            $ref: '#/components/schemas/Platform'
+        - name: author
+          in: query
+          description: Filter by author handle
+          schema:
+            type: string
+        - name: search
+          in: query
+          description: Search in content
+          schema:
+            type: string
+        - name: session_id
+          in: query
+          description: Filter by listening session ID
+          schema:
+            type: string
+            format: uuid
+        - name: signal_id
+          in: query
+          description: Filter by signal ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of social posts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSocialPostList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/posts/{id}/:
+    get:
+      tags:
+        - Posts
+      summary: Get Social Post Details
+      operationId: getPost
+      parameters:
+        - $ref: '#/components/parameters/PostIdParam'
+      responses:
+        '200':
+          description: Social post details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialPostDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/posts/recent/:
+    get:
+      tags:
+        - Posts
+      summary: Get Recent Social Posts
+      description: Get posts from the last 24 hours.
+      operationId: getRecentPosts
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: List of recent posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SocialPostList'
+
+  /api/v1/posts/top-engaged/:
+    get:
+      tags:
+        - Posts
+      summary: Get Top Engaged Posts
+      description: Get posts with highest engagement.
+      operationId: getTopEngagedPosts
+      parameters:
+        - name: days
+          in: query
+          description: Number of days to look back
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: List of top engaged posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SocialPostList'
+
+  # ============================================
+  # LISTENING SESSIONS ENDPOINTS
+  # ============================================
+  /api/v1/sessions/:
+    get:
+      tags:
+        - Sessions
+      summary: List Listening Sessions
+      description: Retrieve a paginated list of listening sessions.
+      operationId: listSessions
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/FlowStatus'
+        - name: flow_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/FlowType'
+      responses:
+        '200':
+          description: List of listening sessions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSessionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/sessions/{id}/:
+    get:
+      tags:
+        - Sessions
+      summary: Get Listening Session Details
+      operationId: getSession
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Session details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListeningSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/sessions/active/:
+    get:
+      tags:
+        - Sessions
+      summary: Get Active Sessions
+      operationId: getActiveSessions
+      responses:
+        '200':
+          description: List of active sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ListeningSession'
+
+  /api/v1/sessions/{id}/articles/:
+    get:
+      tags:
+        - Sessions
+      summary: Get Session Articles
+      operationId: getSessionArticles
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of articles for the session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNewsArticleList'
+
+  /api/v1/sessions/{id}/posts/:
+    get:
+      tags:
+        - Sessions
+      summary: Get Session Posts
+      operationId: getSessionPosts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of posts for the session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSocialPostList'
+
+  # ============================================
+  # SIGNALS ENDPOINTS
+  # ============================================
+  /api/v1/signals/:
+    get:
+      tags:
+        - Signals
+      summary: List Signals
+      description: Retrieve a paginated list of discovered signals.
+      operationId: listSignals
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: status
+          in: query
+          description: Filter by signal status
+          schema:
+            type: string
+            enum: [active, archived]
+        - name: source
+          in: query
+          description: Filter by signal source
+          schema:
+            $ref: '#/components/schemas/SignalSource'
+        - name: search
+          in: query
+          description: Search in keyword/hashtag
+          schema:
+            type: string
+        - name: session_id
+          in: query
+          description: Filter by listening session ID
+          schema:
+            type: string
+            format: uuid
+        - name: min_relevance
+          in: query
+          description: Minimum relevance score (0-1)
+          schema:
+            type: number
+            format: float
+            minimum: 0
+            maximum: 1
+        - name: sentiment
+          in: query
+          description: Filter by sentiment type
+          schema:
+            $ref: '#/components/schemas/SentimentType'
+        - name: has_sentiment
+          in: query
+          description: Filter signals that have/don't have sentiment analysis
+          schema:
+            type: boolean
+        - name: min_post_count
+          in: query
+          description: Minimum number of posts
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: List of signals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSignalList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/signals/{id}/:
+    get:
+      tags:
+        - Signals
+      summary: Get Signal Details
+      description: Retrieve detailed information about a signal including top posts.
+      operationId: getSignal
+      parameters:
+        - $ref: '#/components/parameters/SignalIdParam'
+      responses:
+        '200':
+          description: Signal details with top posts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/signals/active/:
+    get:
+      tags:
+        - Signals
+      summary: Get Active Signals
+      description: Get signals with active status only.
+      operationId: getActiveSignals
+      responses:
+        '200':
+          description: List of active signals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSignalList'
+
+  /api/v1/signals/stats/:
+    get:
+      tags:
+        - Signals
+      summary: Get Signal Statistics
+      description: Get aggregated signal statistics.
+      operationId: getSignalStats
+      responses:
+        '200':
+          description: Signal statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalStats'
+
+  /api/v1/signals/{id}/posts/:
+    get:
+      tags:
+        - Signals
+      summary: Get Signal Posts
+      description: Get all social posts associated with a signal.
+      operationId: getSignalPosts
+      parameters:
+        - $ref: '#/components/parameters/SignalIdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: List of posts for the signal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSocialPostList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/signals/{id}/related/:
+    get:
+      tags:
+        - Signals
+      summary: Get Related Signals
+      description: |
+        Find signals related to the given signal based on:
+        - Same session (highest priority)
+        - Similar keywords
+        - Shared hashtags
+      operationId: getRelatedSignals
+      parameters:
+        - $ref: '#/components/parameters/SignalIdParam'
+      responses:
+        '200':
+          description: List of related signals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RelatedSignal'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/signals/{id}/enrich/:
+    post:
+      tags:
+        - Signals
+      summary: Trigger Signal Enrichment
+      description: |
+        Queue enrichment task to scrape profiles and threads for posts associated with this signal.
+      operationId: enrichSignal
+      parameters:
+        - $ref: '#/components/parameters/SignalIdParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignalEnrichmentRequest'
+      responses:
+        '200':
+          description: Enrichment task queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrichmentResponse'
+        '400':
+          description: No posts available for enrichment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/signals/{id}/archive/:
+    post:
+      tags:
+        - Signals
+      summary: Archive Signal
+      description: Archive a signal to hide it from active views.
+      operationId: archiveSignal
+      parameters:
+        - $ref: '#/components/parameters/SignalIdParam'
+      responses:
+        '200':
+          description: Signal archived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalActionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/signals/{id}/activate/:
+    post:
+      tags:
+        - Signals
+      summary: Activate Signal
+      description: Activate (unarchive) a signal.
+      operationId: activateSignal
+      parameters:
+        - $ref: '#/components/parameters/SignalIdParam'
+      responses:
+        '200':
+          description: Signal activated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalActionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================
+  # DASHBOARD ENDPOINTS
+  # ============================================
+  /api/v1/dashboard/overview/:
+    get:
+      tags:
+        - Dashboard
+      summary: Get System Overview
+      description: Retrieve system-wide metrics and statistics.
+      operationId: getDashboardOverview
+      responses:
+        '200':
+          description: System overview metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/session/{session_id}/:
+    get:
+      tags:
+        - Dashboard
+      summary: Get Session Summary
+      description: Retrieve detailed metrics for a specific listening session.
+      operationId: getSessionSummary
+      parameters:
+        - $ref: '#/components/parameters/SessionIdParam'
+      responses:
+        '200':
+          description: Session summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSummary'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/dashboard/session/{session_id}/export/:
+    get:
+      tags:
+        - Dashboard
+      summary: Export Session Data
+      description: Export session data in CSV or JSON format.
+      operationId: exportSessionData
+      parameters:
+        - $ref: '#/components/parameters/SessionIdParam'
+        - name: export_format
+          in: query
+          schema:
+            type: string
+            enum: [csv, json]
+            default: csv
+        - name: data_type
+          in: query
+          schema:
+            type: string
+            enum: [posts, articles, signals, full]
+            default: posts
+      responses:
+        '200':
+          description: Exported data file
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid export configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/dashboard/trending/:
+    get:
+      tags:
+        - Dashboard
+      summary: Get Trending Signals
+      description: Retrieve currently trending signals based on engagement.
+      operationId: getTrendingSignals
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: List of trending signals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrendingSignal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/sentiment-trends/:
+    get:
+      tags:
+        - Dashboard
+      summary: Get Sentiment Trends
+      description: Retrieve sentiment trends over time for charting.
+      operationId: getSentimentTrends
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        '200':
+          description: Sentiment trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SentimentTrend'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ============================================
+  # REPORTS ENDPOINTS
+  # ============================================
+  /api/v1/dashboard/reports/templates/:
+    get:
+      tags:
+        - Reports
+      summary: List Report Templates
+      description: Get available report templates and their requirements.
+      operationId: listReportTemplates
+      responses:
+        '200':
+          description: List of report templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/reports/:
+    get:
+      tags:
+        - Reports
+      summary: List Generated Reports
+      description: Retrieve a paginated list of generated reports.
+      operationId: listReports
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: template
+          in: query
+          description: Filter by template type
+          schema:
+            type: string
+            enum: [session_summary, signal_analysis, sentiment_report, trend_report]
+        - name: status
+          in: query
+          description: Filter by report status
+          schema:
+            type: string
+            enum: [pending, generating, completed, failed]
+        - name: session_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of reports
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReportList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/reports/{id}/:
+    get:
+      tags:
+        - Reports
+      summary: Get Report Details
+      operationId: getReport
+      parameters:
+        - $ref: '#/components/parameters/ReportIdParam'
+      responses:
+        '200':
+          description: Report details including content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/dashboard/reports/generate/:
+    post:
+      tags:
+        - Reports
+      summary: Generate Report
+      description: |
+        Generate a new report based on a template.
+
+        **Available Templates:**
+        - `session_summary`: Requires `session_id`
+        - `signal_analysis`: Requires `signal_id`
+        - `sentiment_report`: Requires `session_id`
+        - `trend_report`: Requires `days`
+      operationId: generateReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportGenerateRequest'
+            examples:
+              sessionSummary:
+                summary: Session Summary Report
+                value:
+                  template: "session_summary"
+                  name: "Weekly Session Report"
+                  format: "json"
+                  session_id: "550e8400-e29b-41d4-a716-446655440000"
+                  options:
+                    include_posts: true
+                    include_charts: true
+              trendReport:
+                summary: Trend Report
+                value:
+                  template: "trend_report"
+                  name: "7-Day Trend Analysis"
+                  format: "json"
+                  days: 7
+      responses:
+        '201':
+          description: Report generation started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportGenerateResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/reports/{id}/download/:
+    get:
+      tags:
+        - Reports
+      summary: Download Report
+      description: Download report content as a file.
+      operationId: downloadReport
+      parameters:
+        - $ref: '#/components/parameters/ReportIdParam'
+      responses:
+        '200':
+          description: Report file
+          content:
+            application/json:
+              schema:
+                type: object
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Report not ready for download
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/dashboard/reports/recent/:
+    get:
+      tags:
+        - Reports
+      summary: Get Recent Reports
+      description: Get recently generated completed reports.
+      operationId: getRecentReports
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: List of recent reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportList'
+
+  # ============================================
+  # ANALYTICS ENDPOINTS
+  # ============================================
+  /api/v1/dashboard/analytics/keywords/:
+    get:
+      tags:
+        - Analytics
+      summary: Get Keyword Frequency
+      description: Analyze keyword frequency with trend indicators.
+      operationId: getKeywordFrequency
+      parameters:
+        - name: days
+          in: query
+          description: Number of days to analyze (1-90)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+        - name: limit
+          in: query
+          description: Maximum keywords to return (1-100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Keyword frequency analysis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeywordFrequencyResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/analytics/platforms/:
+    get:
+      tags:
+        - Analytics
+      summary: Get Platform Distribution
+      description: Get content distribution across social media platforms.
+      operationId: getPlatformDistribution
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+      responses:
+        '200':
+          description: Platform distribution data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformDistributionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/analytics/engagement/:
+    get:
+      tags:
+        - Analytics
+      summary: Get Engagement Metrics
+      description: Get engagement metrics (likes, shares, comments) over time.
+      operationId: getEngagementMetrics
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+      responses:
+        '200':
+          description: Engagement metrics data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngagementMetricsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/analytics/authors/:
+    get:
+      tags:
+        - Analytics
+      summary: Get Top Authors
+      description: Get top authors/influencers by engagement.
+      operationId: getTopAuthors
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Top authors data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopAuthorsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/dashboard/analytics/timeline/:
+    get:
+      tags:
+        - Analytics
+      summary: Get Content Timeline
+      description: Get content creation timeline for posts and articles.
+      operationId: getContentTimeline
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 7
+        - name: interval
+          in: query
+          description: Time interval for grouping
+          schema:
+            type: string
+            enum: [hour, day]
+            default: day
+      responses:
+        '200':
+          description: Content timeline data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentTimelineResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ============================================
+  # SYSTEM MONITORING ENDPOINTS
+  # ============================================
+  /api/v1/system/metrics/:
+    get:
+      tags:
+        - System
+      summary: Get System Metrics
+      description: Get CPU, memory, storage, and database metrics.
+      operationId: getSystemMetrics
+      responses:
+        '200':
+          description: System metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemMetrics'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/system/status/:
+    get:
+      tags:
+        - System
+      summary: Get Service Status
+      description: Get health status of all dependent services.
+      operationId: getServiceStatus
+      responses:
+        '200':
+          description: Service status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/system/status/detailed/:
+    get:
+      tags:
+        - System
+      summary: Get Detailed System Status
+      description: Get comprehensive status including system info and uptime.
+      operationId: getDetailedStatus
+      responses:
+        '200':
+          description: Detailed system status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailedStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/system/health/:
+    get:
+      tags:
+        - System
+      summary: Quick Health Check
+      description: Minimal health check for load balancers. No authentication required.
+      operationId: quickHealthCheck
+      security: []
+      responses:
+        '200':
+          description: System is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickHealthResponse'
+        '503':
+          description: System is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickHealthResponse'
+
+  /health/:
+    get:
+      tags:
+        - System
+      summary: Basic Health Check
+      description: Simple health check endpoint to verify API availability.
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCheck'
+
+components:
+  # ============================================
+  # SECURITY SCHEMES
+  # ============================================
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token obtained from /api/v1/auth/token/
+
+  # ============================================
+  # PARAMETERS
+  # ============================================
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      description: Page number for pagination
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    PageSizeParam:
+      name: page_size
+      in: query
+      description: Number of items per page
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+    UserIdParam:
+      name: id
+      in: path
+      required: true
+      description: User ID
+      schema:
+        type: integer
+
+    FlowIdParam:
+      name: id
+      in: path
+      required: true
+      description: Flow execution UUID
+      schema:
+        type: string
+        format: uuid
+
+    SessionIdParam:
+      name: session_id
+      in: path
+      required: true
+      description: Listening session UUID
+      schema:
+        type: string
+        format: uuid
+
+    SignalIdParam:
+      name: id
+      in: path
+      required: true
+      description: Signal UUID
+      schema:
+        type: string
+        format: uuid
+
+    NewsIdParam:
+      name: id
+      in: path
+      required: true
+      description: News article UUID
+      schema:
+        type: string
+        format: uuid
+
+    PostIdParam:
+      name: id
+      in: path
+      required: true
+      description: Social post UUID
+      schema:
+        type: string
+        format: uuid
+
+    ReportIdParam:
+      name: id
+      in: path
+      required: true
+      description: Report UUID
+      schema:
+        type: string
+        format: uuid
+
+  # ============================================
+  # RESPONSES
+  # ============================================
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
+
+    Forbidden:
+      description: Permission denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationError'
+
+  # ============================================
+  # SCHEMAS
+  # ============================================
+  schemas:
+    # --- Authentication ---
+    TokenObtainRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+
+    TokenObtainResponse:
+      type: object
+      properties:
+        access:
+          type: string
+          description: JWT access token containing role claims
+        refresh:
+          type: string
+        user:
+          type: object
+          properties:
+            id:
+              type: integer
+            email:
+              type: string
+              format: email
+            full_name:
+              type: string
+            role:
+              type: object
+              nullable: true
+              properties:
+                code:
+                  type: string
+                name:
+                  type: string
+                level:
+                  type: integer
+            role_level:
+              type: integer
+              description: User's highest role level (10=Viewer, 20=Analyst, 30=Operator, 40=Administrator)
+
+    TokenRefreshRequest:
+      type: object
+      required:
+        - refresh
+      properties:
+        refresh:
+          type: string
+
+    TokenRefreshResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+
+    AuthError:
+      type: object
+      properties:
+        detail:
+          type: string
+
+    # --- Users ---
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+        last_name:
+          type: string
+        full_name:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+        is_staff:
+          type: boolean
+        primary_role:
+          $ref: '#/components/schemas/RoleList'
+          nullable: true
+          readOnly: true
+        role_level:
+          type: integer
+          readOnly: true
+          description: User's highest role level
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleList'
+          readOnly: true
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    UserCreateRequest:
+      type: object
+      required:
+        - email
+        - password
+        - password_confirm
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+        password_confirm:
+          type: string
+          format: password
+        first_name:
+          type: string
+        last_name:
+          type: string
+
+    UserUpdateRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+        last_name:
+          type: string
+        is_active:
+          type: boolean
+
+    PasswordChangeRequest:
+      type: object
+      required:
+        - old_password
+        - new_password
+        - new_password_confirm
+      properties:
+        old_password:
+          type: string
+          format: password
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+        new_password_confirm:
+          type: string
+          format: password
+
+    PaginatedUserList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+
+    # --- Enums ---
+    FlowType:
+      type: string
+      enum:
+        - autonomous
+        - directed
+
+    FlowStatus:
+      type: string
+      enum:
+        - pending
+        - running
+        - completed
+        - failed
+        - cancelled
+
+    Platform:
+      type: string
+      enum:
+        - twitter
+        - instagram
+
+    SignalSource:
+      type: string
+      enum:
+        - manual
+        - ai_discovered
+        - news_extracted
+
+    SentimentType:
+      type: string
+      enum:
+        - positive
+        - neutral
+        - negative
+        - mixed_positive
+        - mixed_negative
+      description: |
+        Sentiment classification:
+        - positive: Predominantly positive sentiment (>50%)
+        - negative: Predominantly negative sentiment (>50%)
+        - neutral: Balanced or neutral sentiment
+        - mixed_positive: More positive than negative but <50%
+        - mixed_negative: More negative than positive but <50%
+
+    # --- Roles ---
+    RoleList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        level:
+          type: integer
+          description: |
+            Role hierarchy level:
+            - 10: Viewer
+            - 20: Analyst
+            - 30: Operator
+            - 40: Administrator
+
+    Role:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        level:
+          type: integer
+        description:
+          type: string
+        is_active:
+          type: boolean
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModulePermission'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ModulePermission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        module:
+          type: string
+          enum:
+            - users
+            - signals
+            - listening
+            - flows
+            - analysis
+            - enrichment
+            - reporting
+            - system
+        actions:
+          type: array
+          items:
+            type: string
+          example: ["view", "create", "edit"]
+
+    UserRole:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user:
+          type: integer
+        user_email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/RoleList'
+        assigned_by:
+          type: integer
+          nullable: true
+        assigned_by_email:
+          type: string
+          nullable: true
+        is_primary:
+          type: boolean
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UserRoleCreateRequest:
+      type: object
+      required:
+        - user
+        - role_id
+      properties:
+        user:
+          type: integer
+          description: User ID
+        role_id:
+          type: string
+          format: uuid
+          description: Role UUID
+        is_primary:
+          type: boolean
+          default: false
+
+    RoleAssignRequest:
+      type: object
+      required:
+        - user_id
+        - role_code
+      properties:
+        user_id:
+          type: integer
+          description: User ID
+        role_code:
+          type: string
+          description: Role code (e.g., "viewer", "analyst", "operator", "administrator")
+        is_primary:
+          type: boolean
+          default: true
+
+    # --- Flows ---
+    FlowInitiateRequest:
+      type: object
+      required:
+        - name
+        - flow_type
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        flow_type:
+          $ref: '#/components/schemas/FlowType'
+        news_categories:
+          type: array
+          items:
+            type: string
+        news_keywords:
+          type: array
+          items:
+            type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        hashtags:
+          type: array
+          items:
+            type: string
+        platforms:
+          type: array
+          items:
+            $ref: '#/components/schemas/Platform'
+          default: ["twitter", "instagram"]
+        country:
+          type: string
+          default: "ng"
+        max_news_articles:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 50
+        max_posts_per_keyword:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+        enable_enrichment:
+          type: boolean
+          default: true
+
+    FlowCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+
+    FlowExecution:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        flow_type:
+          $ref: '#/components/schemas/FlowType'
+        status:
+          $ref: '#/components/schemas/FlowStatus'
+        current_step:
+          type: string
+          nullable: true
+        completed_steps:
+          type: array
+          items:
+            type: object
+            properties:
+              step:
+                type: string
+              completed_at:
+                type: string
+                format: date-time
+        total_steps:
+          type: integer
+        progress_percentage:
+          type: number
+          format: float
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        duration:
+          type: string
+          nullable: true
+        error_message:
+          type: string
+          nullable: true
+        error_step:
+          type: string
+          nullable: true
+        task_id:
+          type: string
+          nullable: true
+        session_name:
+          type: string
+        initiated_by_email:
+          type: string
+          format: email
+        listening_session:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    FlowExecutionList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        flow_type:
+          $ref: '#/components/schemas/FlowType'
+        status:
+          $ref: '#/components/schemas/FlowStatus'
+        progress_percentage:
+          type: number
+          format: float
+        session_name:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    PaginatedFlowList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowExecutionList'
+
+    FlowProgress:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/FlowStatus'
+        progress_percentage:
+          type: number
+          format: float
+        current_step:
+          type: string
+          nullable: true
+        completed_steps:
+          type: array
+          items:
+            type: object
+            properties:
+              step:
+                type: string
+              completed_at:
+                type: string
+                format: date-time
+        remaining_steps:
+          type: array
+          items:
+            type: string
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        elapsed_seconds:
+          type: number
+          nullable: true
+        metrics:
+          type: object
+          properties:
+            article_count:
+              type: integer
+            post_count:
+              type: integer
+            signal_count:
+              type: integer
+            analysis_count:
+              type: integer
+            enrichment_count:
+              type: integer
+
+    FlowStatistics:
+      type: object
+      properties:
+        total:
+          type: integer
+        by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        by_type:
+          type: object
+          additionalProperties:
+            type: integer
+        active_count:
+          type: integer
+
+    # --- News Articles ---
+    NewsArticleList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        article_id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        source_name:
+          type: string
+        source_url:
+          type: string
+          format: uri
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+        session_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    NewsArticleDetail:
+      allOf:
+        - $ref: '#/components/schemas/NewsArticleList'
+        - type: object
+          properties:
+            content:
+              type: string
+              nullable: true
+            keywords:
+              type: array
+              items:
+                type: string
+              nullable: true
+            listening_session_id:
+              type: string
+              format: uuid
+              nullable: true
+            updated_at:
+              type: string
+              format: date-time
+
+    PaginatedNewsArticleList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/NewsArticleList'
+
+    # --- Social Posts ---
+    SocialPostList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platform:
+          $ref: '#/components/schemas/Platform'
+        post_id:
+          type: string
+        author_handle:
+          type: string
+          nullable: true
+        author_name:
+          type: string
+          nullable: true
+        content:
+          type: string
+        posted_at:
+          type: string
+          format: date-time
+          nullable: true
+        total_engagement:
+          type: integer
+        sentiment:
+          $ref: '#/components/schemas/SentimentType'
+        signal_keyword:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    SocialPostDetail:
+      allOf:
+        - $ref: '#/components/schemas/SocialPostList'
+        - type: object
+          properties:
+            engagement_likes:
+              type: integer
+            engagement_shares:
+              type: integer
+            engagement_comments:
+              type: integer
+            hashtags:
+              type: array
+              items:
+                type: string
+            mentions:
+              type: array
+              items:
+                type: string
+            listening_session_id:
+              type: string
+              format: uuid
+              nullable: true
+            signal_id:
+              type: string
+              format: uuid
+              nullable: true
+            updated_at:
+              type: string
+              format: date-time
+
+    PaginatedSocialPostList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SocialPostList'
+
+    # --- Listening Sessions ---
+    ListeningSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        flow_type:
+          $ref: '#/components/schemas/FlowType'
+        status:
+          $ref: '#/components/schemas/FlowStatus'
+        article_count:
+          type: integer
+        post_count:
+          type: integer
+        created_by_email:
+          type: string
+          format: email
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PaginatedSessionList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListeningSession'
+
+    # --- Signals ---
+    SignalList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        keyword:
+          type: string
+        hashtag:
+          type: string
+          nullable: true
+        display_hashtag:
+          type: string
+        source:
+          $ref: '#/components/schemas/SignalSource'
+        status:
+          type: string
+          enum: [active, archived]
+        relevance_score:
+          type: number
+          format: float
+        sentiment:
+          $ref: '#/components/schemas/SentimentType'
+          nullable: true
+          description: Overall sentiment for posts related to this signal
+        sentiment_confidence:
+          type: number
+          format: float
+          nullable: true
+          minimum: 0
+          maximum: 1
+          description: AI confidence score for the sentiment analysis (0-1)
+        post_count:
+          type: integer
+          description: Number of posts collected for this signal
+        session_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    SignalDetail:
+      allOf:
+        - $ref: '#/components/schemas/SignalList'
+        - type: object
+          properties:
+            sentiment_breakdown:
+              type: object
+              nullable: true
+              description: Detailed sentiment breakdown with percentages
+              properties:
+                positive_percentage:
+                  type: number
+                  format: float
+                  description: Percentage of positive posts (0-100)
+                neutral_percentage:
+                  type: number
+                  format: float
+                  description: Percentage of neutral posts (0-100)
+                negative_percentage:
+                  type: number
+                  format: float
+                  description: Percentage of negative posts (0-100)
+                sample_positive:
+                  type: array
+                  items:
+                    type: string
+                  description: Sample positive post excerpts
+                sample_negative:
+                  type: array
+                  items:
+                    type: string
+                  description: Sample negative post excerpts
+            metadata:
+              type: object
+              nullable: true
+            top_posts:
+              type: array
+              items:
+                $ref: '#/components/schemas/SocialPostList'
+            listening_session_id:
+              type: string
+              format: uuid
+              nullable: true
+            created_by_email:
+              type: string
+              format: email
+              nullable: true
+            updated_at:
+              type: string
+              format: date-time
+
+    RelatedSignal:
+      allOf:
+        - $ref: '#/components/schemas/SignalList'
+        - type: object
+          properties:
+            similarity_reason:
+              type: string
+              description: Reason for similarity (Same session, Similar keyword, Same hashtag)
+
+    PaginatedSignalList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SignalList'
+
+    SignalStats:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total number of signals
+        by_status:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Count of signals grouped by status
+          example:
+            active: 120
+            archived: 30
+            processed: 15
+        by_source:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Count of signals grouped by source
+          example:
+            ai_discovered: 100
+            manual: 50
+            news_extracted: 15
+        by_sentiment:
+          type: object
+          description: Count of signals grouped by sentiment type (excludes signals without sentiment)
+          additionalProperties:
+            type: integer
+          example:
+            positive: 45
+            neutral: 60
+            negative: 35
+        average_relevance_score:
+          type: number
+          format: float
+          description: Average relevance score across all signals (0-1)
+          example: 0.752
+        average_sentiment_confidence:
+          type: number
+          format: float
+          description: Average sentiment confidence score for signals with sentiment analysis (0-1)
+          example: 0.823
+
+    SignalEnrichmentRequest:
+      type: object
+      properties:
+        max_profiles:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+        max_threads:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+        platforms:
+          type: array
+          items:
+            $ref: '#/components/schemas/Platform'
+          default: ["twitter", "instagram"]
+
+    EnrichmentResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        task_id:
+          type: string
+          nullable: true
+        signal_id:
+          type: string
+          format: uuid
+        post_count:
+          type: integer
+        config:
+          type: object
+
+    SignalActionResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        signal_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+
+    # --- Dashboard ---
+    SystemOverview:
+      type: object
+      properties:
+        sessions:
+          type: object
+          properties:
+            total:
+              type: integer
+            active:
+              type: integer
+            completed_24h:
+              type: integer
+            completed_7d:
+              type: integer
+        content:
+          type: object
+          properties:
+            total_articles:
+              type: integer
+            total_posts:
+              type: integer
+            articles_24h:
+              type: integer
+            posts_24h:
+              type: integer
+        signals:
+          type: object
+          properties:
+            total:
+              type: integer
+            active:
+              type: integer
+            discovered_24h:
+              type: integer
+        analysis:
+          type: object
+          properties:
+            total_results:
+              type: integer
+            by_type:
+              type: object
+              additionalProperties:
+                type: integer
+        flows:
+          type: object
+          properties:
+            total:
+              type: integer
+            by_status:
+              type: object
+              additionalProperties:
+                type: integer
+
+    SessionSummary:
+      type: object
+      properties:
+        session:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            flow_type:
+              $ref: '#/components/schemas/FlowType'
+            status:
+              $ref: '#/components/schemas/FlowStatus'
+            created_at:
+              type: string
+              format: date-time
+            started_at:
+              type: string
+              format: date-time
+              nullable: true
+            completed_at:
+              type: string
+              format: date-time
+              nullable: true
+        metrics:
+          type: object
+          properties:
+            article_count:
+              type: integer
+            post_count:
+              type: integer
+            signal_count:
+              type: integer
+            enrichment_count:
+              type: integer
+        platform_breakdown:
+          type: object
+          additionalProperties:
+            type: integer
+        sentiment:
+          type: object
+          nullable: true
+          properties:
+            overall:
+              $ref: '#/components/schemas/SentimentType'
+            confidence:
+              type: number
+              format: float
+            breakdown:
+              type: object
+              properties:
+                positive:
+                  type: integer
+                neutral:
+                  type: integer
+                negative:
+                  type: integer
+        narratives:
+          type: object
+          nullable: true
+          properties:
+            dominant_narratives:
+              type: array
+              items:
+                type: string
+            themes:
+              type: array
+              items:
+                type: string
+            key_entities:
+              type: array
+              items:
+                type: string
+        top_posts:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              platform:
+                $ref: '#/components/schemas/Platform'
+              author:
+                type: string
+              content_preview:
+                type: string
+              engagement:
+                type: integer
+        flow:
+          type: object
+          nullable: true
+          properties:
+            status:
+              $ref: '#/components/schemas/FlowStatus'
+            progress:
+              type: number
+              format: float
+            current_step:
+              type: string
+            duration_seconds:
+              type: number
+
+    TrendingSignal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        keyword:
+          type: string
+        hashtag:
+          type: string
+        source:
+          $ref: '#/components/schemas/SignalSource'
+        sentiment:
+          $ref: '#/components/schemas/SentimentType'
+          nullable: true
+        sentiment_confidence:
+          type: number
+          format: float
+          nullable: true
+        post_count:
+          type: integer
+        relevance_score:
+          type: number
+          format: float
+
+    SentimentTrend:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        positive:
+          type: integer
+        neutral:
+          type: integer
+        negative:
+          type: integer
+
+    # --- Reports ---
+    ReportTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          enum: [session_summary, signal_analysis, sentiment_report, trend_report]
+        name:
+          type: string
+        description:
+          type: string
+        required_params:
+          type: array
+          items:
+            type: string
+
+    ReportList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        template:
+          type: string
+        format:
+          type: string
+          enum: [json, csv, pdf]
+        status:
+          type: string
+          enum: [pending, generating, completed, failed]
+        file_size:
+          type: integer
+          nullable: true
+        created_by_email:
+          type: string
+          format: email
+          nullable: true
+        session_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    ReportDetail:
+      allOf:
+        - $ref: '#/components/schemas/ReportList'
+        - type: object
+          properties:
+            config:
+              type: object
+            content:
+              type: object
+              nullable: true
+            file_path:
+              type: string
+              nullable: true
+            error_message:
+              type: string
+              nullable: true
+            updated_at:
+              type: string
+              format: date-time
+
+    PaginatedReportList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportList'
+
+    ReportGenerateRequest:
+      type: object
+      required:
+        - template
+      properties:
+        template:
+          type: string
+          enum: [session_summary, signal_analysis, sentiment_report, trend_report]
+        name:
+          type: string
+          maxLength: 255
+        format:
+          type: string
+          enum: [json, csv, pdf]
+          default: json
+        session_id:
+          type: string
+          format: uuid
+          description: Required for session_summary and sentiment_report
+        signal_id:
+          type: string
+          format: uuid
+          description: Required for signal_analysis
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          default: 7
+          description: Required for trend_report
+        options:
+          type: object
+          properties:
+            include_posts:
+              type: boolean
+              default: true
+            include_charts:
+              type: boolean
+              default: true
+
+    ReportGenerateResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        report_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+
+    # --- Analytics ---
+    KeywordFrequencyResponse:
+      type: object
+      properties:
+        period:
+          type: string
+        keywords:
+          type: array
+          items:
+            type: object
+            properties:
+              keyword:
+                type: string
+              hashtag:
+                type: string
+              count:
+                type: integer
+              trend:
+                type: string
+                enum: [up, down, stable, new]
+              relevance_score:
+                type: number
+                format: float
+        total_posts_analyzed:
+          type: integer
+
+    PlatformDistributionResponse:
+      type: object
+      properties:
+        period:
+          type: string
+        platforms:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              count:
+                type: integer
+              percentage:
+                type: number
+                format: float
+        by_day:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              oneOf:
+                - type: string
+                - type: integer
+
+    EngagementMetricsResponse:
+      type: object
+      properties:
+        period:
+          type: string
+        summary:
+          type: object
+          properties:
+            total_posts:
+              type: integer
+            total_likes:
+              type: integer
+            total_shares:
+              type: integer
+            total_comments:
+              type: integer
+            average_engagement_per_post:
+              type: number
+              format: float
+        by_day:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              posts:
+                type: integer
+              likes:
+                type: integer
+              shares:
+                type: integer
+              comments:
+                type: integer
+              total_engagement:
+                type: integer
+
+    TopAuthorsResponse:
+      type: object
+      properties:
+        period:
+          type: string
+        authors:
+          type: array
+          items:
+            type: object
+            properties:
+              handle:
+                type: string
+              name:
+                type: string
+              platform:
+                $ref: '#/components/schemas/Platform'
+              post_count:
+                type: integer
+              total_engagement:
+                type: integer
+              avg_engagement_per_post:
+                type: number
+                format: float
+
+    ContentTimelineResponse:
+      type: object
+      properties:
+        period:
+          type: string
+        interval:
+          type: string
+          enum: [hour, day]
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              posts:
+                type: integer
+              articles:
+                type: integer
+
+    # --- System Monitoring ---
+    SystemMetrics:
+      type: object
+      properties:
+        cpu:
+          type: object
+          properties:
+            usage_percent:
+              type: number
+              format: float
+            cores:
+              type: integer
+            cores_physical:
+              type: integer
+        memory:
+          type: object
+          properties:
+            total_gb:
+              type: number
+              format: float
+            used_gb:
+              type: number
+              format: float
+            available_gb:
+              type: number
+              format: float
+            usage_percent:
+              type: number
+              format: float
+        storage:
+          type: object
+          properties:
+            total_gb:
+              type: number
+              format: float
+            used_gb:
+              type: number
+              format: float
+            free_gb:
+              type: number
+              format: float
+            usage_percent:
+              type: number
+              format: float
+        database:
+          type: object
+          properties:
+            size_mb:
+              type: number
+              format: float
+            connections:
+              type: integer
+            status:
+              type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    ServiceStatus:
+      type: object
+      properties:
+        services:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              status:
+                type: string
+                enum: [healthy, degraded, unhealthy, unconfigured, unavailable, configured]
+              latency_ms:
+                type: number
+                format: float
+              error:
+                type: string
+              message:
+                type: string
+              last_check:
+                type: string
+                format: date-time
+              pending_tasks:
+                type: integer
+              active_workers:
+                type: integer
+        overall_status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        timestamp:
+          type: string
+          format: date-time
+
+    DetailedStatus:
+      allOf:
+        - $ref: '#/components/schemas/ServiceStatus'
+        - type: object
+          properties:
+            system_info:
+              type: object
+              properties:
+                python_version:
+                  type: string
+                platform:
+                  type: string
+                hostname:
+                  type: string
+            django_info:
+              type: object
+              properties:
+                version:
+                  type: string
+                debug:
+                  type: boolean
+            uptime:
+              type: object
+              properties:
+                boot_time:
+                  type: string
+                  format: date-time
+                uptime_days:
+                  type: integer
+                uptime_hours:
+                  type: integer
+
+    QuickHealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+        database:
+          type: string
+        error:
+          type: string
+
+    # --- Common ---
+    HealthCheck:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy]
+        version:
+          type: string
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        detail:
+          type: string
+
+    ValidationError:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            type: string
+      additionalProperties:
+        oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string

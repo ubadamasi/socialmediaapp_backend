@@ -1,0 +1,190 @@
+# Project Sentinel
+
+Social Media and News Intelligence Platform for monitoring Nigerian public digital discourse.
+
+## Overview
+
+Project Sentinel provides automated intelligence gathering through:
+- **Autonomous Sentinel Flow**: News-driven discovery that automatically identifies trending topics
+- **Directed Sentinel Flow**: Keyword-driven monitoring for specific topics of interest
+
+## Features
+
+- Real-time news article monitoring and analysis
+- Social media post collection (Twitter, Instagram)
+- Signal detection and trend analysis
+- Sentiment analysis
+- Report generation and data export
+- Role-based access control
+
+## Role Hierarchy
+
+Project Sentinel uses a hierarchical role-based access control system:
+
+| Role | Level | Description |
+|------|-------|-------------|
+| **Viewer** | 10 | Read-only access to signals, posts, articles, analytics |
+| **Analyst** | 20 | + Generate reports, trigger enrichment, export data |
+| **Operator** | 30 | + Initiate/cancel flows, archive/activate signals, manage sessions |
+| **Administrator** | 40 | Full access including user management and system settings |
+
+### Permission Matrix
+
+| Module | Action | Viewer | Analyst | Operator | Admin |
+|--------|--------|:------:|:-------:|:--------:|:-----:|
+| signals | view | Y | Y | Y | Y |
+| signals | create/edit | - | - | Y | Y |
+| signals | archive/activate | - | - | Y | Y |
+| signals | enrich | - | Y | Y | Y |
+| listening | view | Y | Y | Y | Y |
+| listening | create/edit | - | - | Y | Y |
+| flows | view | Y | Y | Y | Y |
+| flows | initiate/cancel | - | - | Y | Y |
+| reporting | view | Y | Y | Y | Y |
+| reporting | generate/export | - | Y | Y | Y |
+| users | all actions | - | - | - | Y |
+| system | view_system | - | - | - | Y |
+
+## Requirements
+
+- Python 3.11+
+- Django 5.0+
+- PostgreSQL (production) or SQLite (development)
+
+## Setup
+
+### 1. Clone the repository
+
+```bash
+git clone <repository-url>
+cd project_sentinel
+```
+
+### 2. Create virtual environment
+
+```bash
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+```
+
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure environment
+
+Copy the example environment file and configure it:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` with your settings.
+
+### 5. Run migrations
+
+```bash
+python manage.py migrate
+```
+
+This will create the database tables and set up default roles:
+- Viewer, Analyst, Operator, Administrator
+
+Existing users will be assigned roles based on their current permissions:
+- `is_superuser=True` -> Administrator
+- `is_staff=True` -> Operator
+- Others -> Viewer
+
+### 6. Create a superuser
+
+```bash
+python manage.py createsuperuser
+```
+
+### 7. Run the development server
+
+```bash
+python manage.py runserver 8001
+```
+
+## API Documentation
+
+API documentation is available at:
+- OpenAPI spec: `docs/openapi.yaml`
+- Swagger UI (when enabled): `/api/docs/`
+
+### Authentication
+
+The API uses JWT (JSON Web Token) authentication:
+
+1. Obtain tokens: `POST /api/v1/auth/token/`
+2. Include in requests: `Authorization: Bearer <access_token>`
+3. Refresh tokens: `POST /api/v1/auth/token/refresh/`
+
+JWT tokens include role information in claims:
+- `role`: Role code (e.g., "analyst")
+- `role_level`: Numeric level (10-40)
+- `permissions`: Module-action permission map
+
+### Key Endpoints
+
+| Endpoint | Description |
+|----------|-------------|
+| `POST /api/v1/auth/token/` | Obtain JWT tokens |
+| `GET /api/v1/users/me/` | Current user profile |
+| `GET /api/v1/roles/` | List available roles (admin) |
+| `POST /api/v1/user-roles/assign_role/` | Assign role to user (admin) |
+| `POST /api/v1/flows/initiate/` | Start a Sentinel flow |
+| `GET /api/v1/signals/` | List detected signals |
+| `GET /api/v1/news/` | List news articles |
+| `GET /api/v1/posts/` | List social posts |
+| `GET /api/v1/dashboard/overview/` | System metrics |
+| `POST /api/v1/reports/generate/` | Generate a report |
+
+## Docker
+
+Build and run with Docker:
+
+```bash
+docker-compose up --build
+```
+
+## Project Structure
+
+```
+project_sentinel/
+├── analysis/          # AI analysis components
+├── common/            # Shared models and utilities
+├── core/              # Core enums and constants
+├── docs/              # API documentation
+├── enrichment/        # Data enrichment services
+├── flows/             # Sentinel flow engine
+├── integrations/      # External API integrations
+├── listening/         # News and social listening
+├── project_sentinel/  # Django settings
+├── reporting/         # Reports and analytics
+├── signals/           # Signal detection
+├── system/            # System monitoring
+└── users/             # User management and RBAC
+```
+
+## Testing
+
+Run the test suite:
+
+```bash
+python manage.py test
+```
+
+Run with coverage:
+
+```bash
+coverage run manage.py test
+coverage report
+```
+
+## License
+
+Proprietary - All rights reserved.

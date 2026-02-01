@@ -1,0 +1,29 @@
+"""
+URL configuration for the users app.
+
+Provides authentication, user management, and role management endpoints.
+"""
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from rest_framework_simplejwt.views import TokenRefreshView
+
+from .views import (
+    CustomTokenObtainPairView,
+    AdminUserViewSet,
+    RoleViewSet,
+    UserRoleViewSet,
+)
+
+router = DefaultRouter()
+router.register(r"users", AdminUserViewSet, basename="user")
+router.register(r"roles", RoleViewSet, basename="role")
+router.register(r"user-roles", UserRoleViewSet, basename="user-role")
+
+urlpatterns = [
+    # Authentication endpoints
+    path("auth/token/", CustomTokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+
+    # User management, role, and user-role endpoints
+    path("", include(router.urls)),
+]

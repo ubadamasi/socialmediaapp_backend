@@ -1,0 +1,511 @@
+"""
+Views for reporting and dashboard API.
+"""
+import json
+import logging
+
+from django.http import HttpResponse
+from rest_framework import views, viewsets, status
+from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from core.enums import RoleLevel
+from listening.models import ListeningSession
+from reporting.aggregators import DashboardAggregator
+from reporting.exporters import CSVExporter, JSONExporter
+from reporting.models import Report
+from reporting.report_generator import ReportGenerator
+from reporting.serializers import (
+    SystemOverviewSerializer,
+    SessionSummarySerializer,
+    TrendingSignalSerializer,
+    SentimentTrendSerializer,
+    ExportRequestSerializer,
+    ReportTemplateSerializer,
+    ReportGenerateRequestSerializer,
+    ReportListSerializer,
+    ReportDetailSerializer,
+)
+from users.mixins import ModulePermissionMixin, OwnerFilterMixin, RoleLevelMixin, ModuleActionMixin
+from users.permissions import HasModulePermission, IsViewer, IsAnalyst
+
+logger = logging.getLogger(__name__)
+
+
+class DashboardOverviewView(views.APIView):
+    """
+    Dashboard overview endpoint.
+
+    Returns system-wide metrics and statistics.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get system overview metrics."""
+        data = DashboardAggregator.get_system_overview()
+        return Response(data)
+
+
+class SessionSummaryView(views.APIView):
+    """
+    Session summary endpoint.
+
+    Returns detailed metrics for a specific listening session.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request, session_id):
+        """Get session summary."""
+        try:
+            session = ListeningSession.objects.get(id=session_id)
+        except ListeningSession.DoesNotExist:
+            return Response(
+                {"error": "Session not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Check access (below Administrator level can only see their own sessions)
+        if not request.user.has_minimum_role_level(RoleLevel.ADMINISTRATOR) and session.created_by != request.user:
+            return Response(
+                {"error": "Access denied"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        data = DashboardAggregator.get_session_summary(session)
+        return Response(data)
+
+
+class SessionExportView(views.APIView):
+    """
+    Session data export endpoint.
+
+    Exports session data in various formats.
+
+    Permissions: Analyst+ (requires export permission)
+    """
+
+    permission_classes = [IsAuthenticated, IsAnalyst]
+
+    def get(self, request, session_id):
+        """Export session data."""
+        # Check export permission
+        if not request.user.has_module_permission("reporting", "export"):
+            return Response(
+                {"error": "Export permission required"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = ExportRequestSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+
+        export_format = serializer.validated_data.get("export_format", "csv")
+        data_type = serializer.validated_data.get("data_type", "posts")
+
+        try:
+            session = ListeningSession.objects.get(id=session_id)
+        except ListeningSession.DoesNotExist:
+            return Response(
+                {"error": "Session not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Check access (below Administrator level can only see their own sessions)
+        if not request.user.has_minimum_role_level(RoleLevel.ADMINISTRATOR) and session.created_by != request.user:
+            return Response(
+                {"error": "Access denied"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Generate filename
+        filename = f"sentinel_{session.name}_{data_type}"
+
+        if export_format == "csv":
+            content_type = "text/csv"
+            filename += ".csv"
+
+            if data_type == "posts":
+                content = CSVExporter.export_session_posts(session)
+            elif data_type == "articles":
+                content = CSVExporter.export_session_articles(session)
+            elif data_type == "signals":
+                content = CSVExporter.export_session_signals(session)
+            else:
+                return Response(
+                    {"error": "CSV export not available for 'full' data type"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        else:  # json
+            content_type = "application/json"
+            filename += ".json"
+            content = JSONExporter.export_session_full(session)
+
+        response = HttpResponse(content, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
+
+
+class TrendingSignalsView(views.APIView):
+    """
+    Trending signals endpoint.
+
+    Returns currently trending signals across recent sessions.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get trending signals."""
+        days = int(request.query_params.get("days", 7))
+        limit = int(request.query_params.get("limit", 10))
+
+        # Validate parameters
+        days = min(max(days, 1), 90)
+        limit = min(max(limit, 1), 50)
+
+        data = DashboardAggregator.get_trending_signals(days=days, limit=limit)
+        return Response(data)
+
+
+class SentimentTrendsView(views.APIView):
+    """
+    Sentiment trends endpoint.
+
+    Returns sentiment trends over time.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get sentiment trends."""
+        days = int(request.query_params.get("days", 30))
+
+        # Validate parameter
+        days = min(max(days, 1), 365)
+
+        data = DashboardAggregator.get_sentiment_trends(days=days)
+        return Response(data)
+
+
+class ReportTemplatesView(views.APIView):
+    """
+    Report templates endpoint.
+
+    Returns available report templates and their requirements.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get available report templates."""
+        templates = ReportGenerator.get_available_templates()
+        serializer = ReportTemplateSerializer(templates, many=True)
+        return Response(serializer.data)
+
+
+class ReportViewSet(
+    ModulePermissionMixin,
+    OwnerFilterMixin,
+    ModuleActionMixin,
+    viewsets.ReadOnlyModelViewSet
+):
+    """
+    ViewSet for generated reports.
+
+    Provides list, retrieve, generate, and download capabilities.
+
+    Permissions:
+    - view: Viewer+
+    - generate: Analyst+
+    - download: Analyst+
+    """
+
+    queryset = Report.objects.select_related("created_by", "session").all()
+    permission_classes = [IsAuthenticated, HasModulePermission]
+    permission_module = "reporting"
+    permission_action_map = {
+        "list": "view",
+        "retrieve": "view",
+        "recent": "view",
+        "generate": "generate_report",
+        "download": "download",
+    }
+    owner_field = "created_by"
+    owner_filter_level = RoleLevel.ADMINISTRATOR
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return ReportListSerializer
+        return ReportDetailSerializer
+
+    def get_queryset(self):
+        """Filter reports based on query parameters (owner filter handled by mixin)."""
+        qs = super().get_queryset()
+
+        # Filter by template
+        template = self.request.query_params.get("template")
+        if template:
+            qs = qs.filter(template=template)
+
+        # Filter by status
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+
+        # Filter by session
+        session_id = self.request.query_params.get("session_id")
+        if session_id:
+            qs = qs.filter(session_id=session_id)
+
+        return qs
+
+    @action(detail=False, methods=["post"])
+    def generate(self, request):
+        """
+        Generate a new report.
+
+        Request body should include template, format, and required parameters.
+        Requires: Analyst role or higher.
+        """
+        self.check_action_permission("generate_report")
+        serializer = ReportGenerateRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        data = serializer.validated_data
+        template = data["template"]
+        report_format = data.get("format", "json")
+
+        # Build report name
+        name = data.get("name") or f"{template.replace('_', ' ').title()} Report"
+
+        # Build config from validated data
+        config = {
+            "include_posts": data.get("options", {}).get("include_posts", True),
+            "include_charts": data.get("options", {}).get("include_charts", True),
+        }
+
+        # Add template-specific params
+        if data.get("session_id"):
+            config["session_id"] = str(data["session_id"])
+        if data.get("signal_id"):
+            config["signal_id"] = str(data["signal_id"])
+        if data.get("days"):
+            config["days"] = data["days"]
+
+        # Create report record
+        report = Report.objects.create(
+            name=name,
+            template=template,
+            format=report_format,
+            config=config,
+            created_by=request.user,
+            session_id=data.get("session_id"),
+        )
+
+        # Generate report synchronously for now
+        # In production, this could be queued async
+        try:
+            ReportGenerator.generate_report(report)
+
+            return Response({
+                "message": "Report generated successfully",
+                "report_id": str(report.id),
+                "status": report.status,
+            }, status=status.HTTP_201_CREATED)
+
+        except Exception as e:
+            logger.error(f"Failed to generate report: {e}")
+            return Response({
+                "message": "Report generation failed",
+                "report_id": str(report.id),
+                "error": str(e),
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        """
+        Download report content as a file.
+        Requires: Analyst role or higher.
+        """
+        self.check_action_permission("download")
+        report = self.get_object()
+
+        if not report.is_completed:
+            return Response(
+                {"error": "Report is not ready for download"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if report.format == "json" and report.content:
+            content = json.dumps(report.content, indent=2)
+            content_type = "application/json"
+            filename = f"{report.name.replace(' ', '_')}.json"
+
+        elif report.file_path:
+            # For file-based reports (CSV, PDF)
+            try:
+                with open(report.file_path, "rb") as f:
+                    content = f.read()
+
+                if report.format == "csv":
+                    content_type = "text/csv"
+                    filename = f"{report.name.replace(' ', '_')}.csv"
+                else:
+                    content_type = "application/pdf"
+                    filename = f"{report.name.replace(' ', '_')}.pdf"
+
+            except FileNotFoundError:
+                return Response(
+                    {"error": "Report file not found"},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+        else:
+            return Response(
+                {"error": "No content available for download"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        response = HttpResponse(content, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
+
+    @action(detail=False, methods=["get"])
+    def recent(self, request):
+        """Get recently generated reports."""
+        limit = min(int(request.query_params.get("limit", 10)), 50)
+        reports = self.get_queryset().filter(
+            status=Report.Status.COMPLETED
+        )[:limit]
+
+        serializer = ReportListSerializer(reports, many=True)
+        return Response(serializer.data)
+
+
+class KeywordFrequencyView(views.APIView):
+    """
+    Keyword frequency analytics endpoint.
+
+    Returns keyword frequency analysis with trends.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get keyword frequency data."""
+        days = int(request.query_params.get("days", 7))
+        limit = int(request.query_params.get("limit", 20))
+
+        # Validate parameters
+        days = min(max(days, 1), 90)
+        limit = min(max(limit, 1), 100)
+
+        data = DashboardAggregator.get_keyword_frequency(days=days, limit=limit)
+        return Response(data)
+
+
+class PlatformDistributionView(views.APIView):
+    """
+    Platform distribution analytics endpoint.
+
+    Returns platform distribution with daily breakdown.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get platform distribution data."""
+        days = int(request.query_params.get("days", 7))
+
+        # Validate parameter
+        days = min(max(days, 1), 90)
+
+        data = DashboardAggregator.get_platform_distribution(days=days)
+        return Response(data)
+
+
+class EngagementMetricsView(views.APIView):
+    """
+    Engagement metrics analytics endpoint.
+
+    Returns engagement metrics over time.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get engagement metrics data."""
+        days = int(request.query_params.get("days", 7))
+
+        # Validate parameter
+        days = min(max(days, 1), 90)
+
+        data = DashboardAggregator.get_engagement_metrics(days=days)
+        return Response(data)
+
+
+class TopAuthorsView(views.APIView):
+    """
+    Top authors/influencers analytics endpoint.
+
+    Returns top authors by engagement.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get top authors data."""
+        days = int(request.query_params.get("days", 7))
+        limit = int(request.query_params.get("limit", 20))
+
+        # Validate parameters
+        days = min(max(days, 1), 90)
+        limit = min(max(limit, 1), 100)
+
+        data = DashboardAggregator.get_top_authors(days=days, limit=limit)
+        return Response(data)
+
+
+class ContentTimelineView(views.APIView):
+    """
+    Content timeline analytics endpoint.
+
+    Returns content creation timeline.
+
+    Permissions: Viewer+
+    """
+
+    permission_classes = [IsAuthenticated, IsViewer]
+
+    def get(self, request):
+        """Get content timeline data."""
+        days = int(request.query_params.get("days", 7))
+        interval = request.query_params.get("interval", "day")
+
+        # Validate parameters
+        days = min(max(days, 1), 90)
+        if interval not in ["hour", "day"]:
+            interval = "day"
+
+        data = DashboardAggregator.get_content_timeline(days=days, interval=interval)
+        return Response(data)

@@ -1,0 +1,64 @@
+"""Admin configuration for flows app."""
+
+from django.contrib import admin
+
+from flows.models import FlowExecution
+
+
+@admin.register(FlowExecution)
+class FlowExecutionAdmin(admin.ModelAdmin):
+    """Admin configuration for FlowExecution model."""
+
+    list_display = [
+        "id",
+        "flow_type",
+        "status",
+        "listening_session",
+        "progress_percentage",
+        "initiated_by",
+        "started_at",
+        "completed_at",
+    ]
+    list_filter = ["flow_type", "status", "created_at"]
+    search_fields = [
+        "listening_session__name",
+        "initiated_by__email",
+        "task_id",
+    ]
+    readonly_fields = [
+        "id",
+        "created_at",
+        "updated_at",
+        "started_at",
+        "completed_at",
+        "completed_steps",
+        "progress_percentage",
+        "task_id",
+    ]
+    raw_id_fields = ["listening_session", "initiated_by"]
+
+    fieldsets = (
+        (None, {
+            "fields": ("id", "flow_type", "listening_session", "initiated_by")
+        }),
+        ("Status", {
+            "fields": (
+                "status",
+                "current_step",
+                "completed_steps",
+                "total_steps",
+                "progress_percentage",
+            )
+        }),
+        ("Timing", {
+            "fields": ("started_at", "completed_at", "created_at", "updated_at")
+        }),
+        ("Error Information", {
+            "fields": ("error_message", "error_step"),
+            "classes": ("collapse",),
+        }),
+        ("Configuration", {
+            "fields": ("config", "task_id"),
+            "classes": ("collapse",),
+        }),
+    )
