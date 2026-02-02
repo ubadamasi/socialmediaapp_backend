@@ -273,11 +273,12 @@ class DashboardAggregator:
         previous_cutoff = cutoff - timedelta(days=days)
 
         # Current period keywords
+        # Note: Signal model has a post_count field, so we use a different annotation name
         current_signals = Signal.objects.filter(
             created_at__gte=cutoff
         ).annotate(
-            post_count=Count("social_posts")
-        ).order_by("-post_count")[:limit]
+            related_post_count=Count("social_posts")
+        ).order_by("-related_post_count")[:limit]
 
         # Previous period for trend comparison
         previous_signals = Signal.objects.filter(
@@ -290,7 +291,7 @@ class DashboardAggregator:
 
         keywords = []
         for signal in current_signals:
-            current_count = signal.post_count
+            current_count = signal.related_post_count
             previous_count = previous_counts.get(signal.keyword, 0)
 
             if previous_count > 0:
@@ -390,58 +391,62 @@ class DashboardAggregator:
             Dictionary with engagement metrics
         """
         from listening.models import SocialPost
-        from django.db.models import Sum
         from django.db.models.functions import TruncDate
+        from collections import defaultdict
 
         cutoff = timezone.now() - timedelta(days=days)
 
-        # Daily engagement totals
+        # Get posts with engagement data
         posts = SocialPost.objects.filter(created_at__gte=cutoff)
 
-        daily_data = posts.annotate(
-            date=TruncDate("created_at")
-        ).values("date").annotate(
-            posts=Count("id"),
-            likes=Sum("engagement_likes"),
-            shares=Sum("engagement_shares"),
-            comments=Sum("engagement_comments"),
-        ).order_by("date")
+        # Calculate daily engagement by iterating (engagement is a JSONField)
+        daily_stats = defaultdict(lambda: {"posts": 0, "likes": 0, "shares": 0, "comments": 0})
+        total_likes = 0
+        total_shares = 0
+        total_comments = 0
+        total_posts = 0
 
+        for post in posts.iterator():
+            date_key = post.created_at.date().isoformat()
+            engagement = post.engagement or {}
+
+            likes = engagement.get("likes", 0) or 0
+            shares = engagement.get("shares", 0) or engagement.get("retweets", 0) or 0
+            comments = engagement.get("comments", 0) or engagement.get("replies", 0) or 0
+
+            daily_stats[date_key]["posts"] += 1
+            daily_stats[date_key]["likes"] += likes
+            daily_stats[date_key]["shares"] += shares
+            daily_stats[date_key]["comments"] += comments
+
+            total_likes += likes
+            total_shares += shares
+            total_comments += comments
+            total_posts += 1
+
+        # Sort by date and build response
         by_day = []
-        for item in daily_data:
+        for date_str in sorted(daily_stats.keys()):
+            stats = daily_stats[date_str]
             by_day.append({
-                "date": item["date"].isoformat(),
-                "posts": item["posts"],
-                "likes": item["likes"] or 0,
-                "shares": item["shares"] or 0,
-                "comments": item["comments"] or 0,
-                "total_engagement": (item["likes"] or 0) + (item["shares"] or 0) + (item["comments"] or 0),
+                "date": date_str,
+                "posts": stats["posts"],
+                "likes": stats["likes"],
+                "shares": stats["shares"],
+                "comments": stats["comments"],
+                "total_engagement": stats["likes"] + stats["shares"] + stats["comments"],
             })
 
-        # Overall totals
-        totals = posts.aggregate(
-            total_posts=Count("id"),
-            total_likes=Sum("engagement_likes"),
-            total_shares=Sum("engagement_shares"),
-            total_comments=Sum("engagement_comments"),
-        )
-
-        avg_engagement = 0
-        if totals["total_posts"]:
-            total_engagement = (
-                (totals["total_likes"] or 0) +
-                (totals["total_shares"] or 0) +
-                (totals["total_comments"] or 0)
-            )
-            avg_engagement = round(total_engagement / totals["total_posts"], 2)
+        total_engagement = total_likes + total_shares + total_comments
+        avg_engagement = round(total_engagement / total_posts, 2) if total_posts else 0
 
         return {
             "period": f"{days}d",
             "summary": {
-                "total_posts": totals["total_posts"] or 0,
-                "total_likes": totals["total_likes"] or 0,
-                "total_shares": totals["total_shares"] or 0,
-                "total_comments": totals["total_comments"] or 0,
+                "total_posts": total_posts,
+                "total_likes": total_likes,
+                "total_shares": total_shares,
+                "total_comments": total_comments,
                 "average_engagement_per_post": avg_engagement,
             },
             "by_day": by_day,
@@ -460,40 +465,50 @@ class DashboardAggregator:
             Dictionary with top authors data
         """
         from listening.models import SocialPost
-        from django.db.models import Sum
+        from collections import defaultdict
 
         cutoff = timezone.now() - timedelta(days=days)
 
-        # Aggregate by author
-        author_stats = SocialPost.objects.filter(
+        # Aggregate by author (engagement is a JSONField, so calculate in Python)
+        posts = SocialPost.objects.filter(
             created_at__gte=cutoff
         ).exclude(
-            author_handle__isnull=True
+            author_username__isnull=True
         ).exclude(
-            author_handle=""
-        ).values(
-            "author_handle", "author_name", "platform"
-        ).annotate(
-            post_count=Count("id"),
-            total_likes=Sum("engagement_likes"),
-            total_shares=Sum("engagement_shares"),
-            total_comments=Sum("engagement_comments"),
-        ).order_by("-post_count")[:limit]
+            author_username=""
+        )
+
+        # Build author stats
+        author_data = defaultdict(lambda: {
+            "name": "",
+            "platform": "",
+            "post_count": 0,
+            "total_likes": 0,
+            "total_shares": 0,
+            "total_comments": 0,
+        })
+
+        for post in posts.iterator():
+            key = (post.author_username, post.platform)
+            engagement = post.engagement or {}
+
+            author_data[key]["name"] = post.author_display_name or post.author_username
+            author_data[key]["platform"] = post.platform
+            author_data[key]["post_count"] += 1
+            author_data[key]["total_likes"] += engagement.get("likes", 0) or 0
+            author_data[key]["total_shares"] += engagement.get("shares", 0) or engagement.get("retweets", 0) or 0
+            author_data[key]["total_comments"] += engagement.get("comments", 0) or engagement.get("replies", 0) or 0
 
         authors = []
-        for author in author_stats:
-            total_engagement = (
-                (author["total_likes"] or 0) +
-                (author["total_shares"] or 0) +
-                (author["total_comments"] or 0)
-            )
-            avg_engagement = round(total_engagement / author["post_count"], 2) if author["post_count"] else 0
+        for (handle, platform), stats in author_data.items():
+            total_engagement = stats["total_likes"] + stats["total_shares"] + stats["total_comments"]
+            avg_engagement = round(total_engagement / stats["post_count"], 2) if stats["post_count"] else 0
 
             authors.append({
-                "handle": author["author_handle"],
-                "name": author["author_name"] or author["author_handle"],
-                "platform": author["platform"],
-                "post_count": author["post_count"],
+                "handle": handle,
+                "name": stats["name"] or handle,
+                "platform": stats["platform"],
+                "post_count": stats["post_count"],
                 "total_engagement": total_engagement,
                 "avg_engagement_per_post": avg_engagement,
             })

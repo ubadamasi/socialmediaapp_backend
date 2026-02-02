@@ -122,11 +122,11 @@ class ReportGenerator:
             post_data.append({
                 "id": str(post.id),
                 "platform": post.platform,
-                "author": post.author_handle,
+                "author": post.author_username,
                 "content": post.content[:500] if post.content else "",
                 "engagement": post.total_engagement,
-                "sentiment": post.sentiment,
-                "posted_at": post.posted_at.isoformat() if post.posted_at else None,
+                "sentiment": getattr(post, "sentiment", None),
+                "posted_at": post.published_at.isoformat() if post.published_at else None,
             })
 
         # Sort by engagement
@@ -168,7 +168,9 @@ class ReportGenerator:
 
     @classmethod
     def _generate_sentiment_report(cls, config: dict) -> dict[str, Any]:
-        """Generate a sentiment analysis report."""
+        """Generate a sentiment analysis report based on Signal sentiment data."""
+        from signals.models import Signal
+
         session_id = config.get("session_id")
         if not session_id:
             raise ValueError("session_id is required for sentiment_report template")
@@ -178,14 +180,20 @@ class ReportGenerator:
         except ListeningSession.DoesNotExist:
             raise ValueError(f"Session {session_id} not found")
 
-        # Get posts with sentiment
-        posts = session.social_posts.exclude(sentiment__isnull=True).exclude(sentiment="")
+        # Get signals with sentiment analysis for this session
+        signals = Signal.objects.filter(
+            listening_session=session
+        ).exclude(
+            sentiment__isnull=True
+        ).exclude(
+            sentiment=""
+        )
 
-        # Count sentiments
+        # Count sentiments from signals
         sentiment_counts = {
-            "positive": posts.filter(sentiment="positive").count(),
-            "neutral": posts.filter(sentiment="neutral").count(),
-            "negative": posts.filter(sentiment="negative").count(),
+            "positive": signals.filter(sentiment="positive").count(),
+            "neutral": signals.filter(sentiment="neutral").count(),
+            "negative": signals.filter(sentiment="negative").count(),
         }
         total = sum(sentiment_counts.values())
 
@@ -194,18 +202,22 @@ class ReportGenerator:
         for key, count in sentiment_counts.items():
             sentiment_percentages[key] = round((count / total * 100) if total > 0 else 0, 1)
 
-        # Get sample posts for each sentiment
+        # Get sample posts for each sentiment (from signals with that sentiment)
         sample_posts = {}
         for sentiment in ["positive", "negative", "neutral"]:
-            samples = posts.filter(sentiment=sentiment).order_by("-engagement_likes")[:5]
-            sample_posts[sentiment] = [
-                {
-                    "content": p.content[:200] if p.content else "",
-                    "author": p.author_handle,
-                    "engagement": p.total_engagement,
-                }
-                for p in samples
-            ]
+            sentiment_signals = signals.filter(sentiment=sentiment)
+            samples = []
+            for sig in sentiment_signals[:3]:  # Get posts from up to 3 signals
+                posts = list(sig.social_posts.all()[:10])
+                posts.sort(key=lambda p: p.total_engagement, reverse=True)
+                for p in posts[:2]:  # Take top 2 posts per signal
+                    samples.append({
+                        "content": p.content[:200] if p.content else "",
+                        "author": p.author_username,
+                        "engagement": p.total_engagement,
+                        "signal": sig.keyword,
+                    })
+            sample_posts[sentiment] = samples[:5]
 
         return {
             "title": f"Sentiment Report: {session.name}",
