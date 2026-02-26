@@ -140,8 +140,9 @@ class CSVExporter:
         ])
 
         # Data rows
+        # Note: Signal model has a post_count field, so use a different annotation name
         for signal in session.signals.annotate(
-            post_count=Count("social_posts")
+            related_post_count=Count("social_posts")
         ).all():
             writer.writerow([
                 str(signal.id),
@@ -150,7 +151,7 @@ class CSVExporter:
                 signal.source,
                 signal.status,
                 signal.relevance_score,
-                signal.post_count,
+                signal.related_post_count,
                 signal.created_at.isoformat(),
             ])
 

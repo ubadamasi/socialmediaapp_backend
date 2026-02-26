@@ -349,29 +349,43 @@ class ReportViewSet(
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if report.format == "json" and report.content:
-            content = json.dumps(report.content, indent=2)
-            content_type = "application/json"
-            filename = f"{report.name.replace(' ', '_')}.json"
+        safe_name = report.name.replace(" ", "_")
 
-        elif report.file_path:
-            # For file-based reports (CSV, PDF)
+        # Serve from file if available (pre-generated CSV/PDF)
+        if report.file_path:
             try:
                 with open(report.file_path, "rb") as f:
                     content = f.read()
 
                 if report.format == "csv":
                     content_type = "text/csv"
-                    filename = f"{report.name.replace(' ', '_')}.csv"
+                    filename = f"{safe_name}.csv"
                 else:
                     content_type = "application/pdf"
-                    filename = f"{report.name.replace(' ', '_')}.pdf"
+                    filename = f"{safe_name}.pdf"
 
             except FileNotFoundError:
                 return Response(
                     {"error": "Report file not found"},
                     status=status.HTTP_404_NOT_FOUND,
                 )
+
+        # Serve in-memory content
+        elif report.content is not None:
+            if report.format == "pdf":
+                from reporting.pdf_generator import generate_pdf
+                content = generate_pdf(report.content)
+                content_type = "application/pdf"
+                filename = f"{safe_name}.pdf"
+            elif report.format == "csv":
+                content = self._convert_report_to_csv(report.content)
+                content_type = "text/csv"
+                filename = f"{safe_name}.csv"
+            else:
+                content = json.dumps(report.content, indent=2)
+                content_type = "application/json"
+                filename = f"{safe_name}.json"
+
         else:
             return Response(
                 {"error": "No content available for download"},
@@ -381,6 +395,61 @@ class ReportViewSet(
         response = HttpResponse(content, content_type=content_type)
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         return response
+
+    @staticmethod
+    def _convert_report_to_csv(content: dict) -> str:
+        """Convert report JSON content to CSV format."""
+        import csv
+        import io
+
+        output = io.StringIO()
+        writer = csv.writer(output)
+
+        # Write report title
+        title = content.get("title", "Report")
+        writer.writerow(["Report", title])
+        writer.writerow([])
+
+        # Write metadata if present
+        metadata = content.get("_metadata", {})
+        if metadata:
+            writer.writerow(["Generated At", metadata.get("generated_at", "")])
+            writer.writerow(["Template", metadata.get("template", "")])
+            writer.writerow([])
+
+        # Write summary/statistics section
+        for section_key in ["summary", "statistics", "metrics"]:
+            section = content.get(section_key)
+            if isinstance(section, dict):
+                writer.writerow([section_key.title()])
+                for key, value in section.items():
+                    if isinstance(value, dict):
+                        writer.writerow([f"  {key}"])
+                        for k, v in value.items():
+                            writer.writerow([f"    {k}", v])
+                    else:
+                        writer.writerow([f"  {key}", value])
+                writer.writerow([])
+
+        # Write list sections (top_posts, trending_signals, authors, etc.)
+        for section_key in ["top_posts", "trending_signals", "keywords", "authors"]:
+            items = content.get(section_key)
+            if not items:
+                continue
+            if isinstance(items, list) and items:
+                writer.writerow([section_key.replace("_", " ").title()])
+                # Use first item's keys as headers
+                if isinstance(items[0], dict):
+                    headers = list(items[0].keys())
+                    writer.writerow(headers)
+                    for item in items:
+                        writer.writerow([item.get(h, "") for h in headers])
+                else:
+                    for item in items:
+                        writer.writerow([item])
+                writer.writerow([])
+
+        return output.getvalue()
 
     @action(detail=False, methods=["get"])
     def recent(self, request):

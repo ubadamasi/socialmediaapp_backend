@@ -197,11 +197,12 @@ class DashboardAggregator:
         cutoff = timezone.now() - timedelta(days=days)
 
         # Get signals with post counts
+        # Note: Signal model has a post_count field, so use a different annotation name
         signals = Signal.objects.filter(
             created_at__gte=cutoff,
         ).annotate(
-            post_count=Count("social_posts"),
-        ).order_by("-post_count", "-relevance_score")[:limit]
+            related_post_count=Count("social_posts"),
+        ).order_by("-related_post_count", "-relevance_score")[:limit]
 
         return [
             {
@@ -209,7 +210,7 @@ class DashboardAggregator:
                 "keyword": s.keyword,
                 "hashtag": s.display_hashtag,
                 "source": s.source,
-                "post_count": s.post_count,
+                "post_count": s.related_post_count,
                 "relevance_score": s.relevance_score,
             }
             for s in signals

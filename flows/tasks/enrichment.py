@@ -97,10 +97,10 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         try:
             logger.info(f"Scraping profile: {post.author_username} on {post.platform}")
 
-            if post.platform == Platform.TWITTER.value:
-                profile_data = scraping_provider.scrape_twitter_profile(post.author_username)
-            else:
-                profile_data = scraping_provider.scrape_instagram_profile(post.author_username)
+            profile_data = scraping_provider.scrape_profile(
+                platform=post.platform,
+                username=post.author_username,
+            )
 
             if profile_data:
                 with transaction.atomic():
@@ -108,9 +108,9 @@ def execute_step(context: "FlowContext") -> "FlowContext":
                         enrichment_type=EnrichmentType.PROFILE.value,
                         platform=post.platform,
                         target_identifier=post.author_username,
-                        profile_data=profile_data.profile_data,
-                        follower_count=profile_data.followers,
-                        following_count=profile_data.following,
+                        profile_data=profile_data.to_dict(),
+                        follower_count=profile_data.follower_count,
+                        following_count=profile_data.following_count,
                         is_verified=profile_data.is_verified,
                         influence_score=_calculate_influence_score(profile_data),
                         raw_result=profile_data.raw_data,
@@ -142,11 +142,10 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         try:
             logger.info(f"Scraping thread: {post.post_url}")
 
-            if post.platform == Platform.TWITTER.value:
-                thread_data = scraping_provider.scrape_twitter_thread(post.post_url)
-            else:
-                # Instagram thread scraping
-                thread_data = None  # Not implemented for Instagram
+            thread_data = scraping_provider.scrape_thread(
+                platform=post.platform,
+                post_url=post.post_url,
+            )
 
             if thread_data:
                 with transaction.atomic():
@@ -154,9 +153,9 @@ def execute_step(context: "FlowContext") -> "FlowContext":
                         enrichment_type=EnrichmentType.THREAD.value,
                         platform=post.platform,
                         target_identifier=post.post_url,
-                        thread_data=thread_data.thread_data,
-                        reply_count=thread_data.reply_count,
-                        participant_count=thread_data.participant_count,
+                        thread_data=thread_data.to_dict(),
+                        reply_count=thread_data.total_replies,
+                        participant_count=len(thread_data.participants),
                         raw_result=thread_data.raw_data,
                         listening_session=session,
                         social_post=post,
@@ -190,8 +189,8 @@ def _calculate_influence_score(profile_data) -> float:
 
     Returns a score between 0 and 1.
     """
-    followers = profile_data.followers or 0
-    following = profile_data.following or 1
+    followers = profile_data.follower_count or 0
+    following = profile_data.following_count or 1
     is_verified = profile_data.is_verified
 
     # Follower/following ratio (capped at 10)
