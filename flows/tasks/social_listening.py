@@ -6,7 +6,7 @@ Searches social media platforms using signals or admin-provided keywords.
 import logging
 from typing import TYPE_CHECKING
 
-from django.db import transaction, IntegrityError
+from django.db import transaction
 
 from common.exceptions import IntegrationError
 from core.enums import Platform, SignalSource, SignalStatus
@@ -158,38 +158,50 @@ def execute_step(context: "FlowContext") -> "FlowContext":
 
     # Store posts in database
     created_count = 0
-    with transaction.atomic():
-        for post_data in unique_posts:
-            # Get signal if available
-            signal = None
-            if hasattr(post_data, 'signal_id') and post_data.signal_id:
-                try:
-                    signal = Signal.objects.get(id=post_data.signal_id)
-                except Signal.DoesNotExist:
-                    pass
+    for post_data in unique_posts:
+        post_id = post_data.post_id or ""
+        platform = post_data.platform or ""
 
+        # Skip posts with no usable identifier
+        if not post_id:
+            logger.debug("Skipping post with empty post_id")
+            continue
+
+        # Check existence first — avoids IntegrityError which poisons
+        # SQLite's transaction state inside atomic blocks.
+        if SocialPost.objects.filter(
+            post_id=post_id,
+            platform=platform,
+            listening_session=session,
+        ).exists():
+            logger.debug(f"Skipping existing post: {post_id}")
+            continue
+
+        # Get signal if available
+        signal = None
+        if hasattr(post_data, 'signal_id') and post_data.signal_id:
             try:
-                SocialPost.objects.create(
-                    post_id=post_data.post_id,
-                    platform=post_data.platform,
-                    content=post_data.content,
-                    author_id=post_data.author_id,
-                    author_username=post_data.author_username,
-                    author_display_name=post_data.author_display_name or "",
-                    published_at=post_data.published_at,
-                    post_url=post_data.post_url,
-                    engagement=post_data.engagement.to_dict() if post_data.engagement else {},
-                    hashtags=post_data.hashtags,
-                    mentions=post_data.mentions,
-                    listening_session=session,
-                    signal=signal,
-                    raw_data=post_data.raw_data,
-                )
-                created_count += 1
-            except IntegrityError:
-                # Post already exists for this session
-                logger.debug(f"Skipping duplicate post: {post_data.post_id}")
-                continue
+                signal = Signal.objects.get(id=post_data.signal_id)
+            except Signal.DoesNotExist:
+                pass
+
+        SocialPost.objects.create(
+            post_id=post_id,
+            platform=platform,
+            content=post_data.content or "",
+            author_id=post_data.author_id or "",
+            author_username=post_data.author_username or "",
+            author_display_name=post_data.author_display_name or "",
+            published_at=post_data.published_at,
+            post_url=post_data.post_url or "",
+            engagement=post_data.engagement.to_dict() if post_data.engagement else {},
+            hashtags=post_data.hashtags or [],
+            mentions=post_data.mentions or [],
+            listening_session=session,
+            signal=signal,
+            raw_data=post_data.raw_data or {},
+        )
+        created_count += 1
 
     logger.info(f"Created {created_count} new social posts in database")
 

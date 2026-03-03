@@ -671,12 +671,25 @@ paths:
       tags:
         - Flows
       summary: Get Flow Progress
+      description: |
+        Get detailed, real-time progress for a flow execution.
+
+        Returns step-level progress together with all data collected so far:
+        news articles, signals (each with nested posts and sentiment), analysis
+        results, and enrichment results. Data is linked through the session
+        hierarchy: **Session → News Articles**, **Session → Signals → Posts**,
+        **Session → Analysis**, **Session → Enrichment**.
+
+        As each flow step completes, the corresponding data section grows,
+        providing live visibility into the pipeline.
+
+        **Permissions:** Viewer+
       operationId: getFlowProgress
       parameters:
         - $ref: '#/components/parameters/FlowIdParam'
       responses:
         '200':
-          description: Flow progress information
+          description: Flow progress with linked data
           content:
             application/json:
               schema:
@@ -2566,38 +2579,59 @@ components:
 
     FlowProgress:
       type: object
+      description: >
+        Real-time flow progress with all linked data collected so far.
       properties:
         status:
           $ref: '#/components/schemas/FlowStatus'
+        flow_type:
+          type: string
+          enum: [autonomous, directed]
         progress_percentage:
           type: number
           format: float
+          description: Overall progress 0–100.
         current_step:
           type: string
           nullable: true
+          description: Step currently executing, empty when idle.
         completed_steps:
           type: array
+          description: Steps that have finished, with completion timestamps.
           items:
             type: object
             properties:
               step:
                 type: string
+                description: Step name (e.g. news_ingestion, social_listening).
               completed_at:
                 type: string
                 format: date-time
-        remaining_steps:
-          type: array
-          items:
-            type: string
+        total_steps:
+          type: integer
+          description: Total number of steps in this flow.
         started_at:
           type: string
           format: date-time
           nullable: true
-        elapsed_seconds:
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        duration_seconds:
           type: number
           nullable: true
+          description: Wall-clock duration if the flow has finished.
+        error_message:
+          type: string
+          nullable: true
+        error_step:
+          type: string
+          nullable: true
+          description: Step where the error occurred, if any.
         metrics:
           type: object
+          description: Aggregate counts of data collected so far.
           properties:
             article_count:
               type: integer
@@ -2609,6 +2643,240 @@ components:
               type: integer
             enrichment_count:
               type: integer
+        news_articles:
+          type: array
+          description: News articles ingested during the flow (newest first, max 100).
+          items:
+            $ref: '#/components/schemas/ProgressNewsArticle'
+        signals:
+          type: array
+          description: >
+            Signals discovered or provided, each with sentiment data and
+            nested posts collected for that signal.
+          items:
+            $ref: '#/components/schemas/ProgressSignal'
+        unlinked_posts:
+          type: array
+          description: Social posts not yet linked to any signal (max 50).
+          items:
+            $ref: '#/components/schemas/ProgressPost'
+        analysis:
+          type: array
+          description: AI analysis results (sentiment, narratives, signal discovery).
+          items:
+            $ref: '#/components/schemas/ProgressAnalysis'
+        enrichment:
+          type: array
+          description: Enrichment results from deep scraping (max 50).
+          items:
+            $ref: '#/components/schemas/ProgressEnrichment'
+
+    # --- Progress sub-schemas (used only by FlowProgress) ---
+
+    ProgressNewsArticle:
+      type: object
+      description: Compact news article for flow progress.
+      properties:
+        id:
+          type: string
+          format: uuid
+        article_id:
+          type: string
+        title:
+          type: string
+        source_name:
+          type: string
+        source_url:
+          type: string
+          format: uri
+        published_at:
+          type: string
+          format: date-time
+        category:
+          type: string
+          nullable: true
+        keywords:
+          type: array
+          items:
+            type: string
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+
+    ProgressPost:
+      type: object
+      description: Compact social post for flow progress.
+      properties:
+        id:
+          type: string
+          format: uuid
+        post_id:
+          type: string
+        platform:
+          type: string
+          enum: [twitter, instagram]
+        content:
+          type: string
+        author_username:
+          type: string
+        author_display_name:
+          type: string
+          nullable: true
+        published_at:
+          type: string
+          format: date-time
+        post_url:
+          type: string
+          format: uri
+        engagement:
+          type: object
+          description: Raw engagement metrics (likes, shares, comments, etc.).
+          additionalProperties:
+            type: integer
+        total_engagement:
+          type: integer
+          description: Sum of all engagement metrics.
+        hashtags:
+          type: array
+          items:
+            type: string
+        mentions:
+          type: array
+          items:
+            type: string
+
+    ProgressSignal:
+      type: object
+      description: >
+        Signal with sentiment data and nested posts. This is the core
+        linkage object: Signal → Posts.
+      properties:
+        id:
+          type: string
+          format: uuid
+        keyword:
+          type: string
+        hashtag:
+          type: string
+          nullable: true
+        display_hashtag:
+          type: string
+          description: Hashtag with # prefix.
+        source:
+          type: string
+          enum: [manual, ai_discovered, news_derived]
+        status:
+          type: string
+          enum: [active, processed, archived]
+        relevance_score:
+          type: number
+          format: float
+          description: AI-generated relevance score (0–1).
+        sentiment:
+          type: string
+          nullable: true
+          enum: [positive, negative, neutral, mixed]
+          description: Overall sentiment for posts related to this signal.
+        sentiment_confidence:
+          type: number
+          format: float
+          nullable: true
+          description: Confidence score for sentiment (0–1).
+        sentiment_breakdown:
+          type: object
+          description: >
+            Detailed sentiment breakdown
+            (e.g. {"positive": 0.45, "neutral": 0.35, "negative": 0.20}).
+          additionalProperties:
+            type: number
+        post_count:
+          type: integer
+          description: Number of posts collected for this signal.
+        posts:
+          type: array
+          description: Social posts linked to this signal (newest first, max 50).
+          items:
+            $ref: '#/components/schemas/ProgressPost'
+        created_at:
+          type: string
+          format: date-time
+
+    ProgressAnalysis:
+      type: object
+      description: AI analysis result for flow progress.
+      properties:
+        id:
+          type: string
+          format: uuid
+        analysis_type:
+          type: string
+          enum: [sentiment, narrative, signal_discovery]
+        overall_sentiment:
+          type: string
+          nullable: true
+          enum: [positive, negative, neutral, mixed]
+        sentiment_confidence:
+          type: number
+          format: float
+          nullable: true
+        sentiment_breakdown:
+          type: object
+          additionalProperties:
+            type: number
+        dominant_narratives:
+          type: array
+          items:
+            type: object
+            description: Narrative with description and prevalence.
+        themes:
+          type: array
+          items:
+            type: object
+            description: Theme with name and prevalence score.
+        summary:
+          type: string
+          description: AI-generated summary of the analysis.
+        created_at:
+          type: string
+          format: date-time
+
+    ProgressEnrichment:
+      type: object
+      description: Enrichment result from deep scraping.
+      properties:
+        id:
+          type: string
+          format: uuid
+        enrichment_type:
+          type: string
+          enum: [profile, thread]
+        platform:
+          type: string
+          enum: [twitter, instagram]
+        target_identifier:
+          type: string
+          description: Username (for profile) or URL (for thread).
+        follower_count:
+          type: integer
+          nullable: true
+        is_verified:
+          type: boolean
+        influence_score:
+          type: number
+          format: float
+          nullable: true
+        reply_count:
+          type: integer
+          nullable: true
+          description: Number of replies (thread enrichment only).
+        participant_count:
+          type: integer
+          nullable: true
+          description: Unique participants (thread enrichment only).
+        created_at:
+          type: string
+          format: date-time
 
     FlowStatistics:
       type: object

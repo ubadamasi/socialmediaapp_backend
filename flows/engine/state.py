@@ -66,7 +66,7 @@ class FlowStateManager:
         Get a summary of flow execution progress.
 
         Returns:
-            Dictionary with progress information
+            Dictionary with progress information including step timestamps.
         """
         completed_steps = flow_execution.completed_steps or []
 
@@ -74,7 +74,7 @@ class FlowStateManager:
             "status": flow_execution.status,
             "flow_type": flow_execution.flow_type,
             "current_step": flow_execution.current_step,
-            "completed_steps": [s["step"] for s in completed_steps],
+            "completed_steps": completed_steps,
             "progress_percentage": flow_execution.progress_percentage,
             "total_steps": flow_execution.total_steps,
             "started_at": flow_execution.started_at.isoformat() if flow_execution.started_at else None,

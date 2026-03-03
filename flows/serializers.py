@@ -5,7 +5,8 @@ from rest_framework import serializers
 
 from core.enums import FlowType, FlowStatus
 from flows.models import FlowExecution
-from listening.models import ListeningSession
+from listening.models import ListeningSession, NewsArticle, SocialPost
+from signals.models import Signal
 
 
 class FlowInitiationSerializer(serializers.Serializer):
@@ -184,3 +185,110 @@ class FlowCancelSerializer(serializers.Serializer):
         allow_blank=True,
         help_text="Reason for cancellation",
     )
+
+
+# ---------------------------------------------------------------------------
+# Progress-detail serializers — compact representations for real-time updates
+# ---------------------------------------------------------------------------
+
+class ProgressNewsArticleSerializer(serializers.ModelSerializer):
+    """Compact news article for flow progress."""
+
+    class Meta:
+        model = NewsArticle
+        fields = [
+            "id",
+            "article_id",
+            "title",
+            "source_name",
+            "source_url",
+            "published_at",
+            "category",
+            "keywords",
+            "image_url",
+        ]
+        read_only_fields = fields
+
+
+class ProgressPostSerializer(serializers.ModelSerializer):
+    """Compact social post for flow progress — nested under its signal."""
+
+    total_engagement = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = SocialPost
+        fields = [
+            "id",
+            "post_id",
+            "platform",
+            "content",
+            "author_username",
+            "author_display_name",
+            "published_at",
+            "post_url",
+            "engagement",
+            "total_engagement",
+            "hashtags",
+            "mentions",
+        ]
+        read_only_fields = fields
+
+
+class ProgressSignalSerializer(serializers.ModelSerializer):
+    """Signal with sentiment and nested posts for flow progress."""
+
+    display_hashtag = serializers.CharField(read_only=True)
+    posts = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Signal
+        fields = [
+            "id",
+            "keyword",
+            "hashtag",
+            "display_hashtag",
+            "source",
+            "status",
+            "relevance_score",
+            "sentiment",
+            "sentiment_confidence",
+            "sentiment_breakdown",
+            "post_count",
+            "posts",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_posts(self, obj):
+        """Return posts collected for this signal, newest first."""
+        posts = obj.social_posts.order_by("-published_at")[:50]
+        return ProgressPostSerializer(posts, many=True).data
+
+
+class ProgressAnalysisSerializer(serializers.Serializer):
+    """Compact analysis result for flow progress."""
+
+    id = serializers.UUIDField()
+    analysis_type = serializers.CharField()
+    overall_sentiment = serializers.CharField(allow_null=True)
+    sentiment_confidence = serializers.FloatField(allow_null=True)
+    sentiment_breakdown = serializers.DictField()
+    dominant_narratives = serializers.ListField()
+    themes = serializers.ListField()
+    summary = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+
+class ProgressEnrichmentSerializer(serializers.Serializer):
+    """Compact enrichment result for flow progress."""
+
+    id = serializers.UUIDField()
+    enrichment_type = serializers.CharField()
+    platform = serializers.CharField()
+    target_identifier = serializers.CharField()
+    follower_count = serializers.IntegerField(allow_null=True)
+    is_verified = serializers.BooleanField()
+    influence_score = serializers.FloatField(allow_null=True)
+    reply_count = serializers.IntegerField(allow_null=True)
+    participant_count = serializers.IntegerField(allow_null=True)
+    created_at = serializers.DateTimeField()

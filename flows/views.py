@@ -16,6 +16,11 @@ from flows.serializers import (
     FlowExecutionSerializer,
     FlowExecutionListSerializer,
     FlowCancelSerializer,
+    ProgressNewsArticleSerializer,
+    ProgressPostSerializer,
+    ProgressSignalSerializer,
+    ProgressAnalysisSerializer,
+    ProgressEnrichmentSerializer,
 )
 from flows.engine import AutonomousSentinelFlow, DirectedSentinelFlow, FlowStateManager
 from flows.engine.base import FlowContext
@@ -211,12 +216,16 @@ class FlowExecutionViewSet(
     def progress(self, request, pk=None):
         """
         Get detailed progress information for a flow execution.
+
+        Returns step-level progress plus real-time data collected so far:
+        news articles, signals (with nested posts & sentiment), analysis
+        results, and enrichment results — all linked through the session.
         """
         flow_execution = self.get_object()
+        session = flow_execution.listening_session
         progress = FlowStateManager.get_progress_summary(flow_execution)
 
-        # Add session metrics
-        session = flow_execution.listening_session
+        # --- Counts --------------------------------------------------------
         progress["metrics"] = {
             "article_count": session.article_count,
             "post_count": session.post_count,
@@ -224,6 +233,40 @@ class FlowExecutionViewSet(
             "analysis_count": session.analysis_results.count(),
             "enrichment_count": session.enrichment_results.count(),
         }
+
+        # --- News articles (newest first, cap 100) -------------------------
+        articles = session.news_articles.order_by("-published_at")[:100]
+        progress["news_articles"] = ProgressNewsArticleSerializer(
+            articles, many=True
+        ).data
+
+        # --- Signals with nested posts & sentiment -------------------------
+        signals = session.signals.prefetch_related(
+            "social_posts",
+        ).order_by("-created_at")
+        progress["signals"] = ProgressSignalSerializer(
+            signals, many=True
+        ).data
+
+        # --- Unlinked posts (posts without a signal) -----------------------
+        unlinked_posts = session.social_posts.filter(
+            signal__isnull=True,
+        ).order_by("-published_at")[:50]
+        progress["unlinked_posts"] = ProgressPostSerializer(
+            unlinked_posts, many=True
+        ).data
+
+        # --- Analysis results ----------------------------------------------
+        analyses = session.analysis_results.order_by("-created_at")
+        progress["analysis"] = ProgressAnalysisSerializer(
+            analyses, many=True
+        ).data
+
+        # --- Enrichment results --------------------------------------------
+        enrichments = session.enrichment_results.order_by("-created_at")[:50]
+        progress["enrichment"] = ProgressEnrichmentSerializer(
+            enrichments, many=True
+        ).data
 
         return Response(progress)
 

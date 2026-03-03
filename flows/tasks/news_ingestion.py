@@ -124,17 +124,17 @@ def execute_step(context: "FlowContext") -> "FlowContext":
 
             NewsArticle.objects.create(
                 article_id=article_data.article_id,
-                title=article_data.title,
-                description=article_data.description,
-                content=article_data.content,
-                source_name=article_data.source_name,
-                source_url=article_data.source_url,
+                title=article_data.title or "",
+                description=article_data.description or "",
+                content=article_data.content or "",
+                source_name=article_data.source_name or "",
+                source_url=article_data.source_url or "",
                 published_at=article_data.published_at,
-                category=article_data.category,
-                keywords=article_data.keywords,
+                category=article_data.category or "",
+                keywords=article_data.keywords or [],
                 image_url=article_data.image_url or "",
                 listening_session=session,
-                raw_data=article_data.raw_data,
+                raw_data=article_data.raw_data or {},
             )
             created_count += 1
 
