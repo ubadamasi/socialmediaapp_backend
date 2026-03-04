@@ -6,7 +6,7 @@ This module provides the entry point for async flow execution.
 import logging
 
 from common.exceptions import FlowExecutionError
-from core.enums import FlowType
+from core.enums import FlowType, FlowStatus
 from flows.engine import AutonomousSentinelFlow, DirectedSentinelFlow
 from flows.engine.base import FlowContext
 from flows.models import FlowExecution
@@ -38,6 +38,20 @@ def execute_flow(flow_execution_id: str, flow_type: str) -> dict:
     except FlowExecution.DoesNotExist:
         logger.error(f"Flow execution not found: {flow_execution_id}")
         return {"error": f"Flow execution {flow_execution_id} not found"}
+
+    # Guard against re-execution (Django-Q2 retry can re-queue while still running)
+    if flow_execution.status not in (
+        FlowStatus.PENDING.value,
+    ):
+        logger.warning(
+            f"Flow {flow_execution_id} is already in status '{flow_execution.status}', "
+            f"skipping duplicate execution"
+        )
+        return {
+            "status": "skipped",
+            "flow_execution_id": flow_execution_id,
+            "reason": f"Flow already in status: {flow_execution.status}",
+        }
 
     # Initialize the appropriate flow
     if flow_type == FlowType.AUTONOMOUS.value:

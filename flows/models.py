@@ -128,12 +128,20 @@ class FlowExecution(BaseModel):
     def complete_step(self, step_name: str):
         """Mark a step as completed."""
         completed = self.completed_steps or []
+
+        # Guard against duplicate step entries
+        if any(s.get("step") == step_name for s in completed):
+            return
+
         completed.append({
             "step": step_name,
             "completed_at": timezone.now().isoformat(),
         })
         self.completed_steps = completed
-        self.progress_percentage = (len(completed) / self.total_steps) * 100 if self.total_steps > 0 else 0
+        self.progress_percentage = min(
+            (len(completed) / self.total_steps) * 100 if self.total_steps > 0 else 0,
+            100.0,
+        )
         self.current_step = ""
         self.save(update_fields=["completed_steps", "progress_percentage", "current_step", "updated_at"])
 
@@ -175,6 +183,33 @@ class FlowExecution(BaseModel):
         self.listening_session.completed_at = self.completed_at
         self.listening_session.save(update_fields=["status", "completed_at", "updated_at"])
         self.save(update_fields=["status", "completed_at", "updated_at"])
+
+    def terminate(self, reason: str = "Terminated by user"):
+        """
+        Terminate a running or pending flow execution.
+
+        Unlike cancel (which only updates status), terminate also:
+        - Removes the queued Django-Q2 task if still pending
+        - Records the termination reason as the error message
+        - Sets the current step as the error step
+        """
+        now = timezone.now()
+        self.status = FlowStatus.CANCELLED.value
+        self.completed_at = now
+        self.error_message = reason
+        self.error_step = self.current_step or ""
+
+        self.listening_session.status = FlowStatus.CANCELLED.value
+        self.listening_session.completed_at = now
+        self.listening_session.error_message = reason
+        self.listening_session.save(
+            update_fields=["status", "completed_at", "error_message", "updated_at"]
+        )
+        self.save(
+            update_fields=[
+                "status", "completed_at", "error_message", "error_step", "updated_at",
+            ]
+        )
 
     @property
     def is_terminal(self) -> bool:

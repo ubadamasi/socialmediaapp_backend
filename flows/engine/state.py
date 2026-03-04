@@ -85,6 +85,84 @@ class FlowStateManager:
         }
 
     @staticmethod
+    def terminate_flow(flow_execution: "FlowExecution", reason: str = "Terminated by user") -> dict:
+        """
+        Terminate a running or pending flow execution.
+
+        For pending tasks: removes the queued Django-Q2 OrmQ entry.
+        For running tasks: marks the flow as cancelled so the engine
+        stops at the next step boundary.
+
+        Returns:
+            Dictionary with termination details.
+        """
+        task_removed = False
+        was_running = flow_execution.status == FlowStatus.RUNNING.value
+
+        # Attempt to remove the queued Django-Q2 task
+        if flow_execution.task_id:
+            try:
+                from django_q.models import OrmQ
+                from django_q.signing import SignedPackage
+
+                # OrmQ stores the task id inside the signed payload,
+                # not as a direct column. Search all queued entries.
+                deleted_count = 0
+                for entry in OrmQ.objects.all():
+                    try:
+                        payload = SignedPackage.loads(entry.payload)
+                        if payload.get("id") == flow_execution.task_id:
+                            entry.delete()
+                            deleted_count += 1
+                            break
+                    except Exception:
+                        continue
+
+                task_removed = deleted_count > 0
+                if task_removed:
+                    logger.info(
+                        f"Removed queued task {flow_execution.task_id} "
+                        f"for flow {flow_execution.id}"
+                    )
+            except ImportError:
+                logger.debug("Django-Q2 not available, skipping task removal")
+            except Exception as e:
+                logger.warning(f"Failed to remove queued task: {e}")
+
+        # Mark the flow as terminated
+        flow_execution.terminate(reason)
+        logger.info(f"Flow {flow_execution.id} terminated: {reason}")
+
+        return {
+            "terminated": True,
+            "was_running": was_running,
+            "task_removed": task_removed,
+            "reason": reason,
+            "terminated_at_step": flow_execution.error_step or None,
+        }
+
+    @staticmethod
+    def is_terminated(flow_execution_id: str) -> bool:
+        """
+        Check whether a flow execution has been terminated / cancelled.
+
+        Called by the flow engine between steps to detect an external
+        termination request.
+        """
+        from flows.models import FlowExecution
+
+        try:
+            status = (
+                FlowExecution.objects
+                .filter(id=flow_execution_id)
+                .values_list("status", flat=True)
+                .first()
+            )
+            return status in (FlowStatus.CANCELLED.value, FlowStatus.FAILED.value)
+        except Exception:
+            return False
+
+    @staticmethod
     def cleanup_stale_executions(timeout_hours: int = 24) -> int:
         """
         Clean up flow executions that have been running too long.

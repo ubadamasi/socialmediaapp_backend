@@ -15,7 +15,7 @@ from flows.serializers import (
     FlowInitiationSerializer,
     FlowExecutionSerializer,
     FlowExecutionListSerializer,
-    FlowCancelSerializer,
+    FlowTerminateSerializer,
     ProgressNewsArticleSerializer,
     ProgressPostSerializer,
     ProgressSignalSerializer,
@@ -60,7 +60,7 @@ class FlowExecutionViewSet(
         "progress": "view",
         "statistics": "view",
         "initiate": "initiate_flow",
-        "cancel": "cancel_flow",
+        "terminate": "cancel_flow",
     }
     owner_field = "initiated_by"
     owner_filter_level = RoleLevel.ADMINISTRATOR
@@ -182,18 +182,25 @@ class FlowExecutionViewSet(
         )
 
     @action(detail=True, methods=["post"])
-    def cancel(self, request, pk=None):
+    def terminate(self, request, pk=None):
         """
-        Cancel a running flow execution.
+        Terminate a running or pending flow execution.
+
+        Unlike cancel (which only updates status), terminate also:
+        - Removes the queued Django-Q2 task if still pending.
+        - Signals the flow engine to stop at the next step boundary
+          if currently running.
+        - Records the termination reason.
+
         Requires: Operator role or higher.
         """
         self.check_action_permission("cancel_flow")
         flow_execution = self.get_object()
 
-        serializer = FlowCancelSerializer(data=request.data)
+        serializer = FlowTerminateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # Check if cancellation is possible
+        # Check if termination is possible
         can_cancel, reason = FlowStateManager.can_cancel(flow_execution)
         if not can_cancel:
             return Response(
@@ -201,16 +208,20 @@ class FlowExecutionViewSet(
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Cancel the flow
-        cancellation_reason = serializer.validated_data.get("reason", "Cancelled by user")
-        flow_execution.cancel()
+        termination_reason = serializer.validated_data.get("reason", "Terminated by user")
 
-        logger.info(f"Flow {flow_execution.id} cancelled: {cancellation_reason}")
+        # Terminate the flow (updates DB + removes Q2 task)
+        result = FlowStateManager.terminate_flow(flow_execution, termination_reason)
 
-        return Response(
-            FlowExecutionSerializer(flow_execution).data,
-            status=status.HTTP_200_OK,
-        )
+        logger.info(f"Flow {flow_execution.id} terminated: {termination_reason}")
+
+        # Refresh from DB for serializer
+        flow_execution.refresh_from_db()
+
+        return Response({
+            "flow": FlowExecutionSerializer(flow_execution).data,
+            "termination": result,
+        })
 
     @action(detail=True, methods=["get"])
     def progress(self, request, pk=None):

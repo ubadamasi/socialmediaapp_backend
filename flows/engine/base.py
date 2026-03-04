@@ -146,6 +146,15 @@ class BaseFlow(ABC):
 
         try:
             flow_execution = FlowExecution.objects.get(id=context.flow_execution_id)
+
+            # Prevent re-execution of an already running or completed flow
+            if flow_execution.status != FlowStatus.PENDING.value:
+                logger.warning(
+                    f"Flow {context.flow_execution_id} is in status "
+                    f"'{flow_execution.status}', cannot start again"
+                )
+                return context
+
             flow_execution.start()
         except FlowExecution.DoesNotExist:
             raise FlowExecutionError(
@@ -156,6 +165,15 @@ class BaseFlow(ABC):
         completed_steps = set()
 
         for step in self._steps:
+            # Check for external termination before starting next step
+            from flows.engine.state import FlowStateManager
+            if FlowStateManager.is_terminated(context.flow_execution_id):
+                logger.info(
+                    f"Flow {context.flow_execution_id} was terminated externally, "
+                    f"stopping before step: {step.name}"
+                )
+                return context
+
             # Check dependencies
             for dep in step.depends_on:
                 if dep not in completed_steps:
@@ -192,8 +210,13 @@ class BaseFlow(ABC):
                         flow_id=context.flow_execution_id,
                     ) from e
 
-        flow_execution.complete()
-        logger.info(f"Flow {self.flow_name} completed successfully")
+        # Only mark complete if the flow wasn't terminated externally
+        flow_execution.refresh_from_db(fields=["status"])
+        if not flow_execution.is_terminal:
+            flow_execution.complete()
+            logger.info(f"Flow {self.flow_name} completed successfully")
+        else:
+            logger.info(f"Flow {self.flow_name} ended in status: {flow_execution.status}")
 
         return context
 

@@ -637,28 +637,38 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /api/v1/flows/{id}/cancel/:
+  /api/v1/flows/{id}/terminate/:
     post:
       tags:
         - Flows
-      summary: Cancel Flow Execution
-      operationId: cancelFlow
+      summary: Terminate Flow Execution
+      description: |
+        Terminate a running or pending flow execution.
+
+        - **Pending flows**: Removes the queued task so it never starts.
+        - **Running flows**: Signals the flow engine to stop at the next step
+          boundary. The currently executing step will finish, but no further
+          steps will run.
+        - Records the termination reason and the step where termination occurred.
+
+        **Permissions:** Operator+
+      operationId: terminateFlow
       parameters:
         - $ref: '#/components/parameters/FlowIdParam'
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FlowCancelRequest'
+              $ref: '#/components/schemas/FlowTerminateRequest'
       responses:
         '200':
-          description: Flow cancelled successfully
+          description: Flow terminated successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FlowExecution'
+                $ref: '#/components/schemas/FlowTerminateResponse'
         '400':
-          description: Flow cannot be cancelled
+          description: Flow cannot be terminated (already in terminal state)
           content:
             application/json:
               schema:
@@ -2463,11 +2473,38 @@ components:
           type: boolean
           default: true
 
-    FlowCancelRequest:
+    FlowTerminateRequest:
       type: object
       properties:
         reason:
           type: string
+          description: Reason for terminating the flow.
+          default: Terminated by user
+
+    FlowTerminateResponse:
+      type: object
+      properties:
+        flow:
+          $ref: '#/components/schemas/FlowExecution'
+        termination:
+          type: object
+          properties:
+            terminated:
+              type: boolean
+              description: Whether the flow was successfully terminated.
+            was_running:
+              type: boolean
+              description: Whether the flow was running when terminated.
+            task_removed:
+              type: boolean
+              description: Whether a queued Django-Q2 task was removed.
+            reason:
+              type: string
+              description: The termination reason recorded.
+            terminated_at_step:
+              type: string
+              nullable: true
+              description: The step that was executing when termination was requested.
 
     FlowExecution:
       type: object
@@ -2497,6 +2534,9 @@ components:
         progress_percentage:
           type: number
           format: float
+          minimum: 0
+          maximum: 100
+          description: Execution progress (0–100), capped at 100.
         started_at:
           type: string
           format: date-time
@@ -2545,6 +2585,9 @@ components:
         progress_percentage:
           type: number
           format: float
+          minimum: 0
+          maximum: 100
+          description: Execution progress (0–100), capped at 100.
         session_name:
           type: string
         started_at:
@@ -2590,7 +2633,9 @@ components:
         progress_percentage:
           type: number
           format: float
-          description: Overall progress 0–100.
+          minimum: 0
+          maximum: 100
+          description: Overall progress (0–100), capped at 100. Duplicate step completions are ignored.
         current_step:
           type: string
           nullable: true

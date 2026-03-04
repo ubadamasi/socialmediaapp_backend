@@ -177,13 +177,14 @@ class FlowExecutionListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class FlowCancelSerializer(serializers.Serializer):
-    """Serializer for flow cancellation request."""
+class FlowTerminateSerializer(serializers.Serializer):
+    """Serializer for flow termination request."""
 
     reason = serializers.CharField(
         required=False,
         allow_blank=True,
-        help_text="Reason for cancellation",
+        default="Terminated by user",
+        help_text="Reason for termination",
     )
 
 
