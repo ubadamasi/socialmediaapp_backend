@@ -34,4 +34,5 @@ urlpatterns = [
     path("api/v1/", include("listening.urls")),
     path("api/v1/signals/", include("signals.urls")),
     path("api/v1/system/", include("system.urls")),
+    path("api/v1/alerts/", include("alerts.urls")),
 ]

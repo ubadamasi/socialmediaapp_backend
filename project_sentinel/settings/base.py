@@ -31,6 +31,7 @@ THIRD_PARTY_APPS = [
     'corsheaders',
     'django_filters',
     'django_q',
+    'anymail',
 ]
 
 LOCAL_APPS = [
@@ -45,6 +46,7 @@ LOCAL_APPS = [
     'flows',
     'reporting',
     'system',
+    'alerts',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -165,6 +167,25 @@ Q_CLUSTER = {
     'bulk': 10,
     'orm': 'default',
 }
+
+# Email — delivered via Resend through the django-anymail backend.
+# Default to the console backend so local development without a Resend
+# API key still works (emails are printed to stdout). To send real mail,
+# set EMAIL_BACKEND=anymail.backends.resend.EmailBackend in the env.
+EMAIL_BACKEND = config(
+    'EMAIL_BACKEND',
+    default='django.core.mail.backends.console.EmailBackend',
+)
+ANYMAIL = {
+    'RESEND_API_KEY': config('RESEND_API_KEY', default=''),
+}
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Sentinel Alerts <onboarding@resend.dev>')
+
+# Alert notifications — global fallback recipient list for AI-detected
+# flags and watchlists without their own override.
+ALERT_NOTIFICATION_EMAILS = config(
+    'ALERT_NOTIFICATION_EMAILS', default='', cast=Csv()
+)
 
 # External API Configuration
 NEWSDATA_API_KEY = config('NEWSDATA_API_KEY', default='')

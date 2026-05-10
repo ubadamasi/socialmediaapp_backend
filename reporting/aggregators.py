@@ -106,12 +106,19 @@ class DashboardAggregator:
         ).first()
 
         sentiment_data = None
+        emotion_data = None
         if sentiment_result:
             sentiment_data = {
                 "overall": sentiment_result.overall_sentiment,
                 "confidence": sentiment_result.sentiment_confidence,
                 "breakdown": sentiment_result.sentiment_breakdown,
             }
+            if sentiment_result.dominant_emotion:
+                emotion_data = {
+                    "dominant": sentiment_result.dominant_emotion,
+                    "confidence": sentiment_result.emotion_confidence,
+                    "breakdown": sentiment_result.emotion_breakdown,
+                }
 
         # Get narrative summary
         narrative_result = session.analysis_results.filter(
@@ -157,6 +164,40 @@ class DashboardAggregator:
                 "duration_seconds": flow.duration_seconds,
             }
 
+        # Alerts summary for this session
+        from alerts.models import Alert
+        from core.enums import SeverityBand
+
+        session_alerts = Alert.objects.filter(listening_session=session)
+        total_alerts = session_alerts.count()
+        alerts_data = None
+        if total_alerts:
+            band_counts = {b.value: 0 for b in SeverityBand}
+            for sev in session_alerts.values_list("severity", flat=True):
+                band_counts[SeverityBand.from_score(sev).value] += 1
+            recent = [
+                {
+                    "id": str(a.id),
+                    "flag_type": a.flag_type,
+                    "severity": a.severity,
+                    "severity_band": SeverityBand.from_score(a.severity).value,
+                    "status": a.status,
+                    "flag_count": a.flag_count,
+                }
+                for a in session_alerts.order_by("-severity", "-created_at")[:5]
+            ]
+            alerts_data = {
+                "total": total_alerts,
+                "by_status": dict(
+                    session_alerts.values_list("status").annotate(count=Count("id"))
+                ),
+                "by_severity_band": band_counts,
+                "by_flag_type": dict(
+                    session_alerts.values_list("flag_type").annotate(count=Count("id"))
+                ),
+                "recent": recent,
+            }
+
         return {
             "session": {
                 "id": str(session.id),
@@ -175,7 +216,9 @@ class DashboardAggregator:
             },
             "platform_breakdown": platform_breakdown,
             "sentiment": sentiment_data,
+            "emotion": emotion_data,
             "narratives": narrative_data,
+            "alerts": alerts_data,
             "top_posts": top_posts,
             "flow": flow_info,
         }

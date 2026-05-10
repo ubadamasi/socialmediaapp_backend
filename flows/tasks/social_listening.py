@@ -156,6 +156,10 @@ def execute_step(context: "FlowContext") -> "FlowContext":
 
     logger.info(f"Unique posts after deduplication: {len(unique_posts)}")
 
+    # Snapshot active watchlists once for keyword flagging across all posts in this step
+    from alerts.services import active_watchlist_snapshot, flag_post_with_keywords
+    watchlists = active_watchlist_snapshot()
+
     # Store posts in database
     created_count = 0
     for post_data in unique_posts:
@@ -185,7 +189,7 @@ def execute_step(context: "FlowContext") -> "FlowContext":
             except Signal.DoesNotExist:
                 pass
 
-        SocialPost.objects.create(
+        post = SocialPost.objects.create(
             post_id=post_id,
             platform=platform,
             content=post_data.content or "",
@@ -202,6 +206,16 @@ def execute_step(context: "FlowContext") -> "FlowContext":
             raw_data=post_data.raw_data or {},
         )
         created_count += 1
+
+        # Run keyword/regex watchlist matching against the freshly stored
+        # post. Failures here must not poison the ingestion loop.
+        if watchlists:
+            try:
+                flag_post_with_keywords(post, watchlists=watchlists)
+            except Exception as exc:
+                logger.warning(
+                    "Keyword flagging failed for post %s: %s", post.pk, exc,
+                )
 
     logger.info(f"Created {created_count} new social posts in database")
 

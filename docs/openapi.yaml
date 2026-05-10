@@ -48,6 +48,14 @@ tags:
       - **Administrator** (Level 40): Full access including user management and system settings
   - name: Flows
     description: Sentinel Flow execution and monitoring
+  - name: Flow Schedules
+    description: |
+      Recurring schedules that automatically initiate Sentinel Flows on a daily,
+      weekly, or monthly cadence. Each fire materialises a fresh listening
+      session and flow execution using the schedule's stored configuration.
+
+      **Times are interpreted in UTC.** Operator+ can create, update, pause,
+      resume, run-now, and delete schedules; Viewer+ can list and read.
   - name: News
     description: News article management
   - name: Posts
@@ -56,6 +64,17 @@ tags:
     description: Listening session management
   - name: Signals
     description: Signal detection and management
+  - name: Alerts
+    description: |
+      Operator triage queue for flagged content. Alerts are bucketed by
+      `(signal × flag_type × day)`. Flags arrive from two sources:
+      AI-detected categories (hate_speech, harassment, incitement) inside
+      the sentiment-analysis step, and rule-based keyword/regex hits at
+      ingestion. Alerts have severity 0–100 mapped to four bands
+      (LOW/MEDIUM/HIGH/CRITICAL); email notifications fire at MEDIUM and
+      re-fire on band escalation.
+  - name: Watchlists
+    description: Org-wide keyword/regex rules consumed by the alerts pipeline.
   - name: Dashboard
     description: Analytics, metrics, and reporting
   - name: Reports
@@ -724,6 +743,260 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
   # ============================================
+  # FLOW SCHEDULE ENDPOINTS
+  # ============================================
+  /api/v1/flows/schedules/:
+    get:
+      tags:
+        - Flow Schedules
+      summary: List Flow Schedules
+      description: |
+        Retrieve a paginated list of recurring flow schedules.
+
+        Non-Administrator users only see schedules they created.
+
+        **Permissions:** Viewer+
+      operationId: listFlowSchedules
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: flow_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/FlowType'
+        - name: frequency
+          in: query
+          schema:
+            $ref: '#/components/schemas/ScheduleFrequency'
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: List of flow schedules
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFlowScheduleList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+        - Flow Schedules
+      summary: Create Flow Schedule
+      description: |
+        Create a recurring flow schedule. Validates the cadence and config
+        at create-time so misconfigured schedules cannot fire silently.
+
+        ## Cadence Rules
+        - `frequency=daily` requires `time_of_day`.
+        - `frequency=weekly` requires `time_of_day` and `day_of_week` (0=Mon … 6=Sun).
+        - `frequency=monthly` requires `time_of_day` and `day_of_month` (1–28; capped to avoid month-end edge cases).
+
+        ## Config Validation
+        - **autonomous**: requires `news_categories` OR `news_keywords`.
+        - **directed**: requires `keywords` OR `hashtags`.
+
+        **Permissions:** Operator+
+      operationId: createFlowSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowScheduleCreateRequest'
+      responses:
+        '201':
+          description: Schedule created and activated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowSchedule'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/flows/schedules/{id}/:
+    get:
+      tags:
+        - Flow Schedules
+      summary: Get Flow Schedule
+      operationId: getFlowSchedule
+      parameters:
+        - $ref: '#/components/parameters/FlowScheduleIdParam'
+      responses:
+        '200':
+          description: Schedule details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowSchedule'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Flow Schedules
+      summary: Update Flow Schedule
+      description: |
+        Update one or more fields on a schedule. Cadence changes
+        (`frequency`, `time_of_day`, `day_of_week`, `day_of_month`,
+        `is_active`) trigger a recomputation of `next_run_at` and re-sync
+        the underlying scheduler entry.
+
+        **Permissions:** Operator+
+      operationId: updateFlowSchedule
+      parameters:
+        - $ref: '#/components/parameters/FlowScheduleIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowScheduleUpdateRequest'
+      responses:
+        '200':
+          description: Schedule updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowSchedule'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+        - Flow Schedules
+      summary: Delete Flow Schedule
+      description: |
+        Delete a schedule. Removes the underlying scheduler entry so no
+        further fires occur. Past `FlowExecution` rows triggered by this
+        schedule are preserved (their `schedule` FK becomes null).
+
+        **Permissions:** Operator+
+      operationId: deleteFlowSchedule
+      parameters:
+        - $ref: '#/components/parameters/FlowScheduleIdParam'
+      responses:
+        '204':
+          description: Schedule deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/flows/schedules/{id}/pause/:
+    post:
+      tags:
+        - Flow Schedules
+      summary: Pause Flow Schedule
+      description: |
+        Pause a schedule. Removes the paired scheduler entry while keeping
+        the schedule and its history. The schedule will not fire again until
+        explicitly resumed.
+
+        **Permissions:** Operator+
+      operationId: pauseFlowSchedule
+      parameters:
+        - $ref: '#/components/parameters/FlowScheduleIdParam'
+      responses:
+        '200':
+          description: Schedule paused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowSchedule'
+        '400':
+          description: Schedule is already paused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/flows/schedules/{id}/resume/:
+    post:
+      tags:
+        - Flow Schedules
+      summary: Resume Flow Schedule
+      description: |
+        Resume a paused schedule. Recomputes `next_run_at` (now-anchored)
+        and recreates the paired scheduler entry.
+
+        **Permissions:** Operator+
+      operationId: resumeFlowSchedule
+      parameters:
+        - $ref: '#/components/parameters/FlowScheduleIdParam'
+      responses:
+        '200':
+          description: Schedule resumed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowSchedule'
+        '400':
+          description: Schedule is already active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/flows/schedules/{id}/run_now/:
+    post:
+      tags:
+        - Flow Schedules
+      summary: Run Schedule Immediately
+      description: |
+        Trigger an immediate one-off fire of the schedule, independent of its
+        cadence. Honours `overlap_policy`: with `skip_if_running` (the
+        default), the call is skipped if a previous execution from this
+        schedule is still pending or running.
+
+        **Permissions:** Operator+
+      operationId: runFlowScheduleNow
+      parameters:
+        - $ref: '#/components/parameters/FlowScheduleIdParam'
+      responses:
+        '200':
+          description: Fire result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowScheduleRunNowResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/flows/schedules/{id}/history/:
+    get:
+      tags:
+        - Flow Schedules
+      summary: List Schedule History
+      description: |
+        Return a paginated list of `FlowExecution`s triggered by this
+        schedule, newest first.
+
+        **Permissions:** Viewer+
+      operationId: getFlowScheduleHistory
+      parameters:
+        - $ref: '#/components/parameters/FlowScheduleIdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: Paginated execution history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFlowList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================
   # NEWS ARTICLES ENDPOINTS
   # ============================================
   /api/v1/news/:
@@ -1349,6 +1622,314 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   # ============================================
+  # ALERT ENDPOINTS
+  # ============================================
+  /api/v1/alerts/:
+    get:
+      tags:
+        - Alerts
+      summary: List Alerts
+      description: |
+        Paginated list of alerts (bucketed flagged-content work items)
+        ordered by severity DESC then creation time DESC. Optional
+        filters tighten the queryset. **Permissions:** Viewer+
+      operationId: listAlerts
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/AlertStatus'
+        - name: flag_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/FlagType'
+        - name: severity__gte
+          in: query
+          description: Minimum severity (0-100)
+          schema:
+            type: integer
+        - name: signal
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: listening_session
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: bucket_date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAlertList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/alerts/{id}/:
+    get:
+      tags:
+        - Alerts
+      summary: Get Alert
+      operationId: getAlert
+      parameters:
+        - $ref: '#/components/parameters/AlertIdParam'
+      responses:
+        '200':
+          description: Alert details with embedded flags preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/alerts/{id}/flags/:
+    get:
+      tags:
+        - Alerts
+      summary: List Alert Flags
+      description: Paginated underlying ContentFlag rows for this alert. **Permissions:** Viewer+
+      operationId: listAlertFlags
+      parameters:
+        - $ref: '#/components/parameters/AlertIdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: Paginated flags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  next: { type: string, format: uri, nullable: true }
+                  previous: { type: string, format: uri, nullable: true }
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContentFlag'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/alerts/{id}/acknowledge/:
+    post:
+      tags:
+        - Alerts
+      summary: Acknowledge Alert
+      description: |
+        Mark a `new` alert as acknowledged by the current user. Only valid
+        when the alert is in `new` status. **Permissions:** Analyst+
+      operationId: acknowledgeAlert
+      parameters:
+        - $ref: '#/components/parameters/AlertIdParam'
+      responses:
+        '200':
+          description: Acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '400':
+          description: Alert is not in 'new' status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/alerts/{id}/resolve/:
+    post:
+      tags:
+        - Alerts
+      summary: Resolve Alert
+      description: |
+        Mark the alert resolved with an optional note. **Permissions:** Analyst+
+      operationId: resolveAlert
+      parameters:
+        - $ref: '#/components/parameters/AlertIdParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Optional resolution note
+      responses:
+        '200':
+          description: Resolved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '400':
+          description: Alert already resolved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/alerts/{id}/dismiss/:
+    post:
+      tags:
+        - Alerts
+      summary: Dismiss Alert
+      description: Dismiss the alert as not actionable. **Permissions:** Analyst+
+      operationId: dismissAlert
+      parameters:
+        - $ref: '#/components/parameters/AlertIdParam'
+      responses:
+        '200':
+          description: Dismissed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '400':
+          description: Alert already dismissed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/alerts/stats/:
+    get:
+      tags:
+        - Alerts
+      summary: Alert Statistics
+      description: Aggregate counts by status, severity band, and flag type. **Permissions:** Viewer+
+      operationId: getAlertStats
+      responses:
+        '200':
+          description: Alert statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertStats'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/alerts/watchlists/:
+    get:
+      tags:
+        - Watchlists
+      summary: List Watchlists
+      description: Paginated list of org-wide keyword/regex rules. **Permissions:** Viewer+
+      operationId: listWatchlists
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: List of watchlists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWatchlistList'
+    post:
+      tags:
+        - Watchlists
+      summary: Create Watchlist
+      description: |
+        Create a new org-wide keyword watchlist. Validates regex patterns
+        and email format at create time. **Permissions:** Operator+
+      operationId: createWatchlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeywordWatchlistInput'
+      responses:
+        '201':
+          description: Watchlist created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeywordWatchlist'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/alerts/watchlists/{id}/:
+    get:
+      tags:
+        - Watchlists
+      summary: Get Watchlist
+      operationId: getWatchlist
+      parameters:
+        - $ref: '#/components/parameters/WatchlistIdParam'
+      responses:
+        '200':
+          description: Watchlist details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeywordWatchlist'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Watchlists
+      summary: Update Watchlist
+      description: Partial update on a watchlist. **Permissions:** Operator+
+      operationId: updateWatchlist
+      parameters:
+        - $ref: '#/components/parameters/WatchlistIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeywordWatchlistInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeywordWatchlist'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+        - Watchlists
+      summary: Delete Watchlist
+      description: Delete a watchlist. **Permissions:** Operator+
+      operationId: deleteWatchlist
+      parameters:
+        - $ref: '#/components/parameters/WatchlistIdParam'
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================
   # DASHBOARD ENDPOINTS
   # ============================================
   /api/v1/dashboard/overview/:
@@ -1970,6 +2551,15 @@ components:
         type: string
         format: uuid
 
+    FlowScheduleIdParam:
+      name: id
+      in: path
+      required: true
+      description: Flow schedule UUID
+      schema:
+        type: string
+        format: uuid
+
     SessionIdParam:
       name: session_id
       in: path
@@ -2011,6 +2601,24 @@ components:
       in: path
       required: true
       description: Report UUID
+      schema:
+        type: string
+        format: uuid
+
+    AlertIdParam:
+      name: id
+      in: path
+      required: true
+      description: Alert UUID
+      schema:
+        type: string
+        format: uuid
+
+    WatchlistIdParam:
+      name: id
+      in: path
+      required: true
+      description: Keyword watchlist UUID
       schema:
         type: string
         format: uuid
@@ -2259,6 +2867,25 @@ components:
         - failed
         - cancelled
 
+    ScheduleFrequency:
+      type: string
+      description: Cadence at which a flow schedule fires.
+      enum:
+        - daily
+        - weekly
+        - monthly
+
+    OverlapPolicy:
+      type: string
+      description: |
+        Behaviour when a schedule fires while a previous execution from
+        the same schedule is still pending or running.
+        - `skip_if_running` (default): the new fire is skipped.
+        - `queue_anyway`: the new fire is queued regardless.
+      enum:
+        - skip_if_running
+        - queue_anyway
+
     Platform:
       type: string
       enum:
@@ -2280,6 +2907,47 @@ components:
         - negative
         - mixed_positive
         - mixed_negative
+
+    EmotionType:
+      type: string
+      description: >
+        Emotion classification computed alongside sentiment by the
+        sentiment-analysis flow step. Always one of four labels (no neutral).
+      enum:
+        - anger
+        - joy
+        - sadness
+        - surprise
+
+    EmotionBreakdown:
+      type: object
+      description: >
+        Average probability per emotion across the analysed posts. Always
+        contains the four emotion keys; per-signal breakdowns may also
+        include `samples_by_emotion` (lists of short post excerpts), and
+        per-session breakdowns may include `per_signal` (a map keyed by
+        signal id).
+      properties:
+        anger:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        joy:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        sadness:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        surprise:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
       description: |
         Sentiment classification:
         - positive: Predominantly positive sentiment (>50%)
@@ -2287,6 +2955,331 @@ components:
         - neutral: Balanced or neutral sentiment
         - mixed_positive: More positive than negative but <50%
         - mixed_negative: More negative than positive but <50%
+
+    FlagType:
+      type: string
+      description: >
+        Type of content flag raised on a social post. AI-detected types
+        come from the sentiment-analysis step; `keyword_match` comes from
+        keyword/regex watchlists at ingestion.
+      enum:
+        - hate_speech
+        - harassment
+        - incitement
+        - keyword_match
+
+    FlagSource:
+      type: string
+      enum:
+        - ai
+        - keyword
+
+    AlertStatus:
+      type: string
+      enum:
+        - new
+        - acknowledged
+        - resolved
+        - dismissed
+
+    SeverityBand:
+      type: string
+      description: >
+        Severity band derived from the 0-100 score.
+        LOW (0-39), MEDIUM (40-59), HIGH (60-79), CRITICAL (80-100).
+        Email notifications fire at MEDIUM and re-fire on band escalation.
+      enum:
+        - low
+        - medium
+        - high
+        - critical
+
+    ContentFlag:
+      type: object
+      description: A single flag raised on a SocialPost.
+      properties:
+        id: { type: string, format: uuid }
+        post_id:
+          type: string
+          format: uuid
+          nullable: true
+        post_content_preview:
+          type: string
+          description: Up to 200-char preview of the post content
+        post_author:
+          type: string
+          nullable: true
+        post_platform:
+          type: string
+          nullable: true
+        flag_type:
+          $ref: '#/components/schemas/FlagType'
+        source:
+          $ref: '#/components/schemas/FlagSource'
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        severity:
+          type: integer
+          minimum: 0
+          maximum: 100
+        matched_terms:
+          type: array
+          items: { type: string }
+        watchlist:
+          type: string
+          format: uuid
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+
+    Alert:
+      type: object
+      description: >
+        Bucketed work item aggregating one or more `ContentFlag`s under
+        the same `(signal × flag_type × day)` key.
+      properties:
+        id: { type: string, format: uuid }
+        flag_type:
+          $ref: '#/components/schemas/FlagType'
+        severity:
+          type: integer
+          minimum: 0
+          maximum: 100
+        severity_band:
+          $ref: '#/components/schemas/SeverityBand'
+        status:
+          $ref: '#/components/schemas/AlertStatus'
+        bucket_date:
+          type: string
+          format: date
+        flag_count:
+          type: integer
+        signal:
+          type: string
+          format: uuid
+          nullable: true
+        signal_keyword:
+          type: string
+          nullable: true
+        listening_session:
+          type: string
+          format: uuid
+          nullable: true
+        session_name:
+          type: string
+          nullable: true
+        flags_preview:
+          type: array
+          description: Up to 10 highest-severity flags in this alert
+          items:
+            $ref: '#/components/schemas/ContentFlag'
+        acknowledged_by_email:
+          type: string
+          format: email
+          nullable: true
+        acknowledged_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_by_email:
+          type: string
+          format: email
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolution_note:
+          type: string
+        last_emailed_severity_band:
+          type: string
+          description: >
+            Highest severity band already emailed; gates re-emails so the
+            same bucket only re-notifies on band escalation.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AlertListItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        flag_type:
+          $ref: '#/components/schemas/FlagType'
+        severity:
+          type: integer
+          minimum: 0
+          maximum: 100
+        severity_band:
+          $ref: '#/components/schemas/SeverityBand'
+        status:
+          $ref: '#/components/schemas/AlertStatus'
+        bucket_date:
+          type: string
+          format: date
+        flag_count:
+          type: integer
+        signal:
+          type: string
+          format: uuid
+          nullable: true
+        signal_keyword:
+          type: string
+          nullable: true
+        listening_session:
+          type: string
+          format: uuid
+          nullable: true
+        session_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PaginatedAlertList:
+      type: object
+      properties:
+        count: { type: integer }
+        next: { type: string, format: uri, nullable: true }
+        previous: { type: string, format: uri, nullable: true }
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertListItem'
+
+    AlertStats:
+      type: object
+      properties:
+        total: { type: integer }
+        by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        by_severity_band:
+          type: object
+          properties:
+            low: { type: integer }
+            medium: { type: integer }
+            high: { type: integer }
+            critical: { type: integer }
+        by_flag_type:
+          type: object
+          additionalProperties:
+            type: integer
+
+    KeywordWatchlist:
+      type: object
+      description: Org-wide keyword/regex rule that raises content flags at ingestion.
+      properties:
+        id: { type: string, format: uuid }
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        keywords:
+          type: array
+          items: { type: string }
+          description: Case-insensitive substring matches
+        regex_patterns:
+          type: array
+          items: { type: string }
+          description: Regex patterns; validated at save
+        flag_type:
+          $ref: '#/components/schemas/FlagType'
+        base_severity:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Baseline severity for matches; engagement and co-occurrence add bumps
+        is_active:
+          type: boolean
+        notification_emails:
+          type: array
+          items:
+            type: string
+            format: email
+          description: Optional override for keyword-match alerts; empty = global fallback
+        created_by_email:
+          type: string
+          format: email
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    KeywordWatchlistInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        keywords:
+          type: array
+          items: { type: string }
+        regex_patterns:
+          type: array
+          items: { type: string }
+        flag_type:
+          $ref: '#/components/schemas/FlagType'
+        base_severity:
+          type: integer
+          minimum: 0
+          maximum: 100
+        is_active:
+          type: boolean
+        notification_emails:
+          type: array
+          items:
+            type: string
+            format: email
+
+    WatchlistListItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        flag_type:
+          $ref: '#/components/schemas/FlagType'
+        base_severity:
+          type: integer
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    PaginatedWatchlistList:
+      type: object
+      properties:
+        count: { type: integer }
+        next: { type: string, format: uri, nullable: true }
+        previous: { type: string, format: uri, nullable: true }
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WatchlistListItem'
 
     # --- Roles ---
     RoleList:
@@ -2565,6 +3558,11 @@ components:
         listening_session:
           type: string
           format: uuid
+        schedule:
+          type: string
+          format: uuid
+          nullable: true
+          description: UUID of the FlowSchedule that triggered this execution. Null for manual initiations.
         created_at:
           type: string
           format: date-time
@@ -2619,6 +3617,226 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/FlowExecutionList'
+
+    FlowSchedule:
+      type: object
+      description: Recurring schedule that initiates Sentinel Flows on a UTC cadence.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        flow_type:
+          $ref: '#/components/schemas/FlowType'
+        config:
+          type: object
+          description: Flow configuration (same shape as a manual `initiate` request body, minus `name`/`description`/`flow_type`).
+          additionalProperties: true
+        frequency:
+          $ref: '#/components/schemas/ScheduleFrequency'
+        time_of_day:
+          type: string
+          format: time
+          description: HH:MM in UTC.
+          example: "06:00:00"
+        day_of_week:
+          type: integer
+          minimum: 0
+          maximum: 6
+          nullable: true
+          description: 0=Monday … 6=Sunday. Required for `weekly` frequency.
+        day_of_month:
+          type: integer
+          minimum: 1
+          maximum: 28
+          nullable: true
+          description: 1–28 (capped to avoid month-end edge cases). Required for `monthly` frequency.
+        is_active:
+          type: boolean
+          description: When false, the schedule is paused and will not fire.
+        overlap_policy:
+          $ref: '#/components/schemas/OverlapPolicy'
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_run_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the schedule will fire next (UTC). Null while paused.
+        created_by_email:
+          type: string
+          format: email
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    FlowScheduleList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        flow_type:
+          $ref: '#/components/schemas/FlowType'
+        frequency:
+          $ref: '#/components/schemas/ScheduleFrequency'
+        is_active:
+          type: boolean
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    PaginatedFlowScheduleList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowScheduleList'
+
+    FlowScheduleCreateRequest:
+      type: object
+      required:
+        - name
+        - flow_type
+        - frequency
+        - time_of_day
+        - config
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        flow_type:
+          $ref: '#/components/schemas/FlowType'
+        config:
+          type: object
+          description: |
+            Flow configuration. Same shape as a manual flow `initiate` request body
+            (minus `name`/`description`/`flow_type`). Validated at create-time:
+            autonomous flows require `news_categories` OR `news_keywords`; directed
+            flows require `keywords` OR `hashtags`.
+          additionalProperties: true
+        frequency:
+          $ref: '#/components/schemas/ScheduleFrequency'
+        time_of_day:
+          type: string
+          format: time
+          description: HH:MM in UTC.
+          example: "06:00:00"
+        day_of_week:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: Required for `weekly` frequency. 0=Monday … 6=Sunday.
+        day_of_month:
+          type: integer
+          minimum: 1
+          maximum: 28
+          description: Required for `monthly` frequency. 1–28.
+        is_active:
+          type: boolean
+          default: true
+        overlap_policy:
+          allOf:
+            - $ref: '#/components/schemas/OverlapPolicy'
+          default: skip_if_running
+
+    FlowScheduleUpdateRequest:
+      type: object
+      description: Partial-update body. Any subset of fields is accepted.
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        flow_type:
+          $ref: '#/components/schemas/FlowType'
+        config:
+          type: object
+          additionalProperties: true
+        frequency:
+          $ref: '#/components/schemas/ScheduleFrequency'
+        time_of_day:
+          type: string
+          format: time
+          example: "06:00:00"
+        day_of_week:
+          type: integer
+          minimum: 0
+          maximum: 6
+        day_of_month:
+          type: integer
+          minimum: 1
+          maximum: 28
+        is_active:
+          type: boolean
+        overlap_policy:
+          $ref: '#/components/schemas/OverlapPolicy'
+
+    FlowScheduleRunNowResponse:
+      type: object
+      description: Result of an immediate one-off fire of a schedule.
+      properties:
+        status:
+          type: string
+          enum: [queued, skipped, failed]
+          description: |
+            - `queued`: a fresh FlowExecution was created and `execute_flow` was queued.
+            - `skipped`: the fire was skipped (see `reason`).
+            - `failed`: the trigger raised an exception (see `error`).
+        reason:
+          type: string
+          enum: [paused, overlap, schedule_missing, invalid_config]
+          description: Present when `status=skipped`.
+        flow_schedule_id:
+          type: string
+          format: uuid
+          description: Present when `status=queued`.
+        flow_execution_id:
+          type: string
+          format: uuid
+          description: Present when `status=queued`.
+        errors:
+          type: array
+          items:
+            type: string
+          description: Present when `reason=invalid_config`.
+        error:
+          type: string
+          description: Present when `status=failed`.
 
     FlowProgress:
       type: object
@@ -2835,6 +4053,22 @@ components:
             (e.g. {"positive": 0.45, "neutral": 0.35, "negative": 0.20}).
           additionalProperties:
             type: number
+        dominant_emotion:
+          allOf:
+            - $ref: '#/components/schemas/EmotionType'
+          nullable: true
+          description: Dominant emotion across posts related to this signal.
+        emotion_confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Probability of the dominant emotion (0–1).
+        emotion_breakdown:
+          allOf:
+            - $ref: '#/components/schemas/EmotionBreakdown'
+          description: Per-emotion average probability for this signal's posts.
         post_count:
           type: integer
           description: Number of posts collected for this signal.
@@ -2869,6 +4103,22 @@ components:
           type: object
           additionalProperties:
             type: number
+        dominant_emotion:
+          allOf:
+            - $ref: '#/components/schemas/EmotionType'
+          nullable: true
+          description: Session-level dominant emotion (sentiment-analysis rows only).
+        emotion_confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Probability of the session-level dominant emotion (0–1).
+        emotion_breakdown:
+          allOf:
+            - $ref: '#/components/schemas/EmotionBreakdown'
+          description: Session-level emotion vector (and `per_signal` map).
         dominant_narratives:
           type: array
           items:
@@ -3188,6 +4438,18 @@ components:
           minimum: 0
           maximum: 1
           description: AI confidence score for the sentiment analysis (0-1)
+        dominant_emotion:
+          allOf:
+            - $ref: '#/components/schemas/EmotionType'
+          nullable: true
+          description: Dominant emotion across posts related to this signal
+        emotion_confidence:
+          type: number
+          format: float
+          nullable: true
+          minimum: 0
+          maximum: 1
+          description: Probability of the dominant emotion (0-1)
         post_count:
           type: integer
           description: Number of posts collected for this signal
@@ -3230,6 +4492,12 @@ components:
                   items:
                     type: string
                   description: Sample negative post excerpts
+            emotion_breakdown:
+              allOf:
+                - $ref: '#/components/schemas/EmotionBreakdown'
+              description: >
+                Per-emotion average probability for posts on this signal,
+                plus `samples_by_emotion` (lists of short post excerpts).
             metadata:
               type: object
               nullable: true
@@ -3479,6 +4747,26 @@ components:
                   type: integer
                 negative:
                   type: integer
+        emotion:
+          type: object
+          nullable: true
+          description: >
+            Session-level emotion summary. Populated when the
+            sentiment-analysis step ran and produced a dominant emotion.
+          properties:
+            dominant:
+              $ref: '#/components/schemas/EmotionType'
+            confidence:
+              type: number
+              format: float
+              minimum: 0
+              maximum: 1
+            breakdown:
+              allOf:
+                - $ref: '#/components/schemas/EmotionBreakdown'
+              description: >
+                Average probability per emotion plus a `per_signal` map
+                (each entry: `{dominant, confidence, post_count}`).
         narratives:
           type: object
           nullable: true

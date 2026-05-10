@@ -6,7 +6,7 @@ Stores results from AI-driven analysis operations.
 from django.db import models
 
 from common.models import BaseModel
-from core.enums import SentimentType, AnalysisType
+from core.enums import AnalysisType, EmotionType, SentimentType
 
 
 class AnalysisResult(BaseModel):
@@ -46,6 +46,25 @@ class AnalysisResult(BaseModel):
         default=dict,
         blank=True,
         help_text="Detailed sentiment breakdown",
+    )
+
+    # Emotion analysis fields (populated alongside sentiment)
+    dominant_emotion = models.CharField(
+        max_length=20,
+        choices=EmotionType.choices(),
+        null=True,
+        blank=True,
+        help_text="Session-level dominant emotion (sentiment-analysis rows only)",
+    )
+    emotion_confidence = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Probability of the session-level dominant emotion (0-1)",
+    )
+    emotion_breakdown = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Session-level emotion vector + per-signal map",
     )
 
     # Narrative analysis fields

@@ -38,6 +38,30 @@ class AspectSchema(BaseModel):
     confidence: float = Field(description="Confidence score", ge=0, le=1)
 
 
+class EmotionScoresSchema(BaseModel):
+    """Probability for each of the four supported emotions (sums to ~1)."""
+    anger: float = Field(description="Probability of anger", ge=0, le=1)
+    joy: float = Field(description="Probability of joy", ge=0, le=1)
+    sadness: float = Field(description="Probability of sadness", ge=0, le=1)
+    surprise: float = Field(description="Probability of surprise", ge=0, le=1)
+
+
+class ContentFlagsSchema(BaseModel):
+    """Probability that the post contains each flagged content category (independent)."""
+    hate_speech: float = Field(
+        description="Probability the post is hate speech",
+        ge=0, le=1,
+    )
+    harassment: float = Field(
+        description="Probability the post is harassment / abuse aimed at an individual",
+        ge=0, le=1,
+    )
+    incitement: float = Field(
+        description="Probability the post incites violence or signals imminent crisis",
+        ge=0, le=1,
+    )
+
+
 class SentimentSchema(BaseModel):
     """Schema for sentiment analysis response."""
     sentiment: str = Field(description="Overall sentiment: positive, neutral, or negative")
@@ -46,6 +70,12 @@ class SentimentSchema(BaseModel):
     aspects: List[AspectSchema] = Field(
         default_factory=list,
         description="Aspect-level sentiment breakdown"
+    )
+    emotions: EmotionScoresSchema = Field(
+        description="Probability vector across anger/joy/sadness/surprise"
+    )
+    flags: ContentFlagsSchema = Field(
+        description="Independent probability per content-flag category (hate_speech / harassment / incitement)"
     )
 
 

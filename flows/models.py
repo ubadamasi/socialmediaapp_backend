@@ -3,12 +3,18 @@ Flow execution models for Project Sentinel.
 
 Tracks the execution state and progress of Sentinel flows.
 """
+import calendar
+import datetime as _dt
+from datetime import datetime, time as dt_time, timedelta
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
 from common.models import BaseModel
-from core.enums import FlowType, FlowStatus
+from core.enums import FlowStatus, FlowType, OverlapPolicy, ScheduleFrequency
+
+UTC = _dt.timezone.utc
 
 
 class FlowExecution(BaseModel):
@@ -46,6 +52,14 @@ class FlowExecution(BaseModel):
         null=True,
         related_name="initiated_flows",
         help_text="User who initiated this flow",
+    )
+    schedule = models.ForeignKey(
+        "flows.FlowSchedule",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="executions",
+        help_text="Schedule that triggered this execution (null for manual initiations)",
     )
 
     # Status tracking
@@ -231,3 +245,237 @@ class FlowExecution(BaseModel):
         if self.started_at and self.completed_at:
             return (self.completed_at - self.started_at).total_seconds()
         return None
+
+
+# Mapping from our ScheduleFrequency to django_q's Schedule.TYPE codes.
+# Resolved lazily inside helpers so importing this module does not require
+# django_q app config to be ready.
+_Q_SCHEDULE_TYPES = {
+    ScheduleFrequency.DAILY.value: "D",
+    ScheduleFrequency.WEEKLY.value: "W",
+    ScheduleFrequency.MONTHLY.value: "M",
+}
+
+
+class FlowSchedule(BaseModel):
+    """
+    Recurring schedule for Sentinel flows.
+
+    A FlowSchedule is a *template + cadence*. When the cadence fires (driven
+    by a paired ``django_q.models.Schedule`` row), it materialises a fresh
+    ``ListeningSession`` + ``FlowExecution`` and queues ``execute_flow`` —
+    the same pipeline a manual ``initiate`` would take.
+    """
+
+    class Meta:
+        db_table = "flow_schedules"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["is_active", "next_run_at"]),
+            models.Index(fields=["flow_type"]),
+        ]
+
+    # Template
+    name = models.CharField(
+        max_length=255,
+        help_text="Human-readable name for this schedule",
+    )
+    description = models.TextField(
+        blank=True,
+        help_text="Description of the schedule's purpose",
+    )
+    flow_type = models.CharField(
+        max_length=20,
+        choices=FlowType.choices(),
+        help_text="Type of Sentinel Flow to fire on each tick",
+    )
+    config = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Flow configuration (same shape as ListeningSession.config)",
+    )
+
+    # Cadence (UTC)
+    frequency = models.CharField(
+        max_length=10,
+        choices=ScheduleFrequency.choices(),
+        help_text="Cadence at which the schedule fires",
+    )
+    time_of_day = models.TimeField(
+        help_text="Time of day to fire, in UTC (HH:MM)",
+    )
+    day_of_week = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text="0=Monday … 6=Sunday. Required for WEEKLY frequency.",
+    )
+    day_of_month = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text="1–28 (capped to avoid month-end edge cases). Required for MONTHLY.",
+    )
+
+    # Lifecycle
+    is_active = models.BooleanField(
+        default=True,
+        help_text="When False, the paired django_q Schedule is removed and no fires occur",
+    )
+    overlap_policy = models.CharField(
+        max_length=20,
+        choices=OverlapPolicy.choices(),
+        default=OverlapPolicy.SKIP_IF_RUNNING.value,
+        help_text="What to do if a previous execution from this schedule is still running",
+    )
+    q_schedule_id = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text="ID of the paired django_q.models.Schedule row (managed automatically)",
+    )
+
+    # Denormalised for UI
+    last_run_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When this schedule last fired",
+    )
+    next_run_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When this schedule will fire next (mirrored from django_q.Schedule.next_run)",
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="flow_schedules",
+        help_text="User who created this schedule",
+    )
+
+    def __str__(self):
+        return f"{self.name} ({self.flow_type}, {self.frequency})"
+
+    # ---- Cadence math ----------------------------------------------------
+
+    def compute_next_run(self, *, after: datetime | None = None) -> datetime:
+        """
+        Return the next firing time at or after ``after`` (default: now), in UTC.
+
+        Caps day_of_month at 28 by validation, so this never overshoots a
+        short month. WEEKLY uses ISO weekday convention (0=Mon … 6=Sun).
+        """
+        anchor = after or timezone.now()
+        anchor = anchor.astimezone(UTC) if timezone.is_aware(anchor) else anchor.replace(tzinfo=UTC)
+
+        target_time = self.time_of_day or dt_time(0, 0)
+
+        if self.frequency == ScheduleFrequency.DAILY.value:
+            candidate = datetime.combine(anchor.date(), target_time, tzinfo=UTC)
+            if candidate <= anchor:
+                candidate += timedelta(days=1)
+            return candidate
+
+        if self.frequency == ScheduleFrequency.WEEKLY.value:
+            target_dow = self.day_of_week if self.day_of_week is not None else 0
+            days_ahead = (target_dow - anchor.weekday()) % 7
+            candidate = datetime.combine(
+                anchor.date() + timedelta(days=days_ahead),
+                target_time,
+                tzinfo=UTC,
+            )
+            if candidate <= anchor:
+                candidate += timedelta(days=7)
+            return candidate
+
+        if self.frequency == ScheduleFrequency.MONTHLY.value:
+            target_dom = self.day_of_month if self.day_of_month is not None else 1
+            target_dom = min(target_dom, 28)  # safety; serializer should already cap
+            year, month = anchor.year, anchor.month
+            candidate = datetime(year, month, target_dom, target_time.hour, target_time.minute, tzinfo=UTC)
+            if candidate <= anchor:
+                # Roll to next month
+                if month == 12:
+                    year, month = year + 1, 1
+                else:
+                    month += 1
+                last_day = calendar.monthrange(year, month)[1]
+                candidate = datetime(
+                    year, month, min(target_dom, last_day),
+                    target_time.hour, target_time.minute,
+                    tzinfo=UTC,
+                )
+            return candidate
+
+        raise ValueError(f"Unknown frequency: {self.frequency}")
+
+    # ---- django_q.Schedule sync -----------------------------------------
+
+    def sync_q_schedule(self) -> None:
+        """
+        Create or update the paired django_q Schedule row.
+
+        Idempotent: safe to call after every save. If ``is_active`` is False
+        the paired row is removed instead.
+        """
+        if not self.is_active:
+            self.remove_q_schedule()
+            return
+
+        from django_q.models import Schedule as QSchedule
+
+        next_run = self.compute_next_run()
+        q_type = _Q_SCHEDULE_TYPES[self.frequency]
+
+        defaults = {
+            "name": f"flow_schedule_{self.id}",
+            "func": "flows.tasks_runner.run_scheduled_flow",
+            "args": f"'{self.id}'",
+            "schedule_type": q_type,
+            "next_run": next_run,
+            "repeats": -1,
+        }
+
+        if self.q_schedule_id:
+            updated = QSchedule.objects.filter(id=self.q_schedule_id).update(**defaults)
+            if not updated:
+                # Paired row was deleted out from under us — recreate
+                q_row = QSchedule.objects.create(**defaults)
+                type(self).objects.filter(pk=self.pk).update(q_schedule_id=q_row.id)
+                self.q_schedule_id = q_row.id
+        else:
+            q_row = QSchedule.objects.create(**defaults)
+            type(self).objects.filter(pk=self.pk).update(q_schedule_id=q_row.id)
+            self.q_schedule_id = q_row.id
+
+        # Mirror next_run for fast UI reads.
+        type(self).objects.filter(pk=self.pk).update(next_run_at=next_run)
+        self.next_run_at = next_run
+
+    def remove_q_schedule(self) -> None:
+        """Delete the paired django_q.Schedule row if present."""
+        if not self.q_schedule_id:
+            return
+        from django_q.models import Schedule as QSchedule
+
+        QSchedule.objects.filter(id=self.q_schedule_id).delete()
+        type(self).objects.filter(pk=self.pk).update(q_schedule_id=None, next_run_at=None)
+        self.q_schedule_id = None
+        self.next_run_at = None
+
+    def refresh_next_run_from_q(self) -> None:
+        """Mirror the paired Q row's ``next_run`` into ``next_run_at``."""
+        if not self.q_schedule_id:
+            return
+        from django_q.models import Schedule as QSchedule
+
+        next_run = QSchedule.objects.filter(id=self.q_schedule_id).values_list("next_run", flat=True).first()
+        if next_run is not None:
+            type(self).objects.filter(pk=self.pk).update(next_run_at=next_run)
+            self.next_run_at = next_run
+
+    # ---- Persistence -----------------------------------------------------
+
+    def delete(self, *args, **kwargs):
+        """Cascade-delete the paired django_q Schedule row."""
+        self.remove_q_schedule()
+        return super().delete(*args, **kwargs)

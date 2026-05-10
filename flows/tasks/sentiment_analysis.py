@@ -1,8 +1,12 @@
 """
 Sentiment analysis task.
 
-Analyzes the sentiment of collected social posts using AI.
-Updates each signal with its sentiment based on related posts.
+Analyzes the sentiment AND emotion of collected social posts using AI.
+Updates each signal with its sentiment + dominant emotion based on related posts.
+
+Also routes AI-detected content flags (hate_speech / harassment /
+incitement) into the alerts pipeline via `alerts.services.flag_ai_post`
+when their probability crosses `AI_FLAG_THRESHOLD`.
 """
 import logging
 from collections import defaultdict
@@ -11,7 +15,7 @@ from typing import TYPE_CHECKING, Dict, List
 from django.db import transaction
 
 from common.exceptions import IntegrationError
-from core.enums import AnalysisType
+from core.enums import AnalysisType, FlagType
 from integrations.registry import ProviderRegistry
 from analysis.models import AnalysisResult
 from signals.models import Signal
@@ -20,6 +24,50 @@ if TYPE_CHECKING:
     from flows.engine.base import FlowContext
 
 logger = logging.getLogger(__name__)
+
+# Supported emotions, in stable order. Mirrors core.enums.EmotionType values.
+EMOTIONS = ["anger", "joy", "sadness", "surprise"]
+
+# AI content-flag types in stable order.
+AI_FLAG_TYPES = (
+    FlagType.HATE_SPEECH.value,
+    FlagType.HARASSMENT.value,
+    FlagType.INCITEMENT.value,
+)
+# Probability threshold below which an AI flag is ignored. Conservative
+# default; tuneable in one place.
+AI_FLAG_THRESHOLD = 0.5
+
+
+def _route_ai_flags(*, post_id: str | None, flags: dict, summary: str = "") -> None:
+    """
+    For each AI flag whose probability >= AI_FLAG_THRESHOLD, create a
+    ContentFlag and route it through the alerts bucketing service.
+
+    Caller is expected to pass a `_post_id` from the original SocialPost.
+    Missing or unknown post_id is logged and ignored.
+    """
+    if not post_id or not flags:
+        return
+
+    from listening.models import SocialPost
+    from alerts.services import flag_ai_post
+
+    try:
+        post = SocialPost.objects.get(id=post_id)
+    except SocialPost.DoesNotExist:
+        logger.warning("AI flag routing: SocialPost %s not found", post_id)
+        return
+
+    for flag_type in AI_FLAG_TYPES:
+        prob = float(flags.get(flag_type, 0.0))
+        if prob >= AI_FLAG_THRESHOLD:
+            flag_ai_post(
+                post=post,
+                flag_type=flag_type,
+                confidence=prob,
+                summary=summary,
+            )
 
 
 def _analyze_posts_sentiment(
@@ -49,6 +97,10 @@ def _analyze_posts_sentiment(
     sample_positive = []
     sample_negative = []
 
+    # Accumulate emotion probabilities for averaging
+    emotion_sums = {e: 0.0 for e in EMOTIONS}
+    samples_by_emotion = {e: [] for e in EMOTIONS}
+
     for i, result in enumerate(sentiment_results):
         sentiment = result.sentiment.lower()
         if sentiment in sentiment_counts:
@@ -66,11 +118,45 @@ def _analyze_posts_sentiment(
             elif sentiment == "negative" and len(sample_negative) < 3:
                 sample_negative.append(content)
 
+        # Emotion accumulation
+        em = result.emotions or {}
+        for e in EMOTIONS:
+            emotion_sums[e] += float(em.get(e, 0.0))
+        if em and i < len(posts_content):
+            dominant_post_emotion = max(EMOTIONS, key=lambda e: em.get(e, 0.0))
+            if (em.get(dominant_post_emotion, 0.0) > 0
+                    and len(samples_by_emotion[dominant_post_emotion]) < 3):
+                snippet = posts_content[i].get("content", "")[:200]
+                samples_by_emotion[dominant_post_emotion].append(snippet)
+
+        # Content-flag routing into the alerts pipeline. Failures here
+        # must not poison the sentiment aggregation pass.
+        if i < len(posts_content):
+            try:
+                _route_ai_flags(
+                    post_id=posts_content[i].get("_post_id"),
+                    flags=result.flags or {},
+                    summary=result.summary or "",
+                )
+            except Exception:
+                logger.warning("AI flag routing failed for index %d", i, exc_info=True)
+
     total_posts = len(sentiment_results)
     positive_pct = (sentiment_counts["positive"] / total_posts) * 100 if total_posts else 0
     neutral_pct = (sentiment_counts["neutral"] / total_posts) * 100 if total_posts else 0
     negative_pct = (sentiment_counts["negative"] / total_posts) * 100 if total_posts else 0
     avg_confidence = total_confidence / total_posts if total_posts else 0
+
+    # Per-signal emotion averages + argmax
+    avg_emotions = (
+        {e: emotion_sums[e] / total_posts for e in EMOTIONS} if total_posts else {}
+    )
+    if avg_emotions and any(v > 0 for v in avg_emotions.values()):
+        dominant_emotion = max(avg_emotions, key=avg_emotions.get)
+        emotion_confidence = avg_emotions[dominant_emotion]
+    else:
+        dominant_emotion = None
+        emotion_confidence = 0.0
 
     # Determine overall sentiment
     if sentiment_counts["positive"] > sentiment_counts["negative"]:
@@ -95,6 +181,12 @@ def _analyze_posts_sentiment(
             "negative_percentage": negative_pct,
             "sample_positive": sample_positive,
             "sample_negative": sample_negative,
+        },
+        "dominant_emotion": dominant_emotion,
+        "emotion_confidence": emotion_confidence,
+        "emotion_breakdown": {
+            **avg_emotions,
+            "samples_by_emotion": samples_by_emotion,
         },
         "post_count": total_posts,
         "raw_results": [r.to_dict() for r in sentiment_results],
@@ -138,6 +230,7 @@ def execute_step(context: "FlowContext") -> "FlowContext":
             "content": post.content,
             "platform": post.platform,
             "author": post.author_username,
+            "_post_id": str(post.id),
         }
         if post.signal_id:
             posts_by_signal[str(post.signal_id)].append(post_data)
@@ -176,16 +269,23 @@ def execute_step(context: "FlowContext") -> "FlowContext":
             if result:
                 signal_sentiments[signal_id] = result
 
-                # Update signal with sentiment data
+                # Update signal with sentiment + emotion data
                 with transaction.atomic():
                     Signal.objects.filter(id=signal_id).update(
                         sentiment=result["sentiment"],
                         sentiment_confidence=result["confidence"],
                         sentiment_breakdown=result["breakdown"],
+                        dominant_emotion=result["dominant_emotion"],
+                        emotion_confidence=result["emotion_confidence"],
+                        emotion_breakdown=result["emotion_breakdown"],
                         post_count=len(posts_content),
                     )
 
-                logger.info(f"Signal {signal_id}: {result['sentiment']} ({result['confidence']:.2f})")
+                logger.info(
+                    f"Signal {signal_id}: {result['sentiment']} "
+                    f"({result['confidence']:.2f}); emotion={result['dominant_emotion']} "
+                    f"({result['emotion_confidence']:.2f})"
+                )
             else:
                 # Update post_count even if sentiment analysis failed
                 Signal.objects.filter(id=signal_id).update(post_count=len(posts_content))
@@ -231,6 +331,14 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         overall_neutral += breakdown["neutral_percentage"] * count / 100
         overall_negative += breakdown["negative_percentage"] * count / 100
 
+    # Session-level emotion rollup: weight each signal's vector by its post count
+    session_emotion_sums = {e: 0.0 for e in EMOTIONS}
+    for sid, s in signal_sentiments.items():
+        breakdown = s.get("emotion_breakdown") or {}
+        post_count = s.get("post_count", 0)
+        for e in EMOTIONS:
+            session_emotion_sums[e] += float(breakdown.get(e, 0.0)) * post_count
+
     if total_analyzed > 0:
         overall_positive_pct = (overall_positive / total_analyzed) * 100
         overall_neutral_pct = (overall_neutral / total_analyzed) * 100
@@ -249,18 +357,36 @@ def execute_step(context: "FlowContext") -> "FlowContext":
                 overall_sentiment = "mixed_negative"
         else:
             overall_sentiment = "neutral"
+
+        session_emotion_avg = {
+            e: session_emotion_sums[e] / total_analyzed for e in EMOTIONS
+        }
+        if any(v > 0 for v in session_emotion_avg.values()):
+            session_dominant_emotion = max(session_emotion_avg, key=session_emotion_avg.get)
+            session_emotion_confidence = session_emotion_avg[session_dominant_emotion]
+        else:
+            session_dominant_emotion = None
+            session_emotion_confidence = 0.0
     else:
         overall_sentiment = "neutral"
         overall_positive_pct = 0
         overall_neutral_pct = 0
         overall_negative_pct = 0
         overall_confidence = 0
+        session_emotion_avg = {e: 0.0 for e in EMOTIONS}
+        session_dominant_emotion = None
+        session_emotion_confidence = 0.0
 
     summary = (
         f"Analyzed {total_analyzed} posts across {len(signal_sentiments)} signals: "
         f"{overall_positive_pct:.1f}% positive, {overall_neutral_pct:.1f}% neutral, "
         f"{overall_negative_pct:.1f}% negative"
     )
+    if session_dominant_emotion:
+        summary += (
+            f". Dominant emotion: {session_dominant_emotion} "
+            f"({session_emotion_confidence * 100:.1f}%)."
+        )
 
     # Store session-level analysis result
     with transaction.atomic():
@@ -282,6 +408,19 @@ def execute_step(context: "FlowContext") -> "FlowContext":
                     for sid, s in signal_sentiments.items()
                 },
             },
+            dominant_emotion=session_dominant_emotion,
+            emotion_confidence=session_emotion_confidence,
+            emotion_breakdown={
+                **session_emotion_avg,
+                "per_signal": {
+                    sid: {
+                        "dominant": s.get("dominant_emotion"),
+                        "confidence": s.get("emotion_confidence", 0.0),
+                        "post_count": s["post_count"],
+                    }
+                    for sid, s in signal_sentiments.items()
+                },
+            },
             summary=summary,
             raw_result={
                 "signal_count": len(signal_sentiments),
@@ -290,7 +429,10 @@ def execute_step(context: "FlowContext") -> "FlowContext":
             listening_session=session,
         )
 
-    logger.info(f"Sentiment analysis complete: {overall_sentiment} ({len(signal_sentiments)} signals)")
+    logger.info(
+        f"Sentiment analysis complete: {overall_sentiment} "
+        f"({len(signal_sentiments)} signals); dominant emotion={session_dominant_emotion}"
+    )
 
     # Update context
     context.sentiment_results = {
@@ -300,6 +442,9 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         "neutral_percentage": overall_neutral_pct,
         "negative_percentage": overall_negative_pct,
         "signals_analyzed": len(signal_sentiments),
+        "dominant_emotion": session_dominant_emotion,
+        "emotion_confidence": session_emotion_confidence,
+        "emotion_breakdown": session_emotion_avg,
         "analysis_id": str(analysis_result.id),
     }
 

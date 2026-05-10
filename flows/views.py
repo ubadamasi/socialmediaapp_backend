@@ -3,29 +3,29 @@ Views for flow execution API.
 """
 import logging
 
-from django.db import transaction
-from rest_framework import viewsets, status
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from core.enums import FlowType, FlowStatus, RoleLevel
-from flows.models import FlowExecution
+from core.enums import RoleLevel
+from flows.engine import FlowStateManager
+from flows.models import FlowExecution, FlowSchedule
 from flows.serializers import (
-    FlowInitiationSerializer,
-    FlowExecutionSerializer,
     FlowExecutionListSerializer,
+    FlowExecutionSerializer,
+    FlowInitiationSerializer,
+    FlowScheduleListSerializer,
+    FlowScheduleSerializer,
     FlowTerminateSerializer,
+    ProgressAnalysisSerializer,
+    ProgressEnrichmentSerializer,
     ProgressNewsArticleSerializer,
     ProgressPostSerializer,
     ProgressSignalSerializer,
-    ProgressAnalysisSerializer,
-    ProgressEnrichmentSerializer,
 )
-from flows.engine import AutonomousSentinelFlow, DirectedSentinelFlow, FlowStateManager
-from flows.engine.base import FlowContext
-from listening.models import ListeningSession
-from users.mixins import ModulePermissionMixin, OwnerFilterMixin, ModuleActionMixin
+from flows.services import initiate_flow_execution
+from users.mixins import ModuleActionMixin, ModulePermissionMixin, OwnerFilterMixin
 from users.permissions import HasModulePermission
 
 logger = logging.getLogger(__name__)
@@ -85,7 +85,6 @@ class FlowExecutionViewSet(
         data = serializer.validated_data
         flow_type = data.get("flow_type")
 
-        # Build configuration
         config = {
             "news_categories": data.get("news_categories", []),
             "news_keywords": data.get("news_keywords", []),
@@ -98,79 +97,21 @@ class FlowExecutionViewSet(
             "enable_enrichment": data.get("enable_enrichment", True),
         }
 
-        # Determine flow class
-        if flow_type == FlowType.AUTONOMOUS.value:
-            flow_class = AutonomousSentinelFlow
-        else:
-            flow_class = DirectedSentinelFlow
-
-        flow = flow_class()
-
-        with transaction.atomic():
-            # Create listening session
-            session = ListeningSession.objects.create(
+        try:
+            flow_execution = initiate_flow_execution(
                 name=data.get("name"),
                 description=data.get("description", ""),
                 flow_type=flow_type,
-                status=FlowStatus.PENDING.value,
                 config=config,
-                created_by=request.user,
+                user=request.user,
             )
-
-            # Create flow execution
-            flow_execution = FlowExecution.objects.create(
-                flow_type=flow_type,
-                listening_session=session,
-                initiated_by=request.user,
-                status=FlowStatus.PENDING.value,
-                total_steps=flow.step_count,
-                config=config,
-            )
-
-        # Create flow context
-        context = FlowContext(
-            flow_execution_id=str(flow_execution.id),
-            listening_session_id=str(session.id),
-            user_id=str(request.user.id),
-            config=config,
-        )
-
-        # Validate context
-        validation_errors = flow.validate_context(context)
-        if validation_errors:
-            # Cleanup on validation failure
-            flow_execution.delete()
-            session.delete()
+        except ValueError as e:
             return Response(
-                {"errors": validation_errors},
+                {"errors": [str(e)]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # Queue async execution with Django-Q2
-        try:
-            from django_q.tasks import async_task
-
-            task_id = async_task(
-                "flows.tasks_runner.execute_flow",
-                str(flow_execution.id),
-                flow_type,
-                task_name=f"flow_{flow_execution.id}",
-            )
-
-            flow_execution.task_id = task_id
-            flow_execution.save(update_fields=["task_id"])
-
-            logger.info(f"Flow {flow_execution.id} queued with task {task_id}")
-
-        except ImportError:
-            # Django-Q2 not available, execute synchronously (for development)
-            logger.warning("Django-Q2 not available, executing synchronously")
-            from flows.tasks_runner import execute_flow
-            execute_flow(str(flow_execution.id), flow_type)
-
         except Exception as e:
-            logger.error(f"Failed to queue flow execution: {e}")
-            flow_execution.fail(f"Failed to queue execution: {e}")
+            logger.error(f"Failed to initiate flow: {e}")
             return Response(
                 {"error": f"Failed to start flow: {e}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -289,3 +230,106 @@ class FlowExecutionViewSet(
         stats = FlowStateManager.get_flow_statistics()
         stats["active_count"] = FlowStateManager.get_active_flows_count()
         return Response(stats)
+
+
+class FlowScheduleViewSet(
+    ModulePermissionMixin,
+    OwnerFilterMixin,
+    ModuleActionMixin,
+    viewsets.ModelViewSet,
+):
+    """
+    ViewSet for managing recurring flow schedules.
+
+    Permissions (mirrors initiate_flow / cancel_flow scoping):
+    - view: Viewer+
+    - schedule_flow (create/update/resume/run_now): Operator+
+    - cancel_schedule (delete/pause): Operator+
+    """
+
+    queryset = FlowSchedule.objects.select_related("created_by").all()
+    permission_classes = [IsAuthenticated, HasModulePermission]
+    permission_module = "flows"
+    permission_action_map = {
+        "list": "view",
+        "retrieve": "view",
+        "history": "view",
+        "create": "schedule_flow",
+        "update": "schedule_flow",
+        "partial_update": "schedule_flow",
+        "resume": "schedule_flow",
+        "run_now": "schedule_flow",
+        "destroy": "cancel_schedule",
+        "pause": "cancel_schedule",
+    }
+    owner_field = "created_by"
+    owner_filter_level = RoleLevel.ADMINISTRATOR
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return FlowScheduleListSerializer
+        return FlowScheduleSerializer
+
+    def perform_create(self, serializer):
+        schedule = serializer.save(created_by=self.request.user)
+        schedule.sync_q_schedule()
+
+    def perform_update(self, serializer):
+        cadence_fields = {"frequency", "time_of_day", "day_of_week", "day_of_month", "is_active"}
+        changed = set(serializer.validated_data.keys())
+        schedule = serializer.save()
+        if cadence_fields & changed:
+            schedule.sync_q_schedule()
+
+    @action(detail=True, methods=["post"])
+    def pause(self, request, pk=None):
+        """Pause the schedule. Removes the paired django_q row; row preserved for history."""
+        self.check_action_permission("cancel_schedule")
+        schedule = self.get_object()
+        if not schedule.is_active:
+            return Response(
+                {"detail": "Schedule is already paused"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        schedule.is_active = False
+        schedule.save(update_fields=["is_active", "updated_at"])
+        schedule.remove_q_schedule()
+        return Response(FlowScheduleSerializer(schedule).data)
+
+    @action(detail=True, methods=["post"])
+    def resume(self, request, pk=None):
+        """Resume a paused schedule. Recreates the paired django_q row with a fresh next_run."""
+        self.check_action_permission("schedule_flow")
+        schedule = self.get_object()
+        if schedule.is_active:
+            return Response(
+                {"detail": "Schedule is already active"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        schedule.is_active = True
+        schedule.save(update_fields=["is_active", "updated_at"])
+        schedule.sync_q_schedule()
+        return Response(FlowScheduleSerializer(schedule).data)
+
+    @action(detail=True, methods=["post"])
+    def run_now(self, request, pk=None):
+        """Trigger an immediate one-off fire of the schedule, independent of cadence."""
+        self.check_action_permission("schedule_flow")
+        schedule = self.get_object()
+        from flows.tasks_runner import run_scheduled_flow
+
+        result = run_scheduled_flow(str(schedule.id))
+        return Response(result)
+
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        """Return paginated FlowExecutions triggered by this schedule."""
+        schedule = self.get_object()
+        executions = schedule.executions.select_related(
+            "listening_session"
+        ).order_by("-created_at")
+        page = self.paginate_queryset(executions)
+        serializer = FlowExecutionListSerializer(page or executions, many=True)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)

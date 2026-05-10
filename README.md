@@ -14,6 +14,8 @@ Project Sentinel provides automated intelligence gathering through:
 - Social media post collection (Twitter, Instagram)
 - Signal detection and trend analysis
 - Sentiment analysis
+- Emotion analysis (anger, joy, sadness, surprise) bundled with sentiment
+- Automated alerts for flagged content (hate speech, harassment, incitement, keyword/regex watchlist hits) with severity prioritization and email notifications via Resend
 - Report generation and data export
 - Role-based access control
 
@@ -40,8 +42,12 @@ Project Sentinel uses a hierarchical role-based access control system:
 | listening | create/edit | - | - | Y | Y |
 | flows | view | Y | Y | Y | Y |
 | flows | initiate/cancel | - | - | Y | Y |
+| flows | schedule/cancel_schedule | - | - | Y | Y |
 | reporting | view | Y | Y | Y | Y |
 | reporting | generate/export | - | Y | Y | Y |
+| alerts | view | Y | Y | Y | Y |
+| alerts | acknowledge/resolve/dismiss | - | Y | Y | Y |
+| alerts | manage_watchlist | - | - | Y | Y |
 | users | all actions | - | - | - | Y |
 | system | view_system | - | - | - | Y |
 
@@ -137,10 +143,16 @@ JWT tokens include role information in claims:
 | `GET /api/v1/roles/` | List available roles (admin) |
 | `POST /api/v1/user-roles/assign_role/` | Assign role to user (admin) |
 | `POST /api/v1/flows/initiate/` | Start a Sentinel flow |
+| `GET /api/v1/flows/schedules/` | List recurring flow schedules |
+| `POST /api/v1/flows/schedules/` | Create a recurring schedule (daily/weekly/monthly, UTC) |
+| `POST /api/v1/flows/schedules/{id}/run_now/` | Fire a schedule immediately |
 | `GET /api/v1/signals/` | List detected signals |
 | `GET /api/v1/news/` | List news articles |
 | `GET /api/v1/posts/` | List social posts |
 | `GET /api/v1/dashboard/overview/` | System metrics |
+| `GET /api/v1/alerts/` | List flagged-content alerts (severity-ordered) |
+| `POST /api/v1/alerts/{id}/resolve/` | Resolve an alert with an optional note |
+| `GET /api/v1/alerts/watchlists/` | List org-wide keyword/regex watchlists |
 | `POST /api/v1/reports/generate/` | Generate a report |
 
 ## Docker

@@ -3,8 +3,9 @@ Serializers for flow execution API.
 """
 from rest_framework import serializers
 
-from core.enums import FlowType, FlowStatus
-from flows.models import FlowExecution
+from core.enums import FlowStatus, FlowType, OverlapPolicy, ScheduleFrequency
+from flows.models import FlowExecution, FlowSchedule
+from flows.services import validate_flow_config
 from listening.models import ListeningSession, NewsArticle, SocialPost
 from signals.models import Signal
 
@@ -254,6 +255,9 @@ class ProgressSignalSerializer(serializers.ModelSerializer):
             "sentiment",
             "sentiment_confidence",
             "sentiment_breakdown",
+            "dominant_emotion",
+            "emotion_confidence",
+            "emotion_breakdown",
             "post_count",
             "posts",
             "created_at",
@@ -274,6 +278,9 @@ class ProgressAnalysisSerializer(serializers.Serializer):
     overall_sentiment = serializers.CharField(allow_null=True)
     sentiment_confidence = serializers.FloatField(allow_null=True)
     sentiment_breakdown = serializers.DictField()
+    dominant_emotion = serializers.CharField(allow_null=True)
+    emotion_confidence = serializers.FloatField(allow_null=True)
+    emotion_breakdown = serializers.DictField()
     dominant_narratives = serializers.ListField()
     themes = serializers.ListField()
     summary = serializers.CharField()
@@ -293,3 +300,97 @@ class ProgressEnrichmentSerializer(serializers.Serializer):
     reply_count = serializers.IntegerField(allow_null=True)
     participant_count = serializers.IntegerField(allow_null=True)
     created_at = serializers.DateTimeField()
+
+
+# ---------------------------------------------------------------------------
+# FlowSchedule — recurring flow templates
+# ---------------------------------------------------------------------------
+
+class FlowScheduleSerializer(serializers.ModelSerializer):
+    """Full serializer for FlowSchedule (create, retrieve, update)."""
+
+    created_by_email = serializers.CharField(source="created_by.email", read_only=True)
+
+    class Meta:
+        model = FlowSchedule
+        fields = [
+            "id",
+            "name",
+            "description",
+            "flow_type",
+            "config",
+            "frequency",
+            "time_of_day",
+            "day_of_week",
+            "day_of_month",
+            "is_active",
+            "overlap_policy",
+            "last_run_at",
+            "next_run_at",
+            "created_by_email",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "last_run_at",
+            "next_run_at",
+            "created_by_email",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate_day_of_month(self, value):
+        if value is not None and not (1 <= value <= 28):
+            raise serializers.ValidationError(
+                "day_of_month must be between 1 and 28 (capped to avoid month-end edge cases)"
+            )
+        return value
+
+    def validate_day_of_week(self, value):
+        if value is not None and not (0 <= value <= 6):
+            raise serializers.ValidationError(
+                "day_of_week must be between 0 (Monday) and 6 (Sunday)"
+            )
+        return value
+
+    def validate(self, attrs):
+        # Merge with existing instance for partial updates
+        merged = {**(self.instance.__dict__ if self.instance else {}), **attrs}
+        frequency = merged.get("frequency")
+        flow_type = merged.get("flow_type")
+        config = merged.get("config", {}) or {}
+
+        if frequency == ScheduleFrequency.WEEKLY.value and merged.get("day_of_week") is None:
+            raise serializers.ValidationError(
+                {"day_of_week": "Required for weekly frequency"}
+            )
+        if frequency == ScheduleFrequency.MONTHLY.value and merged.get("day_of_month") is None:
+            raise serializers.ValidationError(
+                {"day_of_month": "Required for monthly frequency"}
+            )
+
+        if flow_type:
+            errors = validate_flow_config(flow_type, config)
+            if errors:
+                raise serializers.ValidationError({"config": errors})
+
+        return attrs
+
+
+class FlowScheduleListSerializer(serializers.ModelSerializer):
+    """Lightweight serializer for FlowSchedule list views."""
+
+    class Meta:
+        model = FlowSchedule
+        fields = [
+            "id",
+            "name",
+            "flow_type",
+            "frequency",
+            "is_active",
+            "last_run_at",
+            "next_run_at",
+            "created_at",
+        ]
+        read_only_fields = fields

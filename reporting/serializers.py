@@ -23,7 +23,9 @@ class SessionSummarySerializer(serializers.Serializer):
     metrics = serializers.DictField()
     platform_breakdown = serializers.DictField()
     sentiment = serializers.DictField(allow_null=True)
+    emotion = serializers.DictField(allow_null=True)
     narratives = serializers.DictField(allow_null=True)
+    alerts = serializers.DictField(allow_null=True)
     top_posts = serializers.ListField()
     flow = serializers.DictField(allow_null=True)
 

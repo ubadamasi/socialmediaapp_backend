@@ -67,12 +67,17 @@ class SentimentResult:
     """
     Result of sentiment analysis.
 
-    Contains overall sentiment and optional aspect-level breakdown.
+    Contains overall sentiment, optional aspect-level breakdown, an emotion
+    probability vector (anger/joy/sadness/surprise, sums to ~1), and
+    independent content-flag probabilities (hate_speech/harassment/
+    incitement) used by the alerts pipeline.
     """
     sentiment: str  # positive, neutral, negative
     confidence: float
     summary: str
     aspects: List[AspectSentiment] = field(default_factory=list)
+    emotions: Dict[str, float] = field(default_factory=dict)
+    flags: Dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -80,6 +85,8 @@ class SentimentResult:
             "confidence": self.confidence,
             "summary": self.summary,
             "aspects": [a.to_dict() for a in self.aspects],
+            "emotions": self.emotions,
+            "flags": self.flags,
         }
 
 

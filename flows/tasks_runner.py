@@ -5,8 +5,10 @@ This module provides the entry point for async flow execution.
 """
 import logging
 
+from django.utils import timezone
+
 from common.exceptions import FlowExecutionError
-from core.enums import FlowType, FlowStatus
+from core.enums import FlowStatus, FlowType, OverlapPolicy
 from flows.engine import AutonomousSentinelFlow, DirectedSentinelFlow
 from flows.engine.base import FlowContext
 from flows.models import FlowExecution
@@ -101,3 +103,72 @@ def execute_flow(flow_execution_id: str, flow_type: str) -> dict:
             "flow_execution_id": flow_execution_id,
             "error": str(e),
         }
+
+
+def run_scheduled_flow(flow_schedule_id: str) -> dict:
+    """
+    Trigger a single fire of a recurring FlowSchedule.
+
+    Called by the django-q2 scheduler each time the schedule's cadence
+    elapses. Short-lived: it only creates the session/execution rows and
+    queues ``execute_flow`` as a separate async task, so the scheduler
+    worker is free to pick up other ticks.
+    """
+    from flows.models import FlowSchedule
+    from flows.services import initiate_flow_execution, validate_flow_config
+
+    logger.info(f"Scheduled fire for FlowSchedule {flow_schedule_id}")
+
+    try:
+        schedule = FlowSchedule.objects.get(id=flow_schedule_id)
+    except FlowSchedule.DoesNotExist:
+        logger.warning(f"FlowSchedule {flow_schedule_id} not found, skipping fire")
+        return {"status": "skipped", "reason": "schedule_missing"}
+
+    if not schedule.is_active:
+        logger.info(f"FlowSchedule {schedule.id} is paused, skipping fire")
+        return {"status": "skipped", "reason": "paused"}
+
+    if schedule.overlap_policy == OverlapPolicy.SKIP_IF_RUNNING.value:
+        active = schedule.executions.filter(
+            status__in=[FlowStatus.PENDING.value, FlowStatus.RUNNING.value]
+        ).exists()
+        if active:
+            logger.info(
+                f"FlowSchedule {schedule.id} skipped: previous execution still active"
+            )
+            return {"status": "skipped", "reason": "overlap"}
+
+    config_errors = validate_flow_config(schedule.flow_type, schedule.config)
+    if config_errors:
+        logger.error(
+            f"FlowSchedule {schedule.id} config invalid: {config_errors}; skipping fire"
+        )
+        return {"status": "skipped", "reason": "invalid_config", "errors": config_errors}
+
+    fired_at = timezone.now()
+    run_name = f"{schedule.name} — {fired_at:%Y-%m-%d %H:%M UTC}"
+
+    try:
+        flow_execution = initiate_flow_execution(
+            name=run_name,
+            description=schedule.description,
+            flow_type=schedule.flow_type,
+            config=schedule.config,
+            user=schedule.created_by,
+            schedule=schedule,
+        )
+    except Exception as e:
+        logger.exception(f"FlowSchedule {schedule.id} failed to initiate: {e}")
+        return {"status": "failed", "error": str(e)}
+
+    # Persist last_run_at and refresh next_run_at from the paired Q row
+    type(schedule).objects.filter(pk=schedule.pk).update(last_run_at=fired_at)
+    schedule.last_run_at = fired_at
+    schedule.refresh_next_run_from_q()
+
+    return {
+        "status": "queued",
+        "flow_schedule_id": str(schedule.id),
+        "flow_execution_id": str(flow_execution.id),
+    }

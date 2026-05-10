@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import models
 
 from common.models import BaseModel
-from core.enums import SignalStatus, SignalSource, SentimentType
+from core.enums import EmotionType, SentimentType, SignalSource, SignalStatus
 
 
 class Signal(BaseModel):
@@ -70,6 +70,26 @@ class Signal(BaseModel):
         blank=True,
         help_text="Detailed sentiment breakdown (positive/neutral/negative percentages)",
     )
+
+    # Emotion fields
+    dominant_emotion = models.CharField(
+        max_length=20,
+        choices=EmotionType.choices(),
+        null=True,
+        blank=True,
+        help_text="Dominant emotion across posts related to this signal",
+    )
+    emotion_confidence = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Probability of the dominant emotion (0-1)",
+    )
+    emotion_breakdown = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Average probability per emotion (anger/joy/sadness/surprise) plus sample posts",
+    )
+
     post_count = models.IntegerField(
         default=0,
         help_text="Number of posts collected for this signal",

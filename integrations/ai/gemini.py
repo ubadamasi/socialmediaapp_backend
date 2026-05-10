@@ -261,11 +261,28 @@ class GeminiProvider(AIAnalysisProviderInterface):
                             for a in result_data.get("aspects", [])
                         ]
 
+                    emotions_raw = result_data.get("emotions") or {}
+                    emotions = {
+                        "anger": float(emotions_raw.get("anger", 0.0)),
+                        "joy": float(emotions_raw.get("joy", 0.0)),
+                        "sadness": float(emotions_raw.get("sadness", 0.0)),
+                        "surprise": float(emotions_raw.get("surprise", 0.0)),
+                    }
+
+                    flags_raw = result_data.get("flags") or {}
+                    flags = {
+                        "hate_speech": float(flags_raw.get("hate_speech", 0.0)),
+                        "harassment": float(flags_raw.get("harassment", 0.0)),
+                        "incitement": float(flags_raw.get("incitement", 0.0)),
+                    }
+
                     results.append(SentimentResult(
                         sentiment=result_data.get("sentiment", "neutral"),
                         confidence=result_data.get("confidence", 0.5),
                         summary=result_data.get("summary", ""),
                         aspects=aspects,
+                        emotions=emotions,
+                        flags=flags,
                     ))
 
             return results
