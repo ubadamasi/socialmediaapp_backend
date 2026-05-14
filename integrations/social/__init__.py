@@ -1,4 +1,4 @@
 """Social listening provider implementations."""
-from .forumscout import ForumScoutProvider
+from .apidirect import ApiDirectProvider
 
-__all__ = ["ForumScoutProvider"]
+__all__ = ["ApiDirectProvider"]

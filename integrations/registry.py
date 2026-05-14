@@ -62,7 +62,7 @@ class ProviderRegistry:
         Register a social listening provider implementation.
 
         Args:
-            name: Provider identifier (e.g., "forumscout").
+            name: Provider identifier (e.g., "apidirect").
             provider_class: Provider class implementing SocialListeningProviderInterface.
         """
         cls._social_providers[name] = provider_class
@@ -131,7 +131,7 @@ class ProviderRegistry:
         Raises:
             ProviderNotFoundError: If provider is not registered.
         """
-        name = name or getattr(settings, "PROVIDER_CONFIG", {}).get("social", "forumscout")
+        name = name or getattr(settings, "PROVIDER_CONFIG", {}).get("social", "apidirect")
         cache_key = f"social:{name}"
 
         if cache_key not in cls._instances:

@@ -230,9 +230,9 @@ class ServiceHealthService:
         }
 
     @classmethod
-    def check_forumscout_api(cls) -> dict[str, Any]:
-        """Check ForumScout API availability."""
-        api_key = getattr(settings, "FORUMSCOUT_API_KEY", None)
+    def check_apidirect_api(cls) -> dict[str, Any]:
+        """Check API Direct social-listening API availability."""
+        api_key = getattr(settings, "APIDIRECT_API_KEY", None)
         if not api_key:
             return {
                 "status": "unconfigured",
@@ -279,7 +279,7 @@ class ServiceHealthService:
             "cache": cls.check_cache(),
             "task_queue": cls.check_task_queue(),
             "newsdata_api": cls.check_newsdata_api(),
-            "forumscout_api": cls.check_forumscout_api(),
+            "apidirect_api": cls.check_apidirect_api(),
             "gemini_api": cls.check_gemini_api(),
             "apify_api": cls.check_apify_api(),
         }

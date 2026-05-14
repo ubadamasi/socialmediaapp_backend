@@ -12,7 +12,7 @@ class IntegrationsConfig(AppConfig):
         """Register all providers when the app is ready."""
         from .registry import ProviderRegistry
         from .news import NewsdataProvider
-        from .social import ForumScoutProvider
+        from .social import ApiDirectProvider
         from .ai import GeminiProvider
         from .scraping import ApifyProvider
 
@@ -20,7 +20,7 @@ class IntegrationsConfig(AppConfig):
         ProviderRegistry.register_news("newsdata", NewsdataProvider)
 
         # Register social listening providers
-        ProviderRegistry.register_social("forumscout", ForumScoutProvider)
+        ProviderRegistry.register_social("apidirect", ApiDirectProvider)
 
         # Register AI analysis providers
         ProviderRegistry.register_ai("gemini", GeminiProvider)

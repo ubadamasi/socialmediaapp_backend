@@ -189,14 +189,14 @@ ALERT_NOTIFICATION_EMAILS = config(
 
 # External API Configuration
 NEWSDATA_API_KEY = config('NEWSDATA_API_KEY', default='')
-FORUMSCOUT_API_KEY = config('FORUMSCOUT_API_KEY', default='')
+APIDIRECT_API_KEY = config('APIDIRECT_API_KEY', default='')
 GEMINI_API_KEY = config('GEMINI_API_KEY', default='')
 APIFY_API_KEY = config('APIFY_API_KEY', default='')
 
 # Provider Configuration (which provider to use for each capability)
 PROVIDER_CONFIG = {
     'news': 'newsdata',
-    'social': 'forumscout',
+    'social': 'apidirect',
     'ai': 'gemini',
     'scraping': 'apify',
 }

@@ -54,7 +54,7 @@ To add a new step: create a module under `flows/tasks/` exporting `execute_step(
 ### Provider Registry (`integrations/`)
 External services (news, social, AI, scraping) are abstracted behind interfaces in `integrations/base/` and registered at app-ready time in `integrations/apps.py`. The active provider per capability is selected by `settings.PROVIDER_CONFIG`:
 ```python
-PROVIDER_CONFIG = {'news': 'newsdata', 'social': 'forumscout', 'ai': 'gemini', 'scraping': 'apify'}
+PROVIDER_CONFIG = {'news': 'newsdata', 'social': 'apidirect', 'ai': 'gemini', 'scraping': 'apify'}
 ```
 Code should request providers via `ProviderRegistry.get_*_provider()` (singleton, instances cached). Adding a new provider means: implementing the interface, calling `ProviderRegistry.register_*` in `integrations/apps.py:ready()`, and updating `PROVIDER_CONFIG`.
 
