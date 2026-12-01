@@ -30,11 +30,18 @@ python manage.py test flows.tests          # one app
 python manage.py test flows.tests.SomeTestClass.test_method
 coverage run manage.py test && coverage report
 
-# Docker
-docker-compose up --build
+# Deploy — backend + web console, one command (deploy/environments/<name>.env)
+bash deploy/deploy.sh                      # staging: https://sentinel.beesoft.com.ng (BeeSoft's Hetzner, shared with EFMS UAT)
+bash deploy/deploy.sh staging --keys       # also resend provider/email keys from .env
+bash deploy/deploy.sh production           # NITDA's VM (standalone front door); keys from .env.production
+
+# Compliance evidence (DSGF checklist; compliance/README.md)
+python manage.py evaluate_ai --repeat 2    # AI accuracy, fairness, output quality, drift → compliance/evidence/ai-eval/
+bash compliance/tools/security-scan.sh     # SAST, dependency, image, secrets (and DAST) scans → compliance/evidence/security/
+bash compliance/build.sh                   # compliance/docs/*.md → Word + PDF in compliance/dist/
 ```
 
-The default settings module is `project_sentinel.settings.development` (set in `manage.py`). The legacy `project_sentinel/settings.py` file exists alongside the `settings/` package — Django uses the package; don't edit the legacy file.
+The default settings module is `project_sentinel.settings.development` (set in `manage.py`); production containers use `project_sentinel.settings.production` (env-only secrets, PostgreSQL). Deployment lives entirely in `deploy/` — read `deploy/README.md` before changing anything there; this repository has no other Dockerfile or compose file (the web console's image comes from the `Dockerfile` in its own repository). `requirements.txt` holds only direct dependencies; `constraints.txt` is the frozen image lock (regenerate it when you change a pin). The legacy `project_sentinel/settings.py` file exists alongside the `settings/` package — Django uses the package; don't edit the legacy file.
 
 For local debugging without a worker, set `Q_CLUSTER_SYNC=True` in `.env` to run flows synchronously.
 

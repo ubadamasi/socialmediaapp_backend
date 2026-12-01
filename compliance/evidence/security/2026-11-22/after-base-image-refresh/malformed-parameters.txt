@@ -1,0 +1,5 @@
+/api/v1/posts/?session_id=session_id -> 400
+/api/v1/dashboard/trending/?days=S4feV4lu3 -> 400
+/api/v1/posts/by-signal/signal_id/ -> 400
+/api/v1/alerts/?bucket_date=bucket_date -> 400
+/api/v1/sessions/?status=%00 -> 400

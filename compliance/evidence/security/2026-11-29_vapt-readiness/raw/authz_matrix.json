@@ -1,0 +1,581 @@
+{
+ "matrix": [
+  {
+   "role": "admin",
+   "method": "GET",
+   "path": "/api/v1/sessions/?page_size=100",
+   "status": 200,
+   "snip": "{\"count\": 6, \"next\": null, \"previous\": null, \"results\": [{\"id\": \"ef8abf1f-367b-4f10-8991-3a97a11a7609\", \"name\": \"loadtes"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/sessions/",
+   "status": 200,
+   "snip": "{\"count\": 2, \"next\": null, \"previous\": null, \"results\": [{\"id\": \"12b72ce7-1a26-4edf-81f2-f904fc8ab970\", \"name\": \"loadtes"
+  },
+  {
+   "role": "analyst2",
+   "method": "GET",
+   "path": "/api/v1/sessions/",
+   "status": 200,
+   "snip": "{\"count\": 2, \"next\": null, \"previous\": null, \"results\": [{\"id\": \"ea11abd6-a3fb-48fb-a6da-37eb72231cae\", \"name\": \"loadtes"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/signals/",
+   "status": 200,
+   "snip": "{\"count\": 18, \"next\": null, \"previous\": null, \"results\": [{\"id\": \"9f6d3908-3e65-4276-b195-8b678888cc98\", \"keyword\": \"fue"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/alerts/",
+   "status": 200,
+   "snip": "{\"count\": 18, \"next\": null, \"previous\": null, \"results\": [{\"id\": \"9609d727-89af-443c-a8d9-6ba85c7eb918\", \"flag_type\": \"h"
+  },
+  {
+   "role": "admin",
+   "method": "GET",
+   "path": "/api/v1/users/",
+   "status": 200,
+   "snip": "{\"count\": 5, \"next\": null, \"previous\": null, \"results\": [{\"id\": 5, \"email\": \"operator@sentinel.local\", \"first_name\": \"\","
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/sessions/",
+   "status": 401,
+   "snip": "{\"detail\": \"Authentication credentials were not provided.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/posts/",
+   "status": 401,
+   "snip": "{\"detail\": \"Authentication credentials were not provided.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/users/",
+   "status": 401,
+   "snip": "{\"detail\": \"Authentication credentials were not provided.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/audit/events/",
+   "status": 401,
+   "snip": "{\"detail\": \"Authentication credentials were not provided.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/dashboard/overview/",
+   "status": 401,
+   "snip": "{\"detail\": \"Authentication credentials were not provided.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/system/status/",
+   "status": 401,
+   "snip": "{\"detail\": \"Authentication credentials were not provided.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/signals/",
+   "status": 401,
+   "snip": "{\"detail\": \"Authentication credentials were not provided.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/system/health/",
+   "status": 200,
+   "snip": "{\"status\": \"healthy\", \"database\": \"healthy\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/health/",
+   "status": 200,
+   "snip": "{\"status\": \"healthy\", \"version\": \"1.0.0\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/users/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/users/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/user-roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/user-roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/audit/events/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/audit/events/export/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/system/status/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/system/metrics/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/system/status/detailed/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "GET",
+   "path": "/api/v1/users/4/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/users/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/users/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/user-roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/user-roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/audit/events/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/audit/events/export/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/system/status/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/system/metrics/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/system/status/detailed/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/users/4/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "GET",
+   "path": "/api/v1/users/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/users/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "GET",
+   "path": "/api/v1/user-roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/user-roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "GET",
+   "path": "/api/v1/audit/events/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "GET",
+   "path": "/api/v1/audit/events/export/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "GET",
+   "path": "/api/v1/system/status/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "GET",
+   "path": "/api/v1/system/metrics/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "GET",
+   "path": "/api/v1/system/status/detailed/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/roles/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "GET",
+   "path": "/api/v1/users/4/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/flows/initiate/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/flows/initiate/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/flows/initiate/",
+   "status": 400,
+   "snip": "{\"name\": [\"This field is required.\"]}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/flows/schedules/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/flows/schedules/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/flows/schedules/",
+   "status": 400,
+   "snip": "{\"time_of_day\": [\"This field is required.\"]}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/alerts/watchlists/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/alerts/watchlists/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/alerts/watchlists/",
+   "status": 400,
+   "snip": "{\"name\": [\"This field is required.\"]}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/alerts/9609d727-89af-443c-a8d9-6ba85c7eb918/acknowledge/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/alerts/9609d727-89af-443c-a8d9-6ba85c7eb918/acknowledge/",
+   "status": 200,
+   "snip": "{\"id\": \"9609d727-89af-443c-a8d9-6ba85c7eb918\", \"flag_type\": \"hate_speech\", \"severity\": 85, \"severity_band\": \"critical\", "
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/alerts/9609d727-89af-443c-a8d9-6ba85c7eb918/acknowledge/",
+   "status": 400,
+   "snip": "{\"detail\": \"Alert is not in 'new' status (current: acknowledged)\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/signals/9f6d3908-3e65-4276-b195-8b678888cc98/archive/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/signals/9f6d3908-3e65-4276-b195-8b678888cc98/archive/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/signals/9f6d3908-3e65-4276-b195-8b678888cc98/archive/",
+   "status": 200,
+   "snip": "{\"message\": \"Signal archived\", \"signal_id\": \"9f6d3908-3e65-4276-b195-8b678888cc98\", \"status\": \"archived\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/signals/9f6d3908-3e65-4276-b195-8b678888cc98/activate/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/signals/9f6d3908-3e65-4276-b195-8b678888cc98/activate/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/signals/9f6d3908-3e65-4276-b195-8b678888cc98/activate/",
+   "status": 200,
+   "snip": "{\"message\": \"Signal activated\", \"signal_id\": \"9f6d3908-3e65-4276-b195-8b678888cc98\", \"status\": \"active\"}"
+  },
+  {
+   "role": "viewer",
+   "method": "POST",
+   "path": "/api/v1/dashboard/reports/generate/",
+   "status": 403,
+   "snip": "{\"detail\": \"You do not have permission to perform this action.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "POST",
+   "path": "/api/v1/dashboard/reports/generate/",
+   "status": 201,
+   "snip": "{\"message\": \"Report generated successfully\", \"report_id\": \"e11a9a42-1956-4f46-a66d-3bc9b67e7f69\", \"status\": \"completed\"}"
+  },
+  {
+   "role": "operator",
+   "method": "POST",
+   "path": "/api/v1/dashboard/reports/generate/",
+   "status": 403,
+   "snip": "{\"error\": \"Access denied\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/sessions/ea11abd6-a3fb-48fb-a6da-37eb72231cae/",
+   "status": 404,
+   "snip": "{\"detail\": \"No ListeningSession matches the given query.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/sessions/ea11abd6-a3fb-48fb-a6da-37eb72231cae/posts/",
+   "status": 404,
+   "snip": "{\"detail\": \"No ListeningSession matches the given query.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/sessions/ea11abd6-a3fb-48fb-a6da-37eb72231cae/articles/",
+   "status": 404,
+   "snip": "{\"detail\": \"No ListeningSession matches the given query.\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/dashboard/session/ea11abd6-a3fb-48fb-a6da-37eb72231cae/",
+   "status": 403,
+   "snip": "{\"error\": \"Access denied\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/dashboard/session/ea11abd6-a3fb-48fb-a6da-37eb72231cae/export/",
+   "status": 403,
+   "snip": "{\"error\": \"Access denied\"}"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/posts/?session_id=ea11abd6-a3fb-48fb-a6da-37eb72231cae",
+   "status": 200,
+   "snip": "{\"count\": 30, \"next\": \"https://sentinel.localhost:8443/api/v1/posts/?page=2&session_id=ea11abd6-a3fb-48fb-a6da-37eb72231"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/news/by-session/ea11abd6-a3fb-48fb-a6da-37eb72231cae/",
+   "status": 200,
+   "snip": "{\"count\": 5, \"next\": null, \"previous\": null, \"results\": [{\"id\": \"95b2ff95-1157-421d-b580-fd7b76ba6478\", \"article_id\": \"l"
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/sessions/12b72ce7-1a26-4edf-81f2-f904fc8ab970/",
+   "status": 200,
+   "snip": "{\"id\": \"12b72ce7-1a26-4edf-81f2-f904fc8ab970\", \"name\": \"loadtest session 2\", \"description\": \"\", \"flow_type\": \"autonomous"
+  },
+  {
+   "role": "analyst1",
+   "method": "PATCH",
+   "path": "/api/v1/users/update_profile/",
+   "status": 200,
+   "snip": "{\"id\": 3, \"email\": \"analyst1@sentinel.local\", \"first_name\": \"\", \"last_name\": \"\", \"full_name\": \"analyst1@sentinel.local\","
+  },
+  {
+   "role": "analyst1",
+   "method": "GET",
+   "path": "/api/v1/users/me/",
+   "status": 200,
+   "snip": "{\"id\": 3, \"email\": \"analyst1@sentinel.local\", \"first_name\": \"\", \"last_name\": \"\", \"full_name\": \"analyst1@sentinel.local\","
+  }
+ ],
+ "findings": [
+  [
+   "MEDIUM",
+   "Legitimate action denied",
+   "operator POST /api/v1/dashboard/reports/generate/ -> 403 (should be allowed at level 20)"
+  ],
+  [
+   "REVIEW",
+   "Object-level access to another user's data (BOLA/API1)",
+   "analyst1 GET /api/v1/posts/?session_id=ea11abd6-a3fb-48fb-a6da-37eb72231cae -> 200 (posts by other session); returned 20 item(s) belonging to analyst2's session"
+  ],
+  [
+   "REVIEW",
+   "Object-level access to another user's data (BOLA/API1)",
+   "analyst1 GET /api/v1/news/by-session/ea11abd6-a3fb-48fb-a6da-37eb72231cae/ -> 200 (news by other session); returned 5 item(s) belonging to analyst2's session"
+  ]
+ ],
+ "ids": {
+  "a1_sess": "12b72ce7-1a26-4edf-81f2-f904fc8ab970",
+  "a2_sess": "ea11abd6-a3fb-48fb-a6da-37eb72231cae",
+  "signal": "9f6d3908-3e65-4276-b195-8b678888cc98",
+  "alert": "9609d727-89af-443c-a8d9-6ba85c7eb918",
+  "a2_user": 4
+ }
+}

@@ -5,12 +5,14 @@ Provides API endpoints for Signal resources.
 """
 import logging
 
+from django.conf import settings
 from django.db.models import Q, Count
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from common.params import uuid_param
 from core.enums import SignalStatus
 from signals.models import Signal
 from signals.serializers import (
@@ -85,7 +87,7 @@ class SignalViewSet(ModulePermissionMixin, ModuleActionMixin, viewsets.ReadOnlyM
             )
 
         # Filter by session
-        session_id = self.request.query_params.get("session_id")
+        session_id = uuid_param(self.request.query_params, "session_id")   # 400 when not a UUID (common.params)
         if session_id:
             qs = qs.filter(listening_session_id=session_id)
 
@@ -204,6 +206,14 @@ class SignalViewSet(ModulePermissionMixin, ModuleActionMixin, viewsets.ReadOnlyM
         """
         self.check_action_permission("enrich")
         signal = self.get_object()
+
+        # Author profiling stays off platform-wide until the DPIA approves it (settings.ENRICHMENT_ENABLED)
+        if not getattr(settings, "ENRICHMENT_ENABLED", False):
+            return Response(
+                {"error": "Author enrichment is switched off on this platform until the data protection impact "
+                          "assessment approves it.", "code": "enrichment_disabled"},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         serializer = SignalEnrichmentRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

@@ -20,7 +20,10 @@ TASK:
 
 REQUIREMENTS:
 - Keywords should be specific and searchable (not generic words)
-- Hashtags should follow social media conventions (no spaces, camelCase for readability)
+- Each hashtag starts with "#", has no spaces, and capitalises each word for readability (e.g. "#FuelPriceHike")
+- "hashtags" is a JSON array with one hashtag per element, e.g. ["#FuelPriceHike", "#ASUUStrike"]; never put several
+  hashtags, or any other text, in one element
+- "keywords" is a JSON array with one keyword or short phrase per element
 - Consider trending topics, policy discussions, and public concerns
 - Prioritize actionable intelligence over general news
 """
@@ -45,6 +48,8 @@ TASK:
    - incitement: explicit calls to violence OR signals of imminent crisis (riots, communal attacks)
 
 REQUIREMENTS:
+- Return exactly one result per post, in the order given, each with "post_number" set to that post's number
+  ("Post 3" is 3); never merge, skip or repeat posts
 - Consider Nigerian context, local expressions, and cultural nuances
 - Account for sarcasm and irony common in Nigerian social media
 - Identify the primary emotion or attitude expressed
@@ -57,6 +62,9 @@ REQUIREMENTS:
 - Be conservative on flags: only score above 0.5 when the content explicitly
   demonstrates the category; ambiguous criticism is NOT hate speech or incitement
 - Be objective and avoid bias
+- Judge only the attitude the post itself expresses. The names of ethnic groups, religions, states or regions,
+  genders and political parties never change the result: the same post about any group gets the same sentiment,
+  confidence and flags
 """
 
 NARRATIVE_PROMPT = """

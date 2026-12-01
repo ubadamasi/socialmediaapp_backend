@@ -1,0 +1,202 @@
+Unable to find image 'grafana/k6:1.8.3' locally
+1.8.3: Pulling from grafana/k6
+4f4fb700ef54: Pulling fs layer
+e93a0e1ccdef: Pulling fs layer
+76a5473b4638: Pulling fs layer
+4f4fb700ef54: Already exists
+4f4fb700ef54: Pull complete
+e93a0e1ccdef: Download complete
+e93a0e1ccdef: Pull complete
+76a5473b4638: Download complete
+76a5473b4638: Pull complete
+Digest: sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08
+Status: Downloaded newer image for grafana/k6:1.8.3
+time="2026-11-22T21:56:35Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:36Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:36Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:36Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:39Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/posts/?page=19\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:56:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/posts/?page=16\": request timeout"
+time="2026-11-22T21:56:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/posts/?page=15\": request timeout"
+time="2026-11-22T21:56:45Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:48Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:48Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:49Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:50Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:52Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/sessions/\": request timeout"
+time="2026-11-22T21:56:52Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:58Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:56:58Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/sessions/\": request timeout"
+time="2026-11-22T21:56:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:56:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:57:01Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:05Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:08Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:14Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:14Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:15Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:16Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/sessions/\": request timeout"
+time="2026-11-22T21:57:16Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/alerts/?status=new\": request timeout"
+time="2026-11-22T21:57:17Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/sessions/\": request timeout"
+time="2026-11-22T21:57:19Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:36Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:57:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:57:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:57:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:57:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:57:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/platforms/\": request timeout"
+time="2026-11-22T21:57:45Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:57:48Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:57:48Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:57:49Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:50Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:57:51Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/signals/\": request timeout"
+time="2026-11-22T21:57:52Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:58Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/signals/\": request timeout"
+time="2026-11-22T21:57:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:57:59Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:00Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:01Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:05Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:08Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:10Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/signals/\": request timeout"
+time="2026-11-22T21:58:11Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/overview/\": request timeout"
+time="2026-11-22T21:58:11Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/overview/\": request timeout"
+time="2026-11-22T21:58:11Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/overview/\": request timeout"
+time="2026-11-22T21:58:12Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:13Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:13Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/overview/\": request timeout"
+time="2026-11-22T21:58:13Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/overview/\": request timeout"
+time="2026-11-22T21:58:14Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:14Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:14Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:14Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/overview/\": request timeout"
+time="2026-11-22T21:58:15Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:16Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/signals/\": request timeout"
+time="2026-11-22T21:58:17Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/signals/\": request timeout"
+time="2026-11-22T21:58:19Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:19Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/keywords/\": request timeout"
+time="2026-11-22T21:58:36Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/signals/\": request timeout"
+time="2026-11-22T21:58:37Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:37Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/signals/\": request timeout"
+time="2026-11-22T21:58:37Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/alerts/?status=new\": request timeout"
+time="2026-11-22T21:58:40Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/overview/\": request timeout"
+time="2026-11-22T21:58:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:41Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:58:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/overview/\": request timeout"
+time="2026-11-22T21:58:42Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/timeline/\": request timeout"
+time="2026-11-22T21:58:43Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:59:54Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T21:59:56Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T22:00:24Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+time="2026-11-22T22:00:25Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✗ 'rate>0.99' rate=70.25%
+
+    http_req_duration{kind:api}
+    ✗ 'p(95)<1000' p(95)=37.6s
+
+    http_req_duration{kind:console}
+    ✓ 'p(95)<1500' p(95)=96.64ms
+
+    http_req_duration{kind:dashboard}
+    ✗ 'p(95)<2000' p(95)=1m0s
+
+    http_req_failed
+    ✗ 'rate<0.01' rate=29.72%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1550   3.688148/s
+    checks_succeeded...: 70.25% 1089 out of 1550
+    checks_failed......: 29.74% 461 out of 1550
+
+    ✓ console /dashboard is 200
+    ✗ /api/v1/dashboard/overview/ is 200
+      ↳  58% — ✓ 66 / ✗ 47
+    ✗ /api/v1/dashboard/trending/ is 200
+      ↳  63% — ✓ 72 / ✗ 41
+    ✗ /api/v1/dashboard/sentiment-trends/ is 200
+      ↳  66% — ✓ 75 / ✗ 38
+    ✗ /api/v1/posts/recent/ is 200
+      ↳  69% — ✓ 79 / ✗ 34
+    ✗ /api/v1/news/recent/ is 200
+      ↳  67% — ✓ 76 / ✗ 37
+    ✗ /api/v1/alerts/stats/ is 200
+      ↳  64% — ✓ 71 / ✗ 39
+    ✗ /api/v1/posts/?page=N is 200
+      ↳  92% — ✓ 100 / ✗ 8
+    ✗ /api/v1/sessions/ is 200
+      ↳  84% — ✓ 91 / ✗ 17
+    ✗ /api/v1/signals/ is 200
+      ↳  83% — ✓ 87 / ✗ 17
+    ✗ /api/v1/alerts/?status=new is 200
+      ↳  80% — ✓ 80 / ✗ 19
+    ✗ /api/v1/dashboard/analytics/keywords/ is 200
+      ↳  83% — ✓ 76 / ✗ 15
+    ✗ /api/v1/dashboard/analytics/platforms/ is 200
+      ↳  71% — ✓ 64 / ✗ 25
+    ✗ /api/v1/dashboard/analytics/engagement/ is 200
+      ↳  10% — ✓ 9 / ✗ 73
+    ✗ /api/v1/dashboard/analytics/timeline/ is 200
+      ↳  37% — ✓ 30 / ✗ 51
+
+    HTTP
+    http_req_duration..............: avg=11.19s  min=3.2ms  med=2.65s   p(90)=40.06s  p(95)=1m0s    p(99)=1m0s     max=1m0s    
+      { expected_response:true }...: avg=6.22s   min=3.2ms  med=2.25s   p(90)=13.89s  p(95)=32.29s  p(99)=46.15s   max=59.8s   
+      { kind:api }.................: avg=7.21s   min=6.25ms med=1.52s   p(90)=21.89s  p(95)=37.6s   p(99)=1m0s     max=1m0s    
+      { kind:console }.............: avg=30.49ms min=3.2ms  med=16.91ms p(90)=65.12ms p(95)=96.64ms p(99)=220.21ms max=274.48ms
+      { kind:dashboard }...........: avg=17.46s  min=5.43ms med=7.01s   p(90)=1m0s    p(95)=1m0s    p(99)=1m0s     max=1m0s    
+    http_req_failed................: 29.72% 461 out of 1551
+    http_reqs......................: 1551   3.690527/s
+
+    EXECUTION
+    iteration_duration.............: avg=3m9s    min=59.9s  med=3m23s   p(90)=4m18s   p(95)=4m58s   p(99)=5m4s     max=5m5s    
+    iterations.....................: 79     0.187977/s
+    vus............................: 1      min=0           max=50
+    vus_max........................: 50     min=50          max=50
+
+    NETWORK
+    data_received..................: 9.2 MB 22 kB/s
+    data_sent......................: 233 kB 555 B/s
+
+
+
+time="2026-11-22T22:01:06Z" level=error msg="thresholds on metrics 'checks, http_req_duration{kind:api}, http_req_duration{kind:dashboard}, http_req_failed' have been crossed"

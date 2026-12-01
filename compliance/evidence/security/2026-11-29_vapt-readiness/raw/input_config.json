@@ -1,0 +1,132 @@
+{
+ "log": [
+  [
+   "injection: max response time s",
+   0.06
+  ],
+  [
+   "injection: 5xx responses",
+   []
+  ],
+  [
+   "malformed /api/v1/posts/?session_id=not-a-uuid",
+   400
+  ],
+  [
+   "malformed /api/v1/dashboard/trending/?days=abc",
+   400
+  ],
+  [
+   "malformed /api/v1/sessions/?status=%00",
+   400
+  ],
+  [
+   "malformed /api/v1/posts/?date_from=yesterday",
+   400
+  ],
+  [
+   "xss reflection in /posts search",
+   {
+    "status": 200,
+    "reflected_rawstring": false
+   }
+  ],
+  [
+   "probe /admin",
+   404
+  ],
+  [
+   "probe /admin/",
+   404
+  ],
+  [
+   "probe /django-admin/",
+   404
+  ],
+  [
+   "probe /api-auth/",
+   404
+  ],
+  [
+   "probe /api-auth/login/",
+   404
+  ],
+  [
+   "probe /.env",
+   404
+  ],
+  [
+   "probe /.git/HEAD",
+   404
+  ],
+  [
+   "probe /static/",
+   404
+  ],
+  [
+   "probe /api/schema/",
+   404
+  ],
+  [
+   "probe /api/schema/swagger-ui/",
+   404
+  ],
+  [
+   "probe /swagger/",
+   404
+  ],
+  [
+   "probe /docs/",
+   404
+  ],
+  [
+   "probe /redoc/",
+   404
+  ],
+  [
+   "probe /openapi.yaml",
+   404
+  ],
+  [
+   "probe /.well-known/security.txt",
+   404
+  ],
+  [
+   "probe /api/v1/",
+   401
+  ],
+  [
+   "probe /server-status",
+   404
+  ],
+  [
+   "probe /metrics",
+   404
+  ],
+  [
+   "probe /..%2f..%2fetc%2fpasswd",
+   404
+  ],
+  [
+   "404 body leaks debug/stacktrace",
+   false
+  ],
+  [
+   "404 snip",
+   "\"\\n<!doctype html>\\n<html lang=\\\"en\\\">\\n<head>\\n  <title>Not Found</title>\\n</head>\\n<body>\\n  <h1>Not Found</h1><p>The "
+  ],
+  [
+   "method TRACE",
+   405
+  ],
+  [
+   "method TRACK",
+   405
+  ],
+  [
+   "method CONNECT",
+   405
+  ]
+ ],
+ "findings": []
+}

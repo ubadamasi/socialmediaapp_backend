@@ -1,0 +1,65 @@
+// C4 level 3: components of the API and the worker (B-01 section 5). Rendered by compliance/build.sh.
+digraph c4_components {
+  rankdir=TB;
+  graph [fontname="Liberation Sans" fontsize=10 nodesep=0.25 ranksep=0.45 pad=0.2];
+  node [shape=box style="rounded,filled" fontname="Liberation Sans" fontsize=10 fillcolor="#E6F0EA" color="#006633" margin="0.1,0.05"];
+  edge [fontname="Liberation Sans" fontsize=9 color="#4B5563" fontcolor="#374151"];
+
+  gateway [label="gateway (Caddy)" fillcolor="#F3F4F6" color="#6B7280"];
+
+  subgraph cluster_api {
+    label="api container: Django 6 + Django REST framework, served by gunicorn";
+    fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
+    mw [label="Middleware and DRF settings\nsecurity headers, CORS, JWT authentication,\nrate limits, AuditMiddleware"];
+    auth [label="users + mfa\nsign-in, TOTP,\nroles, RBAC"];
+    flowsapi [label="flows\ninitiate, terminate,\nschedules"];
+    data [label="listening, signals,\nanalysis, enrichment"];
+    alertsapi [label="alerts\nalerts, flags,\nwatchlists"];
+    reporting [label="reporting\ndashboard, analytics,\nPDF / CSV"];
+    auditapi [label="audit\nevents,\nCSV export"];
+    systemapi [label="system\nhealth, status,\nmetrics"];
+    { rank=same; auth; flowsapi; data; alertsapi; reporting; auditapi; systemapi; }
+  }
+
+  db [label="PostgreSQL 16: application tables, Django-Q2 queue and schedules, cache table" shape=cylinder style=filled];
+
+  subgraph cluster_worker {
+    label="worker container: Django-Q2 cluster (same image as api)";
+    fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
+    runner [label="tasks_runner\nexecute_flow,\nrun_scheduled_flow"];
+    jobs [label="Audit seal (every 10 min);\nretention purges: audit 02:30 UTC,\ncollected data 03:00 UTC"];
+    mail [label="alerts.notifications\nsend_alert_email"];
+    engine [label="Flow engine\nBaseFlow, FlowStep, FlowContext,\nFlowStateManager"];
+    steps [label="Flow steps\nnews_ingestion, signal_discovery, social_listening,\nsentiment_analysis, narrative_analysis, enrichment"];
+    alerting [label="alerts.services\ncontent flags, buckets,\nseverity"];
+    registry [label="integrations\nProviderRegistry + providers\n(newsdata, apidirect, gemini, apify)"];
+    { rank=same; runner; jobs; mail; }
+  }
+
+  providers [label="External APIs: NewsData.io, API Direct, Google Gemini, Resend (Apify: off)" fillcolor="#F3F4F6" color="#6B7280"];
+
+  gateway -> mw [label="HTTP"];
+  mw -> auth;
+  mw -> flowsapi;
+  mw -> data;
+  mw -> alertsapi;
+  mw -> reporting;
+  mw -> auditapi;
+  mw -> systemapi;
+  auth -> db;
+  flowsapi -> db [label="session, execution,\nqueued task"];
+  data -> db;
+  alertsapi -> db;
+  reporting -> db;
+  auditapi -> db;
+  systemapi -> db [style=dashed];
+  db -> runner [label="task queue (ORM)"];
+  db -> jobs [label="schedules"];
+  runner -> engine;
+  engine -> steps;
+  steps -> registry;
+  steps -> alerting [label="flags"];
+  alerting -> mail [label="queued email" style=dashed];
+  registry -> providers [label="HTTPS"];
+  mail -> providers [label="Resend API"];
+}

@@ -3,8 +3,10 @@ Serializers for the users app.
 
 Provides serialization for AdminUser, Roles, and JWT tokens.
 """
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenObtainSerializer
 
 from .models import AdminUser, ModulePermission, Role, UserRole
 
@@ -125,6 +127,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
     primary_role = serializers.SerializerMethodField()
     role_level = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
+    mfa_enabled = serializers.SerializerMethodField()
 
     class Meta:
         model = AdminUser
@@ -139,6 +142,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "primary_role",
             "role_level",
             "roles",
+            "mfa_enabled",
             "date_joined",
             "last_login",
             "created_at",
@@ -168,11 +172,17 @@ class AdminUserSerializer(serializers.ModelSerializer):
         roles = obj.get_roles()
         return RoleListSerializer(roles, many=True).data
 
+    def get_mfa_enabled(self, obj):
+        """Whether the user has a confirmed authenticator (two-step sign-in)."""
+        from mfa.services import confirmed_device
+
+        return confirmed_device(obj) is not None
+
 
 class AdminUserCreateSerializer(serializers.ModelSerializer):
     """Serializer for creating new admin users."""
 
-    password = serializers.CharField(write_only=True, min_length=8)
+    password = serializers.CharField(write_only=True)
     password_confirm = serializers.CharField(write_only=True)
 
     class Meta:
@@ -186,11 +196,20 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
-        """Validate passwords match."""
+        """Validate passwords match and meet the password policy (AUTH_PASSWORD_VALIDATORS)."""
         if attrs["password"] != attrs.pop("password_confirm"):
             raise serializers.ValidationError(
                 {"password_confirm": "Passwords do not match."}
             )
+        candidate = AdminUser(
+            email=attrs.get("email", ""),
+            first_name=attrs.get("first_name", ""),
+            last_name=attrs.get("last_name", ""),
+        )
+        try:
+            validate_password(attrs["password"], candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)})
         return attrs
 
     def create(self, validated_data):
@@ -212,17 +231,42 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
         return user
 
 
+def token_user_payload(user):
+    """The user summary returned with every JWT pair (sign-in, MFA verification)."""
+    primary_role = user.get_primary_role()
+    role_data = None
+    if primary_role:
+        role_data = {
+            "code": primary_role.code,
+            "name": primary_role.name,
+            "level": primary_role.level,
+        }
+    return {
+        "id": user.id,
+        "email": user.email,
+        "full_name": user.get_full_name(),
+        "role": role_data,
+        "role_level": user.get_role_level(),
+    }
+
+
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
-    """Custom JWT token serializer with role claims."""
+    """
+    Sign-in, first step: checks the email and password only. The view then issues the JWT pair or asks for the
+    second step (mfa.services); get_token() builds the token with role claims either way.
+    """
 
     @classmethod
     def get_token(cls, user):
         """Add custom claims including role information to the token."""
+        from mfa.services import confirmed_device
+
         token = super().get_token(user)
 
         # Add custom claims
         token["email"] = user.email
         token["is_staff"] = user.is_staff
+        token["mfa"] = confirmed_device(user) is not None
 
         # Add role claims
         primary_role = user.get_primary_role()
@@ -238,36 +282,16 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
-        """Add user data with role info to response."""
-        data = super().validate(attrs)
-
-        # Get role info
-        primary_role = self.user.get_primary_role()
-        role_data = None
-        if primary_role:
-            role_data = {
-                "code": primary_role.code,
-                "name": primary_role.name,
-                "level": primary_role.level,
-            }
-
-        # Add user info to response
-        data["user"] = {
-            "id": self.user.id,
-            "email": self.user.email,
-            "full_name": self.user.get_full_name(),
-            "role": role_data,
-            "role_level": self.user.get_role_level(),
-        }
-
-        return data
+        """Check the credentials (sets self.user, or raises AuthenticationFailed). No token is minted here."""
+        TokenObtainSerializer.validate(self, attrs)
+        return {}
 
 
 class PasswordChangeSerializer(serializers.Serializer):
     """Serializer for password change."""
 
     old_password = serializers.CharField(write_only=True)
-    new_password = serializers.CharField(write_only=True, min_length=8)
+    new_password = serializers.CharField(write_only=True)
     new_password_confirm = serializers.CharField(write_only=True)
 
     def validate_old_password(self, value):
@@ -283,11 +307,27 @@ class PasswordChangeSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {"new_password_confirm": "New passwords do not match."}
             )
+        try:
+            validate_password(attrs["new_password"], self.context["request"].user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)})
         return attrs
 
     def save(self):
-        """Update user password."""
+        """Update the password and end every other session: all the user's refresh tokens are blacklisted."""
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
         user = self.context["request"].user
         user.set_password(self.validated_data["new_password"])
         user.save()
+        for token in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=token)
         return user
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    """What a user may change about themselves: their name. Email, status and roles are an administrator's."""
+
+    class Meta:
+        model = AdminUser
+        fields = ["first_name", "last_name"]

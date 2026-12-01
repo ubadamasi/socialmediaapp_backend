@@ -1,0 +1,32 @@
+The front-door hook for the EFMS repository (deploy/demo-host). On 95.217.152.157 the only Caddy on ports 80/443 is
+EFMS's; Project Sentinel (sentinel.beesoft.com.ng) is served through it. Sentinel's deploy kit adds the change below to
+the files under /opt/efms on the server, but an EFMS update replaces /opt/efms with its bundle and so removes it until
+Sentinel's next deploy (or `bash /opt/sentinel/backend/deploy/dc.sh edge`). Applied in the EFMS repository, it is
+permanent. It changes nothing for EFMS itself: an empty /opt/edge/sites.d imports nothing (Caddy logs a warning), and
+the "edge" network only connects the front door to other projects' gateways.
+
+The network must exist before EFMS's stack starts: `docker network create edge` (Sentinel's setup does it).
+
+--- a/deploy/demo-host/Caddyfile
++++ b/deploy/demo-host/Caddyfile
+@@ (end of file) @@
++
++# sentinel-edge-hook: the sites of other projects on this host, one file each (Project Sentinel: /opt/edge/sites.d/sentinel.caddy)
++import /etc/caddy/sites.d/*.caddy
+
+--- a/deploy/demo-host/compose.demo.yaml
++++ b/deploy/demo-host/compose.demo.yaml
+@@ services.caddy.volumes @@
+       - ./demo-host/Caddyfile:/etc/caddy/Caddyfile:ro
+       - caddy-data:/data
+       - caddy-config:/config
++      - /opt/edge/sites.d:/etc/caddy/sites.d:ro   # sentinel-edge-hook
+@@ services.caddy (last key) @@
++    networks: [default, edge]   # sentinel-edge-hook: other projects' gateways (Project Sentinel)
+@@ (end of file) @@
++
++# sentinel-edge-hook: the network the front door shares with other projects' gateways
++networks:
++  edge:
++    external: true
++    name: edge

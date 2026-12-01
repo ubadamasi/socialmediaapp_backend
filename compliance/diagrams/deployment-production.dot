@@ -1,0 +1,53 @@
+// Deployment view: production on NITDA's Linux VM with Sentinel's own front door (B-01 section 8.1, D-07).
+digraph deployment_production {
+  rankdir=LR;
+  graph [fontname="Liberation Sans" fontsize=10 nodesep=0.35 ranksep=0.6 pad=0.2];
+  node [shape=box style="rounded,filled" fontname="Liberation Sans" fontsize=10 fillcolor="#E6F0EA" color="#006633" margin="0.12,0.05"];
+  edge [fontname="Liberation Sans" fontsize=9 color="#4B5563" fontcolor="#374151"];
+
+  users [label="NITDA staff\n(browser)" fillcolor="#F3F4F6" color="#6B7280"];
+  lb [label="NITDA load balancer\n(only with TLS mode off)" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
+  deployer [label="Deployer workstation\n(deploy.sh)" fillcolor="#F3F4F6" color="#6B7280"];
+
+  subgraph cluster_nitda {
+    label="NITDA infrastructure in Nigeria";
+    fontname="Liberation Sans"; fontsize=10; style="rounded"; color="#6B7280";
+
+    subgraph cluster_vm {
+      label="Linux VM: Docker Engine + Compose v2";
+      fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
+      edge_c [label="edge (Caddy)\npublishes 80, 443"];
+      gateway [label="gateway (Caddy) :8080"];
+      web [label="web (Next.js) :3000"];
+      api [label="api (gunicorn) :8000"];
+      worker [label="worker (Django-Q2)"];
+      db [label="db (PostgreSQL 16)\nvolume db-data" shape=cylinder style=filled];
+      backup [label="backup\nnightly dumps"];
+      state [label="/opt/sentinel/state\nsettings and secrets\n(root only)" shape=folder style=filled];
+      dumps [label="/opt/sentinel/backups" shape=folder style=filled];
+      tls [label="/opt/sentinel/tls\n(TLS mode files)" shape=folder style=filled];
+    }
+    storage [label="NITDA backup storage" fillcolor="#F3F4F6" color="#6B7280"];
+    dns [label="NITDA DNS\n[production hostname]" fillcolor="#F3F4F6" color="#6B7280"];
+  }
+
+  internet [label="Provider APIs over HTTPS\nNewsData.io, API Direct,\nGemini, Resend" fillcolor="#F3F4F6" color="#6B7280"];
+  acme [label="Let's Encrypt\n(TLS mode auto)" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
+
+  users -> edge_c [label="HTTPS 443"];
+  users -> lb [style=dashed];
+  lb -> edge_c [label="HTTP 80" style=dashed];
+  deployer -> state [label="SSH: bundle, keys"];
+  edge_c -> gateway;
+  edge_c -> tls [style=dashed];
+  gateway -> web;
+  gateway -> api;
+  api -> db;
+  worker -> db;
+  backup -> db;
+  backup -> dumps;
+  dumps -> storage [label="copy" style=dashed];
+  worker -> internet [label="HTTPS 443 out"];
+  edge_c -> acme [label="ACME" style=dashed];
+  users -> dns [style=dotted arrowhead=none];
+}

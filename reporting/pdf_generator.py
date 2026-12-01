@@ -9,6 +9,7 @@ import io
 import logging
 import os
 from datetime import datetime
+from xml.sax.saxutils import escape as _xml_escape
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT
@@ -127,6 +128,11 @@ def _build_styles():
 def _s(v, d="—"):
     return d if v is None else str(v)
 
+def _esc(v):
+    """Text for a Paragraph: ReportLab parses Paragraph text as markup, so data (post and article text, names,
+    titles) is escaped and can never add tags such as <img src=...> (which would fetch a URL) or break the layout."""
+    return _xml_escape("" if v is None else str(v))
+
 def _n(n):
     if n is None: return "—"
     if isinstance(n, float): return f"{n:,.2f}"
@@ -153,10 +159,10 @@ def _green_divider():
 def _table(headers, rows, col_widths=None, sty=None):
     if not sty:
         sty = _build_styles()
-    hdr = [Paragraph(h, sty["HdrCell"]) for h in headers]
+    hdr = [Paragraph(_esc(h), sty["HdrCell"]) for h in headers]
     body = []
     for r in rows:
-        body.append([Paragraph(str(c), sty["Cell"]) if not isinstance(c, Paragraph) else c for c in r])
+        body.append([Paragraph(_esc(c), sty["Cell"]) if not isinstance(c, Paragraph) else c for c in r])
     data = [hdr] + body
     if col_widths is None:
         col_widths = [CONTENT_W / len(headers)] * len(headers)
@@ -195,8 +201,8 @@ def _metric_cards(items, sty):
     for label, val in items:
         display = _n(val) if isinstance(val, (int, float)) else _s(val)
         cells.append([
-            Paragraph(display, sty["MetricValue"]),
-            Paragraph(label, sty["MetricLabel"]),
+            Paragraph(_esc(display), sty["MetricValue"]),
+            Paragraph(_esc(label), sty["MetricLabel"]),
         ])
     n = len(cells)
     cw = CONTENT_W / n
@@ -474,7 +480,7 @@ def generate_pdf(content: dict) -> bytes:
     story.append(_green_divider())
 
     # -- Title & subtitle --
-    story.append(Paragraph(title, sty["ReportTitle"]))
+    story.append(Paragraph(_esc(title), sty["ReportTitle"]))
     md = content.get("_metadata", {})
     gen_at = md.get("generated_at", "")
     if gen_at:
@@ -491,7 +497,7 @@ def generate_pdf(content: dict) -> bytes:
     if md.get("generated_by"):
         parts.append(f"By: {md['generated_by']}")
     if parts:
-        story.append(Paragraph(" | ".join(parts), sty["ReportSubtitle"]))
+        story.append(Paragraph(_esc(" | ".join(parts)), sty["ReportSubtitle"]))
     story.append(_divider())
 
     # -- Dispatch --
@@ -622,18 +628,18 @@ def _render_session_summary(story, c, sty):
         story.append(Paragraph("Narrative Analysis", sty["Section"]))
         for n in (narr.get("dominant_narratives") or [])[:5]:
             txt = n.get("narrative", n) if isinstance(n, dict) else n
-            story.append(Paragraph(f"&bull; {_s(txt)}", sty["Body"]))
+            story.append(Paragraph(f"&bull; {_esc(_s(txt))}", sty["Body"]))
         themes = narr.get("themes") or []
         if themes:
             story.append(Paragraph("Themes", sty["Sub"]))
             for t in themes[:8]:
                 if isinstance(t, dict):
                     story.append(Paragraph(
-                        f"&bull; <b>{_s(t.get('theme', t.get('name', '')))}</b> "
-                        f"— prevalence: {_s(t.get('prevalence', t.get('score', '')))}",
+                        f"&bull; <b>{_esc(_s(t.get('theme', t.get('name', ''))))}</b> "
+                        f"— prevalence: {_esc(_s(t.get('prevalence', t.get('score', ''))))}",
                         sty["Body"]))
                 else:
-                    story.append(Paragraph(f"&bull; {_s(t)}", sty["Body"]))
+                    story.append(Paragraph(f"&bull; {_esc(_s(t))}", sty["Body"]))
 
     # News articles
     na = c.get("news_articles", [])
@@ -813,13 +819,13 @@ def _render_sentiment_report(story, c, sty):
     if dominant:
         story.append(Spacer(1, 3 * mm))
         story.append(Paragraph(
-            f"Dominant Sentiment: <b>{dominant.title()}</b>", sty["Body"]))
+            f"Dominant Sentiment: <b>{_esc(str(dominant).title())}</b>", sty["Body"]))
 
     # AI summary
     ai_summary = summary.get("ai_summary", "")
     if ai_summary:
         story.append(Spacer(1, 2 * mm))
-        story.append(Paragraph(f"<i>{_trunc(ai_summary, 500)}</i>", sty["Body"]))
+        story.append(Paragraph(f"<i>{_esc(_trunc(ai_summary, 500))}</i>", sty["Body"]))
 
     # Sentiment pie + Engagement by sentiment
     counts = summary.get("counts", {})
@@ -887,7 +893,7 @@ def _render_sentiment_report(story, c, sty):
         for sentiment, posts in sp.items():
             if not posts:
                 continue
-            story.append(Paragraph(f"{sentiment.title()} Posts", sty["Sub"]))
+            story.append(Paragraph(f"{_esc(str(sentiment).title())} Posts", sty["Sub"]))
             story.append(_table(
                 ["Author", "Platform", "Signal", "Content", "Engagement"],
                 [[_s(p.get("author")), _s(p.get("platform", "")),
@@ -908,8 +914,8 @@ def _render_trend_report(story, c, sty):
     if period:
         story.append(Paragraph("Report Period", sty["Section"]))
         story.append(Paragraph(
-            f"{_s(period.get('start_date'))} to {_s(period.get('end_date'))} "
-            f"({_s(period.get('days'))} days)", sty["Body"]))
+            f"{_esc(_s(period.get('start_date')))} to {_esc(_s(period.get('end_date')))} "
+            f"({_esc(_s(period.get('days')))} days)", sty["Body"]))
 
     # Summary cards
     summary = c.get("summary", {})
@@ -1013,7 +1019,7 @@ def _render_generic(story, c, sty):
     for key, value in c.items():
         if key.startswith("_"):
             continue
-        story.append(Paragraph(key.replace("_", " ").title(), sty["Section"]))
+        story.append(Paragraph(_esc(key.replace("_", " ").title()), sty["Section"]))
         if isinstance(value, dict):
             rows = [[k, _trunc(str(v), 100)] for k, v in value.items()]
             story.append(_table(["Key", "Value"], rows,
@@ -1025,9 +1031,9 @@ def _render_generic(story, c, sty):
                 story.append(_table(headers, rows, sty=sty))
             else:
                 for item in value:
-                    story.append(Paragraph(f"&bull; {_s(item)}", sty["Body"]))
+                    story.append(Paragraph(f"&bull; {_esc(_s(item))}", sty["Body"]))
         else:
-            story.append(Paragraph(str(value), sty["Body"]))
+            story.append(Paragraph(_esc(value), sty["Body"]))
 
 
 # =============================================================================

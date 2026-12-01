@@ -1,0 +1,309 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "dashboard": {
+                "name": "dashboard",
+                "path": "::dashboard",
+                "id": "4127c5b4ec4d84d8d6603b3aae632e90",
+                "groups": {},
+                "checks": {
+                    "console /dashboard is 200": {
+                        "name": "console /dashboard is 200",
+                        "path": "::dashboard::console /dashboard is 200",
+                        "id": "8e8f4d219d8ca2d925fe013366dd6bd6",
+                        "passes": 650,
+                        "fails": 0
+                    },
+                    "/api/v1/dashboard/overview/ is 200": {
+                        "passes": 650,
+                        "fails": 0,
+                        "name": "/api/v1/dashboard/overview/ is 200",
+                        "path": "::dashboard::/api/v1/dashboard/overview/ is 200",
+                        "id": "d9286ab21eb16ff1d8e535135073b5db"
+                    },
+                    "/api/v1/dashboard/trending/ is 200": {
+                        "fails": 0,
+                        "name": "/api/v1/dashboard/trending/ is 200",
+                        "path": "::dashboard::/api/v1/dashboard/trending/ is 200",
+                        "id": "f8f9b99955d279d011205b31703ba6a7",
+                        "passes": 650
+                    },
+                    "/api/v1/dashboard/sentiment-trends/ is 200": {
+                        "name": "/api/v1/dashboard/sentiment-trends/ is 200",
+                        "path": "::dashboard::/api/v1/dashboard/sentiment-trends/ is 200",
+                        "id": "a9515bdac36c3915cc41e5cc990c3e80",
+                        "passes": 650,
+                        "fails": 0
+                    },
+                    "/api/v1/posts/recent/ is 200": {
+                        "fails": 0,
+                        "name": "/api/v1/posts/recent/ is 200",
+                        "path": "::dashboard::/api/v1/posts/recent/ is 200",
+                        "id": "c05365cc754b0dea8cb01e865cbc4b74",
+                        "passes": 650
+                    },
+                    "/api/v1/news/recent/ is 200": {
+                        "name": "/api/v1/news/recent/ is 200",
+                        "path": "::dashboard::/api/v1/news/recent/ is 200",
+                        "id": "7f3918be8926624e5312afc5bc74779f",
+                        "passes": 650,
+                        "fails": 0
+                    },
+                    "/api/v1/alerts/stats/ is 200": {
+                        "path": "::dashboard::/api/v1/alerts/stats/ is 200",
+                        "id": "1a766d15624262a5ccc8710344bdca54",
+                        "passes": 650,
+                        "fails": 0,
+                        "name": "/api/v1/alerts/stats/ is 200"
+                    }
+                }
+            },
+            "lists": {
+                "checks": {
+                    "/api/v1/posts/?page=N is 200": {
+                        "passes": 650,
+                        "fails": 0,
+                        "name": "/api/v1/posts/?page=N is 200",
+                        "path": "::lists::/api/v1/posts/?page=N is 200",
+                        "id": "33ec594d37c3a7674a15bd196818d83e"
+                    },
+                    "/api/v1/sessions/ is 200": {
+                        "name": "/api/v1/sessions/ is 200",
+                        "path": "::lists::/api/v1/sessions/ is 200",
+                        "id": "d901d0e2ec002322f0b34d54a81562dd",
+                        "passes": 650,
+                        "fails": 0
+                    },
+                    "/api/v1/signals/ is 200": {
+                        "passes": 649,
+                        "fails": 0,
+                        "name": "/api/v1/signals/ is 200",
+                        "path": "::lists::/api/v1/signals/ is 200",
+                        "id": "74b88e9170027578b55bf4b1cadedd4c"
+                    },
+                    "/api/v1/alerts/?status=new is 200": {
+                        "name": "/api/v1/alerts/?status=new is 200",
+                        "path": "::lists::/api/v1/alerts/?status=new is 200",
+                        "id": "de44bc2449a914fa0f64fbe50cdc6e76",
+                        "passes": 649,
+                        "fails": 0
+                    }
+                },
+                "name": "lists",
+                "path": "::lists",
+                "id": "795b38701f8cb9be3db2f9a95f834cbd",
+                "groups": {}
+            },
+            "analytics": {
+                "name": "analytics",
+                "path": "::analytics",
+                "id": "d54455b341cd082f0fd361293669d622",
+                "groups": {},
+                "checks": {
+                    "/api/v1/dashboard/analytics/keywords/ is 200": {
+                        "name": "/api/v1/dashboard/analytics/keywords/ is 200",
+                        "path": "::analytics::/api/v1/dashboard/analytics/keywords/ is 200",
+                        "id": "58f8bee4f021337caee4413cc3485b41",
+                        "passes": 648,
+                        "fails": 0
+                    },
+                    "/api/v1/dashboard/analytics/platforms/ is 200": {
+                        "id": "e9552a44f6cc98d05aa0eed6728b3fb2",
+                        "passes": 648,
+                        "fails": 0,
+                        "name": "/api/v1/dashboard/analytics/platforms/ is 200",
+                        "path": "::analytics::/api/v1/dashboard/analytics/platforms/ is 200"
+                    },
+                    "/api/v1/dashboard/analytics/engagement/ is 200": {
+                        "id": "e408529606b86ab62397602ba10ff14f",
+                        "passes": 644,
+                        "fails": 0,
+                        "name": "/api/v1/dashboard/analytics/engagement/ is 200",
+                        "path": "::analytics::/api/v1/dashboard/analytics/engagement/ is 200"
+                    },
+                    "/api/v1/dashboard/analytics/timeline/ is 200": {
+                        "passes": 644,
+                        "fails": 0,
+                        "name": "/api/v1/dashboard/analytics/timeline/ is 200",
+                        "path": "::analytics::/api/v1/dashboard/analytics/timeline/ is 200",
+                        "id": "085068ed69e83cfcb2db727f06947982"
+                    }
+                }
+            }
+        },
+        "checks": {}
+    },
+    "metrics": {
+        "data_sent": {
+            "count": 707553,
+            "rate": 1705.849336706803
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 1159.1094679623955,
+            "min": 2.305625,
+            "med": 390.497417,
+            "p(90)": 3105.5186926,
+            "p(95)": 4414.2037519999985,
+            "p(99)": 10249.006899319998,
+            "max": 18836.595786
+        },
+        "http_req_receiving": {
+            "avg": 0.35454632148361176,
+            "min": 0.0105,
+            "med": 0.12275,
+            "p(90)": 0.6158498000000001,
+            "p(95)": 1.3888001999999988,
+            "p(99)": 4.187008439999999,
+            "max": 39.434333
+        },
+        "http_req_duration{kind:api}": {
+            "p(90)": 3504.1894804000003,
+            "p(95)": 5005.996585899999,
+            "p(99)": 10720.764338229992,
+            "max": 18836.595786,
+            "avg": 1352.0375562961779,
+            "min": 4.571584,
+            "med": 493.4899375,
+            "thresholds": {
+                "p(95)<1000": true
+            }
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 9733,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "group_duration": {
+            "min": 13.697,
+            "med": 4857.081252,
+            "p(90)": 12516.704989000003,
+            "p(95)": 18833.5191542,
+            "p(99)": 27580.245495,
+            "max": 34507.878974,
+            "avg": 5795.671317024696
+        },
+        "data_received": {
+            "count": 64268367,
+            "rate": 154945.4969707985
+        },
+        "http_req_duration{kind:dashboard}": {
+            "max": 16493.431118,
+            "avg": 1129.8423934353764,
+            "min": 2.905334,
+            "med": 405.874501,
+            "p(90)": 2927.391602,
+            "p(95)": 4078.127456949998,
+            "p(99)": 10071.757458669994,
+            "thresholds": {
+                "p(95)<2000": true
+            }
+        },
+        "http_reqs": {
+            "count": 9733,
+            "rate": 23.465424631324176
+        },
+        "http_req_waiting": {
+            "min": 2.145833,
+            "med": 389.378042,
+            "p(90)": 3105.275009,
+            "p(95)": 4413.3233353999985,
+            "p(99)": 10246.995102439998,
+            "max": 18835.152328,
+            "avg": 1158.570319316452
+        },
+        "iterations": {
+            "rate": 1.5405739586372287,
+            "count": 639
+        },
+        "http_req_blocked": {
+            "avg": 0.04728246501592539,
+            "min": 0.000125,
+            "med": 0.000458,
+            "p(90)": 0.000792,
+            "p(95)": 0.001084,
+            "p(99)": 0.004819879999999996,
+            "max": 31.992458
+        },
+        "http_req_connecting": {
+            "avg": 0.006484960957567039,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 7.437292
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0.03461407068735231,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 23.59675
+        },
+        "http_req_duration": {
+            "p(95)": 4414.2037519999985,
+            "p(99)": 10249.006899319998,
+            "max": 18836.595786,
+            "avg": 1159.1094679623955,
+            "min": 2.305625,
+            "med": 390.497417,
+            "p(90)": 3105.5186926
+        },
+        "vus": {
+            "min": 0,
+            "max": 50,
+            "value": 2
+        },
+        "iteration_duration": {
+            "med": 24615.89997,
+            "p(90)": 41928.625409800006,
+            "p(95)": 49681.674722599986,
+            "p(99)": 56414.96554254,
+            "max": 60739.678361,
+            "avg": 27525.796009949932,
+            "min": 8590.589128
+        },
+        "checks": {
+            "passes": 9732,
+            "fails": 0,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 1
+        },
+        "http_req_duration{kind:console}": {
+            "min": 2.305625,
+            "med": 5.716,
+            "p(90)": 30.79190000000001,
+            "p(95)": 58.00770029999987,
+            "p(99)": 137.47477057999996,
+            "max": 353.225042,
+            "avg": 14.895819126153846,
+            "thresholds": {
+                "p(95)<1500": false
+            }
+        },
+        "http_req_sending": {
+            "med": 0.052375,
+            "p(90)": 0.2817330000000001,
+            "p(95)": 0.6511838,
+            "p(99)": 2.8542631199999997,
+            "max": 23.139292,
+            "avg": 0.18460232446316704,
+            "min": 0.013083
+        },
+        "vus_max": {
+            "value": 50,
+            "min": 50,
+            "max": 50
+        }
+    }
+}

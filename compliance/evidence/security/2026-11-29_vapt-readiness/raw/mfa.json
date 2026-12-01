@@ -1,0 +1,51 @@
+{
+ "log": [
+  [
+   "clean logout",
+   205
+  ],
+  [
+   "refresh after clean logout (expect 401)",
+   401
+  ],
+  [
+   "admin sign-in step 1",
+   {
+    "status": 200,
+    "keys": [
+     "mfa_required",
+     "mfa_token"
+    ]
+   }
+  ],
+  [
+   "mfa_token as bearer /api/v1/users/",
+   401
+  ],
+  [
+   "mfa_token as bearer /api/v1/dashboard/overview/",
+   401
+  ],
+  [
+   "mfa_token as bearer /api/v1/audit/events/",
+   401
+  ],
+  [
+   "7 wrong MFA codes",
+   [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ]
+  ],
+  [
+   "correct code during lockout (expect refused)",
+   400
+  ]
+ ],
+ "findings": []
+}

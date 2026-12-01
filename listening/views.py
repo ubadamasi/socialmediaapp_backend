@@ -5,13 +5,17 @@ Provides API endpoints for NewsArticle and SocialPost resources.
 """
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db import connection
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
+from django.db.models.expressions import RawSQL
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from common.params import datetime_param, int_param, uuid_param, uuid_value
 from core.enums import RoleLevel
 from listening.models import NewsArticle, SocialPost, ListeningSession
 from listening.serializers import (
@@ -66,16 +70,17 @@ class NewsArticleViewSet(ModulePermissionMixin, viewsets.ReadOnlyModelViewSet):
             )
 
         # Date range filters
-        date_from = self.request.query_params.get("date_from")
+        # Parameters of the wrong form are answered with 400 (common.params)
+        date_from = datetime_param(self.request.query_params, "date_from")
         if date_from:
             qs = qs.filter(published_at__gte=date_from)
 
-        date_to = self.request.query_params.get("date_to")
+        date_to = datetime_param(self.request.query_params, "date_to")
         if date_to:
             qs = qs.filter(published_at__lte=date_to)
 
         # Filter by session
-        session_id = self.request.query_params.get("session_id")
+        session_id = uuid_param(self.request.query_params, "session_id")
         if session_id:
             qs = qs.filter(listening_session_id=session_id)
 
@@ -92,7 +97,7 @@ class NewsArticleViewSet(ModulePermissionMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["get"], url_path="by-session/(?P<session_id>[^/.]+)")
     def by_session(self, request, session_id=None):
         """Get all articles for a specific session."""
-        articles = self.get_queryset().filter(listening_session_id=session_id)
+        articles = self.get_queryset().filter(listening_session_id=uuid_value(session_id, "session_id"))
         page = self.paginate_queryset(articles)
         if page is not None:
             serializer = NewsArticleListSerializer(page, many=True)
@@ -166,21 +171,22 @@ class SocialPostViewSet(ModulePermissionMixin, viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(content__icontains=search)
 
         # Date range filters
-        date_from = self.request.query_params.get("date_from")
+        # Parameters of the wrong form are answered with 400 (common.params)
+        date_from = datetime_param(self.request.query_params, "date_from")
         if date_from:
             qs = qs.filter(published_at__gte=date_from)
 
-        date_to = self.request.query_params.get("date_to")
+        date_to = datetime_param(self.request.query_params, "date_to")
         if date_to:
             qs = qs.filter(published_at__lte=date_to)
 
         # Filter by session
-        session_id = self.request.query_params.get("session_id")
+        session_id = uuid_param(self.request.query_params, "session_id")
         if session_id:
             qs = qs.filter(listening_session_id=session_id)
 
         # Filter by signal
-        signal_id = self.request.query_params.get("signal_id")
+        signal_id = uuid_param(self.request.query_params, "signal_id")
         if signal_id:
             qs = qs.filter(signal_id=signal_id)
 
@@ -197,7 +203,7 @@ class SocialPostViewSet(ModulePermissionMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["get"], url_path="by-session/(?P<session_id>[^/.]+)")
     def by_session(self, request, session_id=None):
         """Get all posts for a specific session."""
-        posts = self.get_queryset().filter(listening_session_id=session_id)
+        posts = self.get_queryset().filter(listening_session_id=uuid_value(session_id, "session_id"))
         page = self.paginate_queryset(posts)
         if page is not None:
             serializer = SocialPostListSerializer(page, many=True)
@@ -208,7 +214,7 @@ class SocialPostViewSet(ModulePermissionMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["get"], url_path="by-signal/(?P<signal_id>[^/.]+)")
     def by_signal(self, request, signal_id=None):
         """Get all posts for a specific signal."""
-        posts = self.get_queryset().filter(signal_id=signal_id)
+        posts = self.get_queryset().filter(signal_id=uuid_value(signal_id, "signal_id"))
         page = self.paginate_queryset(posts)
         if page is not None:
             serializer = SocialPostListSerializer(page, many=True)
@@ -219,19 +225,22 @@ class SocialPostViewSet(ModulePermissionMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["get"])
     def top_engaged(self, request):
         """Get top engaged posts."""
-        days = int(request.query_params.get("days", 7))
-        limit = int(request.query_params.get("limit", 20))
-
-        # Validate parameters
-        days = min(max(days, 1), 90)
-        limit = min(max(limit, 1), 100)
+        days = int_param(request.query_params, "days", 7, 1, 90)
+        limit = int_param(request.query_params, "limit", 20, 1, 100)
 
         cutoff = timezone.now() - timedelta(days=days)
-        posts = list(self.get_queryset().filter(published_at__gte=cutoff))
+        candidates = self.get_queryset().filter(published_at__gte=cutoff)
 
-        # Sort by total engagement
-        posts.sort(key=lambda p: p.total_engagement, reverse=True)
-        posts = posts[:limit]
+        # Total engagement = the sum of every number in the engagement JSON (SocialPost.total_engagement). On
+        # PostgreSQL it is computed and ranked in the query (a window can hold hundreds of thousands of posts; loading
+        # them all into Python took seconds and the memory with them); elsewhere (SQLite in development) in Python.
+        if connection.vendor == "postgresql":
+            score = RawSQL(
+                "(SELECT COALESCE(SUM((e.value #>> '{}')::numeric), 0) FROM jsonb_each(social_posts.engagement) e "
+                "WHERE jsonb_typeof(e.value) = 'number')", [])
+            posts = list(candidates.annotate(_engagement=score).order_by("-_engagement")[:limit])
+        else:
+            posts = sorted(candidates, key=lambda p: p.total_engagement, reverse=True)[:limit]
 
         serializer = SocialPostListSerializer(posts, many=True)
         return Response(serializer.data)
@@ -261,6 +270,15 @@ class ListeningSessionViewSet(
     def get_queryset(self):
         """Apply filters based on query parameters (owner filter handled by mixin)."""
         qs = super().get_queryset()
+        # Post and article counts as subqueries of the page's query (not two COUNT queries per session)
+        posts = (SocialPost.objects.filter(listening_session=OuterRef("pk")).order_by()
+                 .values("listening_session").annotate(n=Count("id")).values("n"))
+        articles = (NewsArticle.objects.filter(listening_session=OuterRef("pk")).order_by()
+                    .values("listening_session").annotate(n=Count("id")).values("n"))
+        qs = qs.annotate(
+            _post_count=Coalesce(Subquery(posts, output_field=IntegerField()), 0),
+            _article_count=Coalesce(Subquery(articles, output_field=IntegerField()), 0),
+        )
 
         # Filter by status
         status_filter = self.request.query_params.get("status")

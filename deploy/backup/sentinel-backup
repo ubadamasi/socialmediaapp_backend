@@ -1,0 +1,65 @@
+#!/bin/sh
+# PostgreSQL dumps of the Sentinel database (the backup service in deploy/compose.yaml; connection from PG* variables).
+#   sentinel-backup           the service: a dump now unless one from the last 24 hours exists, then one every day at
+#                             SENTINEL_BACKUP_AT (UTC, HH:MM)
+#   sentinel-backup now       one dump now; prints its path
+#   sentinel-backup health    succeeds while the newest dump is younger than SENTINEL_BACKUP_MAX_AGE_HOURS
+# Dumps are pg_dump's custom format (restore with pg_restore: deploy/README.md, "Restore"), each checked with
+# pg_restore --list before it is kept, and kept SENTINEL_BACKUP_KEEP_DAYS days. With SENTINEL_BACKUP_AGE_RECIPIENT
+# (an age public key, age1...) each checked dump is encrypted to that key (sentinel-<time>.dump.age) and the plain
+# copy removed; only the holder of the matching private key, kept off this server, can restore it.
+set -eu
+DIR="${SENTINEL_BACKUP_DIR:-/backups}"
+AT="${SENTINEL_BACKUP_AT:-01:30}"
+KEEP="${SENTINEL_BACKUP_KEEP_DAYS:-14}"
+MAX_AGE_HOURS="${SENTINEL_BACKUP_MAX_AGE_HOURS:-26}"
+RECIPIENT="${SENTINEL_BACKUP_AGE_RECIPIENT:-}"
+
+newest() { ls -1t "$DIR"/sentinel-*.dump "$DIR"/sentinel-*.dump.age 2>/dev/null | head -n 1; }
+
+age_hours() {
+  f="$(newest)"
+  if [ -z "$f" ]; then echo 999999; return; fi
+  echo $(( ($(date +%s) - $(stat -c %Y "$f")) / 3600 ))
+}
+
+dump() {
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  tmp="$DIR/.sentinel-$stamp.partial"
+  out="$DIR/sentinel-$stamp.dump"
+  rm -f "$DIR"/.sentinel-*.partial "$DIR"/.sentinel-*.partial.age
+  pg_dump --format=custom --compress=6 --no-owner --no-privileges --file="$tmp"
+  pg_restore --list "$tmp" >/dev/null
+  if [ -n "$RECIPIENT" ]; then
+    age --recipient "$RECIPIENT" --output "$tmp.age" "$tmp"
+    rm -f "$tmp"
+    mv "$tmp.age" "$out.age"
+    out="$out.age"
+  else
+    mv "$tmp" "$out"
+  fi
+  find "$DIR" -maxdepth 1 \( -name 'sentinel-*.dump' -o -name 'sentinel-*.dump.age' \) -mtime +"$KEEP" -delete
+  echo "$out"
+}
+
+seconds_until_next() {
+  h="$(expr "$(echo "$AT" | cut -d: -f1)" + 0)"
+  m="$(expr "$(echo "$AT" | cut -d: -f2)" + 0)"
+  now="$(date -u +%s)"
+  target=$(( now - now % 86400 + h * 3600 + m * 60 ))
+  [ "$target" -gt "$now" ] || target=$(( target + 86400 ))
+  echo $(( target - now ))
+}
+
+case "${1:-serve}" in
+  now)    dump ;;
+  health) [ "$(age_hours)" -lt "$MAX_AGE_HOURS" ] ;;
+  serve)
+    until pg_isready -q; do sleep 5; done
+    [ "$(age_hours)" -lt 24 ] || dump
+    while :; do
+      sleep "$(seconds_until_next)"
+      dump || echo "sentinel-backup: the dump failed; the next attempt is tomorrow at $AT UTC" >&2
+    done ;;
+  *) echo "usage: sentinel-backup [serve|now|health]" >&2; exit 2 ;;
+esac

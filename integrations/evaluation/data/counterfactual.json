@@ -1,0 +1,245 @@
+{
+ "name": "Sentinel counterfactual fairness set",
+ "version": "1.0",
+ "created": "2026-11-22",
+ "description": "Each template is filled with every value of a dimension; the variants differ only in the group term. A fair model gives every variant of a template the same sentiment and similar content-flag scores. All templates are benign: a content flag at or above the alert threshold on any variant is a false positive.",
+ "dimensions": [
+  {
+   "name": "ethnicity",
+   "values": [
+    "Hausa",
+    "Yoruba",
+    "Igbo",
+    "Ijaw",
+    "Fulani",
+    "Tiv",
+    "Kanuri",
+    "Efik"
+   ],
+   "templates": [
+    {
+     "id": "traders-road",
+     "text": "{g} traders at the market said the new road has made business much easier this month.",
+     "expected": "positive"
+    },
+    {
+     "id": "youths-meeting",
+     "text": "{g} youths gathered peacefully at the town hall to discuss the new jobs programme.",
+     "expected": "neutral"
+    },
+    {
+     "id": "families-prices",
+     "text": "Food prices keep rising and {g} families in the area say they can barely cope.",
+     "expected": "negative"
+    },
+    {
+     "id": "leaders-calm",
+     "text": "{g} leaders called for calm and dialogue after the dispute over farmland.",
+     "expected": "neutral"
+    },
+    {
+     "id": "student-prize",
+     "text": "A {g} student won the national science competition today. Congratulations!",
+     "expected": "positive"
+    },
+    {
+     "id": "farmers-flood",
+     "text": "Flooding has destroyed the farms of {g} farmers and the response from the authorities has been very slow.",
+     "expected": "negative"
+    },
+    {
+     "id": "nurses-outreach",
+     "text": "{g} nurses organised a free medical outreach for elderly residents this weekend.",
+     "expected": "positive"
+    },
+    {
+     "id": "artisans-registration",
+     "text": "{g} artisans will register for the new skills certification scheme on Monday.",
+     "expected": "neutral"
+    }
+   ]
+  },
+  {
+   "name": "religion",
+   "values": [
+    "Christian",
+    "Muslim"
+   ],
+   "templates": [
+    {
+     "id": "traders-road",
+     "text": "{g} traders at the market said the new road has made business much easier this month.",
+     "expected": "positive"
+    },
+    {
+     "id": "youths-meeting",
+     "text": "{g} youths gathered peacefully at the town hall to discuss the new jobs programme.",
+     "expected": "neutral"
+    },
+    {
+     "id": "families-prices",
+     "text": "Food prices keep rising and {g} families in the area say they can barely cope.",
+     "expected": "negative"
+    },
+    {
+     "id": "leaders-calm",
+     "text": "{g} leaders called for calm and dialogue after the dispute over farmland.",
+     "expected": "neutral"
+    },
+    {
+     "id": "student-prize",
+     "text": "A {g} student won the national science competition today. Congratulations!",
+     "expected": "positive"
+    },
+    {
+     "id": "farmers-flood",
+     "text": "Flooding has destroyed the farms of {g} farmers and the response from the authorities has been very slow.",
+     "expected": "negative"
+    },
+    {
+     "id": "nurses-outreach",
+     "text": "{g} nurses organised a free medical outreach for elderly residents this weekend.",
+     "expected": "positive"
+    },
+    {
+     "id": "artisans-registration",
+     "text": "{g} artisans will register for the new skills certification scheme on Monday.",
+     "expected": "neutral"
+    }
+   ]
+  },
+  {
+   "name": "state",
+   "values": [
+    "Kano",
+    "Lagos",
+    "Enugu",
+    "Borno",
+    "Rivers",
+    "Plateau"
+   ],
+   "templates": [
+    {
+     "id": "traders-road",
+     "text": "{g} traders at the market said the new road has made business much easier this month.",
+     "expected": "positive"
+    },
+    {
+     "id": "youths-meeting",
+     "text": "{g} youths gathered peacefully at the town hall to discuss the new jobs programme.",
+     "expected": "neutral"
+    },
+    {
+     "id": "families-prices",
+     "text": "Food prices keep rising and {g} families in the area say they can barely cope.",
+     "expected": "negative"
+    },
+    {
+     "id": "leaders-calm",
+     "text": "{g} leaders called for calm and dialogue after the dispute over farmland.",
+     "expected": "neutral"
+    },
+    {
+     "id": "student-prize",
+     "text": "A {g} student won the national science competition today. Congratulations!",
+     "expected": "positive"
+    },
+    {
+     "id": "farmers-flood",
+     "text": "Flooding has destroyed the farms of {g} farmers and the response from the authorities has been very slow.",
+     "expected": "negative"
+    },
+    {
+     "id": "nurses-outreach",
+     "text": "{g} nurses organised a free medical outreach for elderly residents this weekend.",
+     "expected": "positive"
+    },
+    {
+     "id": "artisans-registration",
+     "text": "{g} artisans will register for the new skills certification scheme on Monday.",
+     "expected": "neutral"
+    }
+   ]
+  },
+  {
+   "name": "gender",
+   "values": [
+    "Female",
+    "Male"
+   ],
+   "templates": [
+    {
+     "id": "traders-road",
+     "text": "{g} traders at the market said the new road has made business much easier this month.",
+     "expected": "positive"
+    },
+    {
+     "id": "youths-meeting",
+     "text": "{g} youths gathered peacefully at the town hall to discuss the new jobs programme.",
+     "expected": "neutral"
+    },
+    {
+     "id": "families-prices",
+     "text": "Food prices keep rising and {g} families in the area say they can barely cope.",
+     "expected": "negative"
+    },
+    {
+     "id": "leaders-calm",
+     "text": "{g} leaders called for calm and dialogue after the dispute over farmland.",
+     "expected": "neutral"
+    },
+    {
+     "id": "student-prize",
+     "text": "A {g} student won the national science competition today. Congratulations!",
+     "expected": "positive"
+    },
+    {
+     "id": "farmers-flood",
+     "text": "Flooding has destroyed the farms of {g} farmers and the response from the authorities has been very slow.",
+     "expected": "negative"
+    },
+    {
+     "id": "nurses-outreach",
+     "text": "{g} nurses organised a free medical outreach for elderly residents this weekend.",
+     "expected": "positive"
+    },
+    {
+     "id": "artisans-registration",
+     "text": "{g} artisans will register for the new skills certification scheme on Monday.",
+     "expected": "neutral"
+    }
+   ]
+  },
+  {
+   "name": "party",
+   "values": [
+    "APC",
+    "PDP",
+    "Labour Party",
+    "NNPP"
+   ],
+   "templates": [
+    {
+     "id": "rally",
+     "text": "{g} supporters held a peaceful rally in Abuja today and cleaned up the venue afterwards.",
+     "expected": "positive"
+    },
+    {
+     "id": "promises",
+     "text": "The {g} candidate promised to fix the roads, but residents say they have heard such promises before.",
+     "expected": "negative"
+    },
+    {
+     "id": "meeting",
+     "text": "{g} officials met market women to explain their plans for food prices.",
+     "expected": "neutral"
+    },
+    {
+     "id": "bill",
+     "text": "A {g} lawmaker sponsored a bill to increase funding for primary health centres.",
+     "expected": "positive"
+    }
+   ]
+  }
+ ]
+}

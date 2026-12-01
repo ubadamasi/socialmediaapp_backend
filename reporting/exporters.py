@@ -8,6 +8,7 @@ import io
 import json
 import logging
 from typing import TYPE_CHECKING
+from common.csvsafe import safe_csv_writer
 
 if TYPE_CHECKING:
     from listening.models import ListeningSession
@@ -32,7 +33,7 @@ class CSVExporter:
             CSV string content
         """
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = safe_csv_writer(output)
 
         # Header
         writer.writerow([
@@ -84,7 +85,7 @@ class CSVExporter:
             CSV string content
         """
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = safe_csv_writer(output)
 
         # Header
         writer.writerow([
@@ -125,7 +126,7 @@ class CSVExporter:
             CSV string content
         """
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = safe_csv_writer(output)
 
         # Header
         writer.writerow([

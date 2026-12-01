@@ -97,7 +97,7 @@ def execute_flow(flow_execution_id: str, flow_type: str) -> dict:
 
     except Exception as e:
         logger.exception(f"Unexpected error in flow execution: {e}")
-        flow_execution.fail(str(e), step="unknown")
+        flow_execution.fail(str(e), step_name="unknown")
         return {
             "status": "failed",
             "flow_execution_id": flow_execution_id,

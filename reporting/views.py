@@ -10,6 +10,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from common.csvsafe import safe_csv_writer
+from common.params import int_param, uuid_param
 from core.enums import RoleLevel
 from listening.models import ListeningSession
 from reporting.aggregators import DashboardAggregator
@@ -165,12 +167,8 @@ class TrendingSignalsView(views.APIView):
 
     def get(self, request):
         """Get trending signals."""
-        days = int(request.query_params.get("days", 7))
-        limit = int(request.query_params.get("limit", 10))
-
-        # Validate parameters
-        days = min(max(days, 1), 90)
-        limit = min(max(limit, 1), 50)
+        days = int_param(request.query_params, "days", 7, 1, 90)
+        limit = int_param(request.query_params, "limit", 10, 1, 50)
 
         data = DashboardAggregator.get_trending_signals(days=days, limit=limit)
         return Response(data)
@@ -189,10 +187,7 @@ class SentimentTrendsView(views.APIView):
 
     def get(self, request):
         """Get sentiment trends."""
-        days = int(request.query_params.get("days", 30))
-
-        # Validate parameter
-        days = min(max(days, 1), 365)
+        days = int_param(request.query_params, "days", 30, 1, 365)
 
         data = DashboardAggregator.get_sentiment_trends(days=days)
         return Response(data)
@@ -266,7 +261,7 @@ class ReportViewSet(
             qs = qs.filter(status=status_filter)
 
         # Filter by session
-        session_id = self.request.query_params.get("session_id")
+        session_id = uuid_param(self.request.query_params, "session_id")   # 400 when not a UUID (common.params)
         if session_id:
             qs = qs.filter(session_id=session_id)
 
@@ -296,6 +291,14 @@ class ReportViewSet(
             "include_posts": data.get("options", {}).get("include_posts", True),
             "include_charts": data.get("options", {}).get("include_charts", True),
         }
+
+        # A report on a session follows the session-summary rule: below Administrator, own sessions only.
+        if data.get("session_id") and not request.user.has_minimum_role_level(RoleLevel.ADMINISTRATOR):
+            if not ListeningSession.objects.filter(id=data["session_id"], created_by=request.user).exists():
+                return Response(
+                    {"error": "Access denied"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         # Add template-specific params
         if data.get("session_id"):
@@ -399,11 +402,10 @@ class ReportViewSet(
     @staticmethod
     def _convert_report_to_csv(content: dict) -> str:
         """Convert report JSON content to CSV format."""
-        import csv
         import io
 
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = safe_csv_writer(output)
 
         # Write report title
         title = content.get("title", "Report")
@@ -454,7 +456,7 @@ class ReportViewSet(
     @action(detail=False, methods=["get"])
     def recent(self, request):
         """Get recently generated reports."""
-        limit = min(int(request.query_params.get("limit", 10)), 50)
+        limit = int_param(request.query_params, "limit", 10, 1, 50)
         reports = self.get_queryset().filter(
             status=Report.Status.COMPLETED
         )[:limit]
@@ -476,12 +478,8 @@ class KeywordFrequencyView(views.APIView):
 
     def get(self, request):
         """Get keyword frequency data."""
-        days = int(request.query_params.get("days", 7))
-        limit = int(request.query_params.get("limit", 20))
-
-        # Validate parameters
-        days = min(max(days, 1), 90)
-        limit = min(max(limit, 1), 100)
+        days = int_param(request.query_params, "days", 7, 1, 90)
+        limit = int_param(request.query_params, "limit", 20, 1, 100)
 
         data = DashboardAggregator.get_keyword_frequency(days=days, limit=limit)
         return Response(data)
@@ -500,10 +498,7 @@ class PlatformDistributionView(views.APIView):
 
     def get(self, request):
         """Get platform distribution data."""
-        days = int(request.query_params.get("days", 7))
-
-        # Validate parameter
-        days = min(max(days, 1), 90)
+        days = int_param(request.query_params, "days", 7, 1, 90)
 
         data = DashboardAggregator.get_platform_distribution(days=days)
         return Response(data)
@@ -522,10 +517,7 @@ class EngagementMetricsView(views.APIView):
 
     def get(self, request):
         """Get engagement metrics data."""
-        days = int(request.query_params.get("days", 7))
-
-        # Validate parameter
-        days = min(max(days, 1), 90)
+        days = int_param(request.query_params, "days", 7, 1, 90)
 
         data = DashboardAggregator.get_engagement_metrics(days=days)
         return Response(data)
@@ -544,12 +536,8 @@ class TopAuthorsView(views.APIView):
 
     def get(self, request):
         """Get top authors data."""
-        days = int(request.query_params.get("days", 7))
-        limit = int(request.query_params.get("limit", 20))
-
-        # Validate parameters
-        days = min(max(days, 1), 90)
-        limit = min(max(limit, 1), 100)
+        days = int_param(request.query_params, "days", 7, 1, 90)
+        limit = int_param(request.query_params, "limit", 20, 1, 100)
 
         data = DashboardAggregator.get_top_authors(days=days, limit=limit)
         return Response(data)
@@ -568,11 +556,8 @@ class ContentTimelineView(views.APIView):
 
     def get(self, request):
         """Get content timeline data."""
-        days = int(request.query_params.get("days", 7))
+        days = int_param(request.query_params, "days", 7, 1, 90)
         interval = request.query_params.get("interval", "day")
-
-        # Validate parameters
-        days = min(max(days, 1), 90)
         if interval not in ["hour", "day"]:
             interval = "day"
 

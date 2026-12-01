@@ -1,0 +1,81 @@
+# Sentinel's gateway: the stack's single address (sentinel-gateway:8080 on the shared edge network), behind the host's
+# front-door Caddy, which holds the certificate and redirects plain HTTP to HTTPS.
+#   /api/ /health/        the Django API (gunicorn)
+#   /static/              Django's collected static files (the static volume, read-only)
+#   /admin /api-auth      not served publicly: their password forms have no rate limit (the API's sign-in has one).
+#                         Administration happens in the console; Django's own admin through `dc.sh manage`.
+#   everything else       the Next.js console
+# Request bodies are capped and read in full here before the API sees them, so a slow client cannot hold an API
+# thread. The edge is a trusted proxy here, so the scheme (X-Forwarded-Proto: https) and client address it forwards
+# reach the API unchanged.
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+:8080 {
+	encode zstd gzip
+
+	header {
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Scripts, styles, fonts and API calls only from this origin (the console keeps its tokens in localStorage:
+		# connect-src 'self' stops a script injected into a page from sending them elsewhere); images from this origin
+		# and DiceBear (the Deep Trace preview's sample avatars); no framing, plugins, foreign form targets or <base>
+		# rewriting. 'unsafe-inline' scripts and styles: Next.js inlines its hydration data and some styles
+		# (a nonce-based policy is planned, B-03).
+		?Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.dicebear.com; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		# Cross-origin isolation of the console's windows and resources (Spectre-class side channels)
+		?Cross-Origin-Opener-Policy same-origin
+		?Cross-Origin-Resource-Policy same-origin
+		-Server
+		-X-Powered-By
+	}
+
+	request_body {
+		max_size 10MB
+	}
+
+	handle /gateway-health {
+		respond "ok" 200
+	}
+
+	@private path /admin /admin/* /api-auth /api-auth/*
+	handle @private {
+		respond "Not found." 404
+	}
+
+	handle /static/* {
+		root * /srv
+		file_server
+	}
+
+	@api path /api/* /health/
+	handle @api {
+		reverse_proxy api:8000 {
+			request_buffers 10MB
+			# Idle connections to the API closed after 60 s, before gunicorn's 75 s (deploy/api/gunicorn.conf.py):
+			# the gateway must never send a request on a connection the upstream is closing
+			transport http {
+				keepalive 60s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000 {
+			# Below Node.js's own keep-alive limit (5 s), for the same reason
+			transport http {
+				keepalive 4s
+			}
+		}
+	}
+}

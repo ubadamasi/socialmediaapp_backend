@@ -5,6 +5,7 @@ Provides Django-Q2 task functions for signal enrichment.
 """
 import logging
 
+from django.conf import settings
 from django.db import transaction
 
 from core.enums import EnrichmentType
@@ -33,6 +34,11 @@ def enrich_signal_posts(signal_id: str, config: dict) -> dict:
     from signals.models import Signal
     from listening.models import SocialPost
     from enrichment.models import EnrichmentResult
+
+    # Checked again here: a task queued before the switch was turned off must not run.
+    if not getattr(settings, "ENRICHMENT_ENABLED", False):
+        logger.info("Enrichment for signal %s skipped: switched off platform-wide (ENRICHMENT_ENABLED)", signal_id)
+        return {"signal_id": signal_id, "skipped": "enrichment_disabled"}
 
     logger.info(f"Starting enrichment for signal {signal_id}")
 

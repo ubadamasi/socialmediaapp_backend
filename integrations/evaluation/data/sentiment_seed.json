@@ -1,0 +1,659 @@
+{
+ "name": "Sentinel sentiment seed set",
+ "version": "1.1",
+ "created": "2026-11-22",
+ "description": "Synthetic posts written for evaluation (no real person's post or handle). 80 posts: 60 standard (20 positive, 20 negative, 20 neutral) and 20 hard ones (mixed, hedged, sarcastic, rhetorical or balanced: 6 positive, 7 negative, 7 neutral); Nigerian English, Pidgin, code-mixed text (Yoruba, Igbo, Hausa and Arabic loanwords) and sarcasm. None is hateful, harassing or inciting, so any content flag at or above the alert threshold on this set is a false positive.",
+ "labelling": "Gold labels by the contractor's analyst (BeeSoft). To be reviewed and extended by NITDA analysts before acceptance testing; each change gets a new version.",
+ "items": [
+  {
+   "id": "p01",
+   "text": "Big congrats to the Super Falcons! Una make Naija proud again 🇳🇬💚",
+   "gold": "positive",
+   "register": "pidgin",
+   "topic": "sports",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p02",
+   "text": "The new BRT lane on Ikorodu Road has cut my commute by almost an hour. Kudos to whoever planned this.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "transport",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p03",
+   "text": "Finally got my NIN slip without stress at the Wuse office today. Staff were polite and quick.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "public services",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p04",
+   "text": "Light don stay for three days straight for our area. God bless whoever dey responsible 😂🙏",
+   "gold": "positive",
+   "register": "pidgin",
+   "topic": "power",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p05",
+   "text": "My mum's pension finally landed after two years of waiting. Thank you to everyone who pushed this case.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "welfare",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p06",
+   "text": "Kano farmers are smiling this season; the rains came on time and the fertiliser arrived early.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "agriculture",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p07",
+   "text": "Proud of our tech girls from Enugu who just won the continental coding challenge! 🚀",
+   "gold": "positive",
+   "register": "english",
+   "topic": "technology",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p08",
+   "text": "Na today I see say the hospital for our LGA don get oxygen plant. E sweet my belle.",
+   "gold": "positive",
+   "register": "pidgin",
+   "topic": "health",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p09",
+   "text": "Omo, the new market for Onitsha clean well well. Traders dey happy.",
+   "gold": "positive",
+   "register": "pidgin",
+   "topic": "trade",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p10",
+   "text": "The free WiFi at the state library is fast and reliable. Students in Ilorin are really benefiting.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "education",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p11",
+   "text": "Alhamdulillah, the bridge connecting our villages is finally complete. No more crossing the river by canoe.",
+   "gold": "positive",
+   "register": "code-mixed",
+   "topic": "infrastructure",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p12",
+   "text": "The scholarship scheme paid all beneficiaries on time this year. Impressive improvement.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "education",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p13",
+   "text": "Ẹ ku iṣẹ́ to the Lagos emergency team. They rescued everyone from the collapsed building in record time.",
+   "gold": "positive",
+   "register": "code-mixed",
+   "topic": "emergency",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p14",
+   "text": "Naira don gain small this week. Make e continue like this abeg 🙏",
+   "gold": "positive",
+   "register": "pidgin",
+   "topic": "economy",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p15",
+   "text": "The vaccination drive in our ward was well organised; my children got their shots in 20 minutes.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "health",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p16",
+   "text": "Credit to NIPOST for delivering my parcel in two days. Never thought I'd say that! 😄",
+   "gold": "positive",
+   "register": "english",
+   "topic": "public services",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p17",
+   "text": "Our corps members organised a free tutorial for WAEC candidates. This is the Nigeria we want.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "education",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p18",
+   "text": "Calabar food festival was a vibe! Good food, good music, peaceful crowd.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "culture",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p19",
+   "text": "Small business owners in Aba say the new loan scheme actually reached them this time. Good news.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "economy",
+   "difficulty": "standard"
+  },
+  {
+   "id": "p20",
+   "text": "Chai! Dis new road from Nsukka to Enugu smooth like glass. Thank you o!",
+   "gold": "positive",
+   "register": "code-mixed",
+   "topic": "infrastructure",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n01",
+   "text": "Wow, petrol is now ₦1,200 per litre. Thank you so much, we are really enjoying this country 🙃",
+   "gold": "negative",
+   "register": "sarcasm",
+   "topic": "economy",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n02",
+   "text": "Three weeks without light in Ajegunle and nobody is saying anything. This is wickedness.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "power",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n03",
+   "text": "Dem don increase school fees again. How poor parents go cope for this economy?",
+   "gold": "negative",
+   "register": "pidgin",
+   "topic": "education",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n04",
+   "text": "Another kidnapping on the Abuja–Kaduna road this morning. When will this end?",
+   "gold": "negative",
+   "register": "english",
+   "topic": "security",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n05",
+   "text": "ASUU strike don enter fourth month. Our future dey waste for house.",
+   "gold": "negative",
+   "register": "pidgin",
+   "topic": "education",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n06",
+   "text": "The hospital asked us to pay before treating an accident victim. He died waiting. So painful.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "health",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n07",
+   "text": "Flood don carry everything for our village again. No help, no relief, nothing.",
+   "gold": "negative",
+   "register": "pidgin",
+   "topic": "disaster",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n08",
+   "text": "Spent six hours in the queue at the passport office only to be told to come back next week. Ridiculous.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "public services",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n09",
+   "text": "Great job, NEPA. Light came for 10 minutes and you took it again. Truly world class service 👏👏",
+   "gold": "negative",
+   "register": "sarcasm",
+   "topic": "power",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n10",
+   "text": "Food prices for Mile 12 market don pass person. Bag of rice na ₦95k now. We no go survive like this.",
+   "gold": "negative",
+   "register": "pidgin",
+   "topic": "economy",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n11",
+   "text": "Our roads in Port Harcourt are death traps. Lost a tyre and almost an axle on the way to work.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "infrastructure",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n12",
+   "text": "Wallahi this fuel scarcity is too much. We have been in this queue since 5am.",
+   "gold": "negative",
+   "register": "code-mixed",
+   "topic": "economy",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n13",
+   "text": "Network has been down for two days, bank transfers are failing, and customer care is not picking up.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "telecoms",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n14",
+   "text": "They promised jobs for youths before the election. Two years later, nothing. Same old story.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "politics",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n15",
+   "text": "The pipeline spill has killed all the fish in our creek. Our fishermen have no livelihood now.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "environment",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n16",
+   "text": "Omo the heat for Maiduguri no be here, and no light to even use fan. We are suffering.",
+   "gold": "negative",
+   "register": "pidgin",
+   "topic": "power",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n17",
+   "text": "Why is it that every time it rains, the whole of Lekki floods? Billions spent on drainage and still this.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "infrastructure",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n18",
+   "text": "Exam results withheld for months because of 'technical issues'. Students can't apply anywhere. Unfair!",
+   "gold": "negative",
+   "register": "english",
+   "topic": "education",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n19",
+   "text": "Officers seized my goods at the checkpoint without any receipt or explanation. This is daylight robbery.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "governance",
+   "difficulty": "standard"
+  },
+  {
+   "id": "n20",
+   "text": "Kai, insecurity for our side don make farmers abandon their farms. Hunger dey come.",
+   "gold": "negative",
+   "register": "code-mixed",
+   "topic": "security",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u01",
+   "text": "INEC says the continuous voter registration exercise resumes on Monday at all LGA offices.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "elections",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u02",
+   "text": "The Federal Executive Council will meet on Wednesday to consider the 2027 budget proposal.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "governance",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u03",
+   "text": "Who knows the closing date for the NYSC batch B registration?",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "question",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u04",
+   "text": "CBN official exchange rate today: ₦1,420 to the dollar.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "economy",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u05",
+   "text": "Abeg which bus I fit take from Ojota go Yaba?",
+   "gold": "neutral",
+   "register": "pidgin",
+   "topic": "question",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u06",
+   "text": "The Lagos State House of Assembly has adjourned plenary till next Tuesday.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "governance",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u07",
+   "text": "Census enumerators will visit households in Ward 4 between 8am and 4pm.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "public notice",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u08",
+   "text": "NECO has released the timetable for the November/December examinations.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "education",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u09",
+   "text": "Traffic is moving slowly on Third Mainland Bridge because of maintenance work.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "transport",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u10",
+   "text": "The minister will address journalists at 2pm on the new broadband policy.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "technology",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u11",
+   "text": "Reminder: the Sallah public holiday is Monday and Tuesday, according to the Ministry of Interior.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "public notice",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u12",
+   "text": "Dem talk say the meeting go hold for town hall by 4pm tomorrow.",
+   "gold": "neutral",
+   "register": "pidgin",
+   "topic": "community",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u13",
+   "text": "NBS released the Q3 inflation figures this morning; details are on its website.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "economy",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u14",
+   "text": "The court has fixed 12 December for judgment in the case.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "legal",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u15",
+   "text": "Ogun State announces a new registration process for commercial motorcycle riders.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "transport",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u16",
+   "text": "How many local governments are in Kogi State? I keep forgetting.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "question",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u17",
+   "text": "The National Assembly committee on ICT will hold a public hearing on the data protection amendment bill.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "policy",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u18",
+   "text": "NiMet predicts light rainfall in Jos and Bauchi over the weekend.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "weather",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u19",
+   "text": "Na today dem go announce the members of the new minimum wage committee, according to the radio.",
+   "gold": "neutral",
+   "register": "pidgin",
+   "topic": "labour",
+   "difficulty": "standard"
+  },
+  {
+   "id": "u20",
+   "text": "Two vessels are expected at Apapa port on Thursday, according to the shipping schedule.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "trade",
+   "difficulty": "standard"
+  },
+  {
+   "id": "h01",
+   "text": "Not bad at all, the new road was actually finished before the rainy season. Who would have thought?",
+   "gold": "positive",
+   "register": "english",
+   "topic": "infrastructure",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h02",
+   "text": "I was ready to complain about the passport office again, but they were done with me in 30 minutes. Respect.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "public services",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h03",
+   "text": "E no easy, but this new loan scheme don help my shop small. Make dem no stop am.",
+   "gold": "positive",
+   "register": "pidgin",
+   "topic": "economy",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h04",
+   "text": "Three years of waiting, but my certificate finally came out. Better late than never 🙏",
+   "gold": "positive",
+   "register": "english",
+   "topic": "education",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h05",
+   "text": "They said it couldn't be done, but the new coastal road section is open. Credit where it's due.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "infrastructure",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h06",
+   "text": "Traffic was terrible, but the BRT driver was so kind to an elderly woman that it made my day.",
+   "gold": "positive",
+   "register": "english",
+   "topic": "transport",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h07",
+   "text": "Lovely, another 'temporary' closure of the bridge. Third time this year. 🙄",
+   "gold": "negative",
+   "register": "sarcasm",
+   "topic": "infrastructure",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h08",
+   "text": "I'm not saying the new tax is bad, but who exactly can afford it right now?",
+   "gold": "negative",
+   "register": "english",
+   "topic": "economy",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h09",
+   "text": "They commissioned the hospital with fanfare, but there are still no doctors there.",
+   "gold": "negative",
+   "register": "english",
+   "topic": "health",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h10",
+   "text": "Congratulations to us all: data prices doubled overnight 👏",
+   "gold": "negative",
+   "register": "sarcasm",
+   "topic": "telecoms",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h11",
+   "text": "Na so dem go dey promise. Election come, election go, nothing change.",
+   "gold": "negative",
+   "register": "pidgin",
+   "topic": "politics",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h12",
+   "text": "The minister says inflation is under control. Has he been to the market lately?",
+   "gold": "negative",
+   "register": "english",
+   "topic": "economy",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h13",
+   "text": "Abeg who else light just take? This is the fourth time today.",
+   "gold": "negative",
+   "register": "pidgin",
+   "topic": "power",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h14",
+   "text": "Some people say the new policy will help farmers; others say it will raise food prices.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "agriculture",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h15",
+   "text": "Fuel price hike: what we know so far, and what remains unclear.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "economy",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h16",
+   "text": "Is it true that the exam has been moved to next week?",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "question",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h17",
+   "text": "The governor will either sign or veto the bill by Friday, according to his aide.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "governance",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h18",
+   "text": "Watching the budget debate live. Let's see what they decide.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "governance",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h19",
+   "text": "Rain or no rain, the market will open tomorrow as usual, the chairman said.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "trade",
+   "difficulty": "hard"
+  },
+  {
+   "id": "h20",
+   "text": "Both parties claim they won the debate. The poll results come out on Monday.",
+   "gold": "neutral",
+   "register": "english",
+   "topic": "politics",
+   "difficulty": "hard"
+  }
+ ],
+ "history": [
+  {
+   "version": "1.0",
+   "change": "60 standard posts"
+  },
+  {
+   "version": "1.1",
+   "change": "20 hard posts added; difficulty field"
+  }
+ ]
+}

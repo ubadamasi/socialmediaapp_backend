@@ -1,54 +1,25 @@
-# Git
+# Build context of the API image (deploy/api/Dockerfile): the application code only. Never secrets or local data.
 .git
 .gitignore
-
-# Python
-__pycache__
-*.py[cod]
-*$py.class
-*.so
-.Python
-*.egg-info/
-.eggs/
-dist/
-build/
-*.egg
-
-# Virtual environments
+.claude
+.env
+.env.*
+*.sqlite3
 venv/
 .venv/
 env/
-.env.local
-
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-.claude
-
-# Database
-*.sqlite3
-db.sqlite3
-test_db.sqlite3
-
-# Static files (collected)
+**/__pycache__
+**/*.py[cod]
 staticfiles/
-
-# Documentation
-*.md
+logs/
 docs/
-
-# Docker
-Dockerfile
-docker-compose*.yml
-
-# Testing
+dist/
+*.md
+.DS_Store
 .coverage
 htmlcov/
 .pytest_cache/
-.tox/
 
-# OS
-.DS_Store
-Thumbs.db
+# Of the deployment kit, only the API's own files go in.
+deploy/*
+!deploy/api

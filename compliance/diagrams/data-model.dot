@@ -1,0 +1,75 @@
+// Data model: tables and relations (B-01 section 11.1). Each arrow goes from the "one" side to the "many" side
+// (crow's foot); a dashed line is an optional reference (the column may be empty; ON DELETE SET NULL).
+digraph data_model {
+  rankdir=TB;
+  graph [fontname="Liberation Sans" fontsize=10 nodesep=0.25 ranksep=0.55 pad=0.2];
+  node [shape=box style="rounded,filled" fontname="Liberation Sans" fontsize=10 fillcolor="#E6F0EA" color="#006633" margin="0.1,0.04"];
+  edge [fontname="Liberation Sans" fontsize=9 color="#4B5563" fontcolor="#374151" arrowhead=crow];
+
+  subgraph cluster_access {
+    label="Access, two-step sign-in and audit";
+    fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
+    admin_users [label="admin_users\nAdminUser"];
+    roles [label="roles\nRole"];
+    module_permissions [label="module_permissions\nModulePermission"];
+    user_roles [label="user_roles\nUserRole"];
+    mfa_totp_devices [label="mfa_totp_devices\nTOTPDevice"];
+    mfa_recovery_codes [label="mfa_recovery_codes\nRecoveryCode"];
+    audit_events [label="audit_events\nAuditEvent"];
+    audit_seals [label="audit_seals\nAuditSeal\n(hash chain)"];
+  }
+
+  subgraph cluster_collect {
+    label="Flows and collection";
+    fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
+    flow_schedules [label="flow_schedules\nFlowSchedule"];
+    listening_sessions [label="listening_sessions\nListeningSession"];
+    flow_executions [label="flow_executions\nFlowExecution"];
+    news_articles [label="news_articles\nNewsArticle"];
+    signals [label="signals\nSignal"];
+    social_posts [label="social_posts\nSocialPost"];
+    author_suppressions [label="author_suppressions\nAuthorSuppression\n(no relations)"];
+  }
+
+  subgraph cluster_results {
+    label="Analysis, alerts and reports";
+    fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
+    analysis_results [label="analysis_results\nAnalysisResult"];
+    enrichment_results [label="enrichment_results\nEnrichmentResult"];
+    keyword_watchlists [label="keyword_watchlists\nKeywordWatchlist"];
+    content_flags [label="content_flags\nContentFlag"];
+    alerts [label="alerts\nAlert"];
+    reporting_report [label="reporting_report\nReport"];
+  }
+
+  dq [label="Django-Q2 tables\nqueue, tasks, schedules" fillcolor="#F3F4F6" color="#6B7280"];
+
+  admin_users -> user_roles [label="1:N"];
+  roles -> user_roles [label="1:N"];
+  roles -> module_permissions [label="1:N"];
+  admin_users -> mfa_totp_devices [label="1:1" arrowhead=tee];
+  admin_users -> mfa_recovery_codes [label="1:N"];
+  admin_users -> audit_events [label="1:N actor" style=dashed];
+  audit_events -> audit_seals [label="sealed by (time order)" style=dotted arrowhead=normal];
+  audit_seals -> audit_seals [label="previous hash" style=dotted arrowhead=normal];
+  admin_users -> listening_sessions [label="1:N created_by" style=dashed];
+
+  flow_schedules -> flow_executions [label="1:N" style=dashed];
+  flow_schedules -> dq [label="paired schedule" style=dashed arrowhead=tee];
+  listening_sessions -> flow_executions [label="1:1" arrowhead=tee];
+  listening_sessions -> news_articles [label="1:N"];
+  listening_sessions -> signals [label="1:N"];
+  listening_sessions -> social_posts [label="1:N"];
+  signals -> social_posts [label="1:N" style=dashed];
+
+  listening_sessions -> analysis_results [label="1:N"];
+  listening_sessions -> enrichment_results [label="1:N"];
+  social_posts -> enrichment_results [label="1:N" style=dashed];
+  social_posts -> content_flags [label="1:N"];
+  keyword_watchlists -> content_flags [label="1:N" style=dashed];
+  content_flags -> alerts [label="N:M" dir=both arrowtail=crow];
+  signals -> alerts [label="1:N" style=dashed];
+  listening_sessions -> alerts [label="1:N" style=dashed];
+  listening_sessions -> reporting_report [label="1:N" style=dashed];
+  admin_users -> reporting_report [label="1:N created_by" style=dashed];
+}

@@ -1,0 +1,64 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=99.99%
+
+    http_req_duration{kind:api}
+    ✓ 'p(95)<1000' p(95)=579.77ms
+
+    http_req_duration{kind:console}
+    ✓ 'p(95)<1500' p(95)=32.17ms
+
+    http_req_duration{kind:dashboard}
+    ✓ 'p(95)<2000' p(95)=500.57ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 21645  54.332103/s
+    checks_succeeded...: 99.99% 21644 out of 21645
+    checks_failed......: 0.00%  1 out of 21645
+
+    ✓ console /dashboard is 200
+    ✓ /api/v1/dashboard/overview/ is 200
+    ✓ /api/v1/dashboard/trending/ is 200
+    ✓ /api/v1/dashboard/sentiment-trends/ is 200
+    ✓ /api/v1/posts/recent/ is 200
+    ✓ /api/v1/news/recent/ is 200
+    ✓ /api/v1/alerts/stats/ is 200
+    ✗ /api/v1/posts/?page=N is 200
+      ↳  99% — ✓ 1442 / ✗ 1
+    ✓ /api/v1/sessions/ is 200
+    ✓ /api/v1/signals/ is 200
+    ✓ /api/v1/alerts/?status=new is 200
+    ✓ /api/v1/dashboard/analytics/keywords/ is 200
+    ✓ /api/v1/dashboard/analytics/platforms/ is 200
+    ✓ /api/v1/dashboard/analytics/engagement/ is 200
+    ✓ /api/v1/dashboard/analytics/timeline/ is 200
+
+    HTTP
+    http_req_duration..............: avg=112.27ms min=1.98ms med=10.74ms p(90)=190.77ms p(95)=492.9ms  p(99)=2.11s   max=10.71s  
+      { expected_response:true }...: avg=112.27ms min=1.98ms med=10.73ms p(90)=190.78ms p(95)=492.94ms p(99)=2.11s   max=10.71s  
+      { kind:api }.................: avg=125.88ms min=4.31ms med=20.47ms p(90)=241.28ms p(95)=579.77ms p(99)=2.01s   max=7s      
+      { kind:console }.............: avg=11.67ms  min=1.98ms med=5.03ms  p(90)=18.85ms  p(95)=32.17ms  p(99)=88.38ms max=715.51ms
+      { kind:dashboard }...........: avg=113.03ms min=2.61ms med=6.8ms   p(90)=150.56ms p(95)=500.57ms p(99)=2.39s   max=10.71s  
+    http_req_failed................: 0.00%  1 out of 21646
+    http_reqs......................: 21646  54.334613/s
+
+    EXECUTION
+    iteration_duration.............: avg=12.15s   min=6.69s  med=11.51s  p(90)=15.77s   p(95)=19.91s   p(99)=22.96s  max=26.78s  
+    iterations.....................: 1443   3.62214/s
+    vus............................: 1      min=0          max=50
+    vus_max........................: 50     min=50         max=50
+
+    NETWORK
+    data_received..................: 124 MB 312 kB/s
+    data_sent......................: 1.4 MB 3.5 kB/s
+
+
+

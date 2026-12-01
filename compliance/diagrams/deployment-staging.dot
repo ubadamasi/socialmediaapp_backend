@@ -1,0 +1,50 @@
+// Deployment view: staging on BeeSoft's shared server, behind the EFMS UAT stack's Caddy (B-01 section 8.2).
+// Staging is BeeSoft's test and demonstration environment: not production, not for NITDA's live data.
+digraph deployment_staging {
+  rankdir=LR;
+  graph [fontname="Liberation Sans" fontsize=10 nodesep=0.35 ranksep=0.6 pad=0.2];
+  node [shape=box style="rounded,filled" fontname="Liberation Sans" fontsize=10 fillcolor="#E6F0EA" color="#006633" margin="0.12,0.05"];
+  edge [fontname="Liberation Sans" fontsize=9 color="#4B5563" fontcolor="#374151"];
+
+  testers [label="BeeSoft and NITDA testers\n(browser)" fillcolor="#F3F4F6" color="#6B7280"];
+  deployer [label="BeeSoft deployer\n(deploy.sh staging)" fillcolor="#F3F4F6" color="#6B7280"];
+
+  subgraph cluster_hetzner {
+    label="BeeSoft staging server: Hetzner Cloud, Helsinki (Finland); test data only";
+    fontname="Liberation Sans"; fontsize=10; style="rounded"; color="#6B7280";
+
+    subgraph cluster_efms {
+      label="EFMS UAT stack (another BeeSoft system)";
+      fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#6B7280";
+      caddy [label="EFMS Caddy\nports 80/443, Let's Encrypt\nimports sites.d/*.caddy" fillcolor="#F3F4F6" color="#6B7280"];
+      efms [label="EFMS UAT application" fillcolor="#F3F4F6" color="#6B7280"];
+    }
+
+    site [label="/opt/edge/sites.d/\nsentinel.caddy" shape=folder style=filled];
+
+    subgraph cluster_sentinel {
+      label="Docker Compose project \"sentinel\" (same images and settings module as production)";
+      fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
+      gateway [label="gateway :8080\n(on network \"edge\")"];
+      web [label="web"];
+      api [label="api"];
+      worker [label="worker"];
+      db [label="db (PostgreSQL 16)" shape=cylinder style=filled];
+      backup [label="backup"];
+    }
+  }
+
+  providers [label="Provider APIs\n(BeeSoft's accounts)" fillcolor="#F3F4F6" color="#6B7280"];
+
+  testers -> caddy [label="HTTPS\nsentinel.beesoft.com.ng"];
+  caddy -> efms;
+  caddy -> site [label="hook" style=dashed];
+  caddy -> gateway [label="edge network"];
+  gateway -> web;
+  gateway -> api;
+  api -> db;
+  worker -> db;
+  backup -> db;
+  worker -> providers [label="HTTPS out"];
+  deployer -> gateway [label="SSH: bundle" style=dashed];
+}

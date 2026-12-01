@@ -7,6 +7,12 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+import hashlib
+import json
+from functools import wraps
+
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Count, Avg, Q
 from django.utils import timezone
 
@@ -18,6 +24,27 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def cached_aggregate(func):
+    """
+    Keep an aggregate's result for DASHBOARD_CACHE_SECONDS (production: 60; 0 turns caching off). The dashboard and
+    analytics aggregates are the same for every user and change only when a flow adds data, so many analysts opening
+    the dashboard at once cost one computation a minute instead of one each (load test, D-03).
+    """
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        seconds = getattr(settings, "DASHBOARD_CACHE_SECONDS", 0)
+        if seconds <= 0:
+            return func(*args, **kwargs)
+        signature = json.dumps([args, kwargs], default=str, sort_keys=True)
+        key = f"dashboard:{func.__name__}:{hashlib.sha256(signature.encode()).hexdigest()[:32]}"
+        value = cache.get(key)
+        if value is None:
+            value = func(*args, **kwargs)
+            cache.set(key, value, seconds)
+        return value
+    return wrapper
+
+
 class DashboardAggregator:
     """
     Aggregates data for dashboard displays.
@@ -26,6 +53,7 @@ class DashboardAggregator:
     """
 
     @staticmethod
+    @cached_aggregate
     def get_system_overview() -> dict:
         """
         Get overall system statistics.
@@ -224,6 +252,7 @@ class DashboardAggregator:
         }
 
     @staticmethod
+    @cached_aggregate
     def get_trending_signals(days: int = 7, limit: int = 10) -> list[dict]:
         """
         Get trending signals from recent sessions.
@@ -260,6 +289,7 @@ class DashboardAggregator:
         ]
 
     @staticmethod
+    @cached_aggregate
     def get_sentiment_trends(days: int = 30) -> list[dict]:
         """
         Get sentiment trends over time.
@@ -298,6 +328,7 @@ class DashboardAggregator:
         return list(trends.values())
 
     @staticmethod
+    @cached_aggregate
     def get_keyword_frequency(days: int = 7, limit: int = 20) -> dict:
         """
         Get keyword frequency analysis.
@@ -367,6 +398,7 @@ class DashboardAggregator:
         }
 
     @staticmethod
+    @cached_aggregate
     def get_platform_distribution(days: int = 7) -> dict:
         """
         Get platform distribution analytics.
@@ -424,6 +456,7 @@ class DashboardAggregator:
         }
 
     @staticmethod
+    @cached_aggregate
     def get_engagement_metrics(days: int = 7) -> dict:
         """
         Get engagement metrics over time.
@@ -434,52 +467,49 @@ class DashboardAggregator:
         Returns:
             Dictionary with engagement metrics
         """
+        from datetime import timezone as dt_timezone
+
+        from django.db.models import FloatField, Sum
+        from django.db.models.fields.json import KT
+        from django.db.models.functions import Cast, Coalesce, NullIf, TruncDate
+
         from listening.models import SocialPost
-        from django.db.models.functions import TruncDate
-        from collections import defaultdict
 
         cutoff = timezone.now() - timedelta(days=days)
-
-        # Get posts with engagement data
         posts = SocialPost.objects.filter(created_at__gte=cutoff)
 
-        # Calculate daily engagement by iterating (engagement is a JSONField)
-        daily_stats = defaultdict(lambda: {"posts": 0, "likes": 0, "shares": 0, "comments": 0})
-        total_likes = 0
-        total_shares = 0
-        total_comments = 0
-        total_posts = 0
+        # Summed in the database (one GROUP BY), not post by post in Python: engagement is a JSON field. Same rules
+        # as before: likes; shares, else retweets; comments, else replies (a zero counts as absent, as `a or b` did).
+        def number(key):
+            return Cast(KT(f"engagement__{key}"), FloatField())
 
-        for post in posts.iterator():
-            date_key = post.created_at.date().isoformat()
-            engagement = post.engagement or {}
+        zero = Cast(0, FloatField())
+        likes = Coalesce(number("likes"), zero)
+        shares = Coalesce(NullIf(number("shares"), zero), NullIf(number("retweets"), zero), zero)
+        comments = Coalesce(NullIf(number("comments"), zero), NullIf(number("replies"), zero), zero)
+        rows = (
+            posts.annotate(day=TruncDate("created_at", tzinfo=dt_timezone.utc))
+            .values("day")
+            .annotate(posts=Count("id"), likes=Sum(likes), shares=Sum(shares), comments=Sum(comments))
+            .order_by("day")
+        )
 
-            likes = engagement.get("likes", 0) or 0
-            shares = engagement.get("shares", 0) or engagement.get("retweets", 0) or 0
-            comments = engagement.get("comments", 0) or engagement.get("replies", 0) or 0
-
-            daily_stats[date_key]["posts"] += 1
-            daily_stats[date_key]["likes"] += likes
-            daily_stats[date_key]["shares"] += shares
-            daily_stats[date_key]["comments"] += comments
-
-            total_likes += likes
-            total_shares += shares
-            total_comments += comments
-            total_posts += 1
-
-        # Sort by date and build response
         by_day = []
-        for date_str in sorted(daily_stats.keys()):
-            stats = daily_stats[date_str]
+        total_likes = total_shares = total_comments = total_posts = 0
+        for row in rows:
+            day_likes, day_shares, day_comments = (int(row[k] or 0) for k in ("likes", "shares", "comments"))
             by_day.append({
-                "date": date_str,
-                "posts": stats["posts"],
-                "likes": stats["likes"],
-                "shares": stats["shares"],
-                "comments": stats["comments"],
-                "total_engagement": stats["likes"] + stats["shares"] + stats["comments"],
+                "date": row["day"].isoformat(),
+                "posts": row["posts"],
+                "likes": day_likes,
+                "shares": day_shares,
+                "comments": day_comments,
+                "total_engagement": day_likes + day_shares + day_comments,
             })
+            total_likes += day_likes
+            total_shares += day_shares
+            total_comments += day_comments
+            total_posts += row["posts"]
 
         total_engagement = total_likes + total_shares + total_comments
         avg_engagement = round(total_engagement / total_posts, 2) if total_posts else 0
@@ -497,6 +527,7 @@ class DashboardAggregator:
         }
 
     @staticmethod
+    @cached_aggregate
     def get_top_authors(days: int = 7, limit: int = 20) -> dict:
         """
         Get top authors/influencers by engagement.
@@ -566,6 +597,7 @@ class DashboardAggregator:
         }
 
     @staticmethod
+    @cached_aggregate
     def get_content_timeline(days: int = 7, interval: str = "day") -> dict:
         """
         Get content creation timeline.

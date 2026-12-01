@@ -11,7 +11,7 @@ from django.db import transaction
 from common.exceptions import IntegrationError
 from core.enums import Platform, SignalSource, SignalStatus
 from integrations.registry import ProviderRegistry
-from listening.models import SocialPost
+from listening.models import AuthorSuppression, SocialPost
 from signals.models import Signal
 
 if TYPE_CHECKING:
@@ -160,6 +160,10 @@ def execute_step(context: "FlowContext") -> "FlowContext":
     from alerts.services import active_watchlist_snapshot, flag_post_with_keywords
     watchlists = active_watchlist_snapshot()
 
+    # Authors who objected or whose data was erased (NDPA): their posts are never stored.
+    suppressed = AuthorSuppression.suppressed_set()
+    suppressed_count = 0
+
     # Store posts in database
     created_count = 0
     for post_data in unique_posts:
@@ -169,6 +173,10 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         # Skip posts with no usable identifier
         if not post_id:
             logger.debug("Skipping post with empty post_id")
+            continue
+
+        if suppressed and (platform, AuthorSuppression.normalise(post_data.author_username)) in suppressed:
+            suppressed_count += 1
             continue
 
         # Check existence first — avoids IntegrityError which poisons
@@ -218,8 +226,11 @@ def execute_step(context: "FlowContext") -> "FlowContext":
                 )
 
     logger.info(f"Created {created_count} new social posts in database")
+    if suppressed_count:
+        logger.info(f"Skipped {suppressed_count} post(s) by suppressed authors")
 
-    # Update context
+    # Update context: what the later steps (narrative analysis) see. Suppressed authors' posts are left out here too,
+    # so their text never reaches the AI provider either.
     context.social_posts = [
         {
             "post_id": p.post_id,
@@ -228,6 +239,7 @@ def execute_step(context: "FlowContext") -> "FlowContext":
             "author_username": p.author_username,
         }
         for p in unique_posts
+        if not (suppressed and (p.platform or "", AuthorSuppression.normalise(p.author_username)) in suppressed)
     ]
 
     # Mark signals as processed

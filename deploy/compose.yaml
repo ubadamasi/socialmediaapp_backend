@@ -1,0 +1,222 @@
+# Project Sentinel on one server: PostgreSQL, the migrate step, the API, the Django-Q2 worker, the Next.js console, the
+# gateway and nightly database backups. Use it through dc.sh (or setup.sh / update.sh), which run, from this folder:
+#   docker compose -p sentinel --env-file /opt/sentinel/state/sentinel.env -f compose.yaml ...
+# Settings come from that env file, written by setup.sh (deploy/sentinel.env.example lists them all).
+#
+# Nothing here publishes a port. Only the gateway joins the shared "edge" network, where the front door reaches it as
+# sentinel-gateway:8080: on staging the host's existing Caddy (SENTINEL_FRONT_DOOR=efms), on NITDA's production VM the
+# stack's own edge service (SENTINEL_FRONT_DOOR=standalone: compose.standalone.yaml is layered on top).
+# deploy/README.md has the whole picture.
+name: sentinel
+
+# Container logs rotate (10 files of 20 MB per container), so logs can never fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "10"
+
+# Containers run with a read-only file system (writable /tmp only), no privilege escalation and no Linux capabilities.
+# Every Sentinel container has a memory and CPU cap, uses no swap beyond its cap (the worker a little), and is the
+# kernel's first choice should the host ever run out of memory. The defaults suit staging, a server shared with the
+# EFMS UAT stack; on a dedicated VM (NITDA production) raise them with SENTINEL_{DB,API,WORKER,WEB}_{MEMORY,CPUS}.
+x-hardened: &hardened
+  read_only: true
+  tmpfs: ["/tmp"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  oom_score_adj: 500
+  logging: *logging
+
+x-app: &app
+  <<: *hardened
+  image: sentinel-api:local
+  build: { context: .., dockerfile: deploy/api/Dockerfile, args: { SENTINEL_VERSION: "${SENTINEL_VERSION:-dev}" } }
+  restart: unless-stopped
+  environment: &app-env
+    SENTINEL_VERSION: ${SENTINEL_VERSION:-dev}
+    SENTINEL_HOSTNAME: ${SENTINEL_HOSTNAME:?set SENTINEL_HOSTNAME in sentinel.env}
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in sentinel.env}
+    FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?set FIELD_ENCRYPTION_KEY in sentinel.env}
+    MFA_REQUIRED_ROLE_LEVEL: ${MFA_REQUIRED_ROLE_LEVEL:-40}
+    AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-400}
+    DATA_RETENTION_DAYS: ${DATA_RETENTION_DAYS:-0}
+    ENRICHMENT_ENABLED: ${ENRICHMENT_ENABLED:-False}
+    DASHBOARD_CACHE_SECONDS: ${DASHBOARD_CACHE_SECONDS:-60}
+    SENTINEL_NUM_PROXIES: ${SENTINEL_NUM_PROXIES:-2}
+    SENTINEL_AUTH_RATE: ${SENTINEL_AUTH_RATE:-10/min}
+    SENTINEL_MFA_RATE: ${SENTINEL_MFA_RATE:-10/min}
+    MFA_ISSUER: ${MFA_ISSUER:-NITDA-SMTAP}
+    SENTINEL_SSL_REDIRECT: ${SENTINEL_SSL_REDIRECT:-True}
+    SENTINEL_HSTS_SECONDS: ${SENTINEL_HSTS_SECONDS:-31536000}
+    CORS_EXTRA_ORIGINS: ${CORS_EXTRA_ORIGINS:-}
+    SENTINEL_DB_HOST: db
+    SENTINEL_DB_NAME: sentinel
+    SENTINEL_DB_USER: sentinel
+    SENTINEL_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in sentinel.env}
+    SENTINEL_LOG_LEVEL: ${SENTINEL_LOG_LEVEL:-INFO}
+    SENTINEL_ANON_RATE: ${SENTINEL_ANON_RATE:-30/min}
+    SENTINEL_WEB_CONCURRENCY: ${SENTINEL_WEB_CONCURRENCY:-2}
+    SENTINEL_WEB_THREADS: ${SENTINEL_WEB_THREADS:-4}
+    SENTINEL_REQUEST_TIMEOUT: ${SENTINEL_REQUEST_TIMEOUT:-180}
+    SENTINEL_KEEPALIVE: ${SENTINEL_KEEPALIVE:-75}
+    SENTINEL_MAX_REQUESTS: ${SENTINEL_MAX_REQUESTS:-0}
+    JWT_ACCESS_TOKEN_LIFETIME_HOURS: ${JWT_ACCESS_TOKEN_LIFETIME_HOURS:-1}
+    JWT_REFRESH_TOKEN_LIFETIME_DAYS: ${JWT_REFRESH_TOKEN_LIFETIME_DAYS:-1}
+    Q_CLUSTER_WORKERS: ${Q_CLUSTER_WORKERS:-2}
+    Q_CLUSTER_TIMEOUT: ${Q_CLUSTER_TIMEOUT:-3600}
+    Q_CLUSTER_RETRY: ${Q_CLUSTER_RETRY:-4200}
+    Q_CLUSTER_MAX_ATTEMPTS: ${Q_CLUSTER_MAX_ATTEMPTS:-1}
+    NEWSDATA_API_KEY: ${NEWSDATA_API_KEY:-}
+    APIDIRECT_API_KEY: ${APIDIRECT_API_KEY:-}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-}
+    GEMINI_DISCOVERY_MODEL: ${GEMINI_DISCOVERY_MODEL:-}
+    GEMINI_SENTIMENT_MODEL: ${GEMINI_SENTIMENT_MODEL:-}
+    GEMINI_NARRATIVE_MODEL: ${GEMINI_NARRATIVE_MODEL:-}
+    APIFY_API_KEY: ${APIFY_API_KEY:-}
+    EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+    RESEND_API_KEY: ${RESEND_API_KEY:-}
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-Sentinel Alerts <onboarding@resend.dev>}
+    ALERT_NOTIFICATION_EMAILS: ${ALERT_NOTIFICATION_EMAILS:-}
+
+services:
+  db:
+    <<: *hardened
+    # PostgreSQL 16.16 (deploy/db), run as the postgres user: no capabilities, read-only apart from its data volume,
+    # its socket folder and temporary files. The same minor release as the backup image's client tools.
+    image: sentinel-db:local
+    build: { context: ./db, args: { SENTINEL_VERSION: "${SENTINEL_VERSION:-dev}" } }
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sentinel
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in sentinel.env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    tmpfs: ["/tmp", "/var/run/postgresql"]
+    oom_score_adj: 300
+    mem_limit: ${SENTINEL_DB_MEMORY:-512m}
+    memswap_limit: ${SENTINEL_DB_MEMORY:-512m}
+    cpus: ${SENTINEL_DB_CPUS:-1.0}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Once per release, before the API and the worker start: migrations, the shared cache table, static files, and
+  # Django's deployment checks (any warning stops the release).
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    restart: "no"
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+    volumes:
+      - static:/var/lib/sentinel/static
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ["serve"]
+    mem_limit: ${SENTINEL_API_MEMORY:-768m}
+    memswap_limit: ${SENTINEL_API_MEMORY:-768m}
+    cpus: ${SENTINEL_API_CPUS:-1.0}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Exactly one: Django-Q2 runs the queued flows, the alert emails and the scheduled flows.
+  worker:
+    <<: *app
+    command: ["worker"]
+    mem_limit: ${SENTINEL_WORKER_MEMORY:-1g}
+    memswap_limit: ${SENTINEL_WORKER_MEMORY_SWAP:-1536m}
+    cpus: ${SENTINEL_WORKER_CPUS:-1.0}
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import django,sys; django.setup(); from django_q.status import Stat; sys.exit(0 if Stat.get_all() else 1)"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *hardened
+    # The console's source sits beside the backend's on the server (/opt/sentinel/web); its Dockerfile is its own.
+    image: sentinel-web:local
+    build:
+      context: ${SENTINEL_WEB_SRC:-../../web}
+      args:
+        NEXT_PUBLIC_API_URL: https://${SENTINEL_HOSTNAME:?set SENTINEL_HOSTNAME in sentinel.env}
+        SENTINEL_VERSION: ${SENTINEL_VERSION:-dev}
+    tmpfs: ["/tmp", "/app/.next/cache:mode=1777"]
+    restart: unless-stopped
+    mem_limit: ${SENTINEL_WEB_MEMORY:-384m}
+    memswap_limit: ${SENTINEL_WEB_MEMORY:-384m}
+    cpus: ${SENTINEL_WEB_CPUS:-0.5}
+
+  gateway:
+    <<: *hardened
+    image: sentinel-gateway:local
+    build: { context: ./gateway, args: { SENTINEL_VERSION: "${SENTINEL_VERSION:-dev}" } }
+    restart: unless-stopped
+    user: "10001:10001"
+    environment:
+      XDG_CONFIG_HOME: /tmp/config
+      XDG_DATA_HOME: /tmp/data
+    volumes:
+      - static:/srv/static:ro
+    networks:
+      default: {}
+      edge:
+        aliases: [sentinel-gateway]
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+  backup:
+    <<: *hardened
+    image: sentinel-backup:local
+    build: { context: ./backup, args: { SENTINEL_VERSION: "${SENTINEL_VERSION:-dev}" } }
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: sentinel
+      PGUSER: sentinel
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in sentinel.env}
+      SENTINEL_BACKUP_AT: ${SENTINEL_BACKUP_AT:-01:30}
+      SENTINEL_BACKUP_KEEP_DAYS: ${SENTINEL_BACKUP_KEEP_DAYS:-14}
+      SENTINEL_BACKUP_MAX_AGE_HOURS: ${SENTINEL_BACKUP_MAX_AGE_HOURS:-26}
+      SENTINEL_BACKUP_AGE_RECIPIENT: ${SENTINEL_BACKUP_AGE_RECIPIENT:-}
+    volumes:
+      - ${SENTINEL_BACKUP_PATH:-/opt/sentinel/backups}:/backups
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "sentinel-backup", "health"]
+      interval: 5m
+      timeout: 30s
+      retries: 2
+      start_period: 5m
+      start_interval: 10s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  db-data:
+  static:
+
+networks:
+  edge:
+    external: true
+    name: ${SENTINEL_EDGE_NETWORK:-edge}

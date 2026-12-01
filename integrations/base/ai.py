@@ -71,6 +71,10 @@ class SentimentResult:
     probability vector (anger/joy/sadness/surprise, sums to ~1), and
     independent content-flag probabilities (hate_speech/harassment/
     incitement) used by the alerts pipeline.
+
+    post_index is the position, in the list given to analyze_sentiment, of the post this result is for. A provider may
+    return fewer results than posts (a post the model skipped), so callers pair results with posts by post_index, never
+    by list position: a shifted pairing would attach one author's flags to another author's post.
     """
     sentiment: str  # positive, neutral, negative
     confidence: float
@@ -78,9 +82,11 @@ class SentimentResult:
     aspects: List[AspectSentiment] = field(default_factory=list)
     emotions: Dict[str, float] = field(default_factory=dict)
     flags: Dict[str, float] = field(default_factory=dict)
+    post_index: Optional[int] = None
 
     def to_dict(self) -> dict:
         return {
+            "post_index": self.post_index,
             "sentiment": self.sentiment,
             "confidence": self.confidence,
             "summary": self.summary,
@@ -188,7 +194,8 @@ class AIAnalysisProviderInterface(BaseProvider):
             include_aspects: Whether to include aspect-level analysis.
 
         Returns:
-            List of SentimentResult for each post.
+            One SentimentResult per post the model answered for, each with post_index set to that post's position in
+            posts. Posts the model skipped have no result.
 
         Raises:
             IntegrationError: If the AI analysis fails.
@@ -241,3 +248,14 @@ class AIAnalysisProviderInterface(BaseProvider):
         if include_narrative:
             results["narrative"] = self.analyze_narrative(posts).to_dict()
         return results
+
+
+def model_info(provider, task: str) -> dict:
+    """Which AI produced a result (provider and model), stored with every analysis result for traceability: models
+    are retired and replaced, and an analysis must be attributable to the model that made it."""
+    model_for = getattr(provider, "model_for", None)
+    return {
+        "provider": getattr(provider, "provider_name", type(provider).__name__),
+        "model": model_for(task) if callable(model_for) else getattr(provider, "MODEL_ID", ""),
+        "task": task,
+    }

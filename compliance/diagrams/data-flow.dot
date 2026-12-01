@@ -1,0 +1,77 @@
+// Project Sentinel: production data flows and what crosses Nigeria's border.
+// Used by A-09 (Data Inventory, Classification and DPIA Screening) and D-06 (DPIA draft); B-02 holds the
+// data-residency record and B-01 the full architecture. Sentinel components: green. External parties: grey.
+// Bold amber arrows carry data across the border; their labels sit on the border. Dashed: only when switched on
+// or chosen. Layout notes: rankdir=LR, so nodes of one rank stand in a column; a same-rank edge's head is drawn
+// above its tail.
+digraph data_flow {
+  graph [rankdir=LR, fontname="Liberation Sans", fontsize=11, nodesep=0.18, ranksep=0.25, newrank=true,
+         label="Bold amber arrows carry data across Nigeria's border. Dashed: only when switched on or chosen.\nStaging (BeeSoft, Hetzner, Finland) runs the same software with test data only and receives no production data.",
+         labelloc=b, labeljust=l];
+  node [shape=box style="rounded,filled" fontname="Liberation Sans" fontsize=10];
+  edge [fontname="Liberation Sans" fontsize=9 color="#374151" fontcolor="#374151" arrowsize=0.7];
+
+  users [label="NITDA users\n(browser, HTTPS)" fillcolor="#F3F4F6" color="#6B7280"];
+
+  subgraph cluster_nigeria {
+    label="Nigeria: NITDA production\n(Linux VM with Docker)";
+    style="rounded,dashed"; color="#006633"; fontcolor="#006633"; fontsize=11; labelloc=t;
+
+    webapi [label="web console and API\n(edge, gateway,\nNext.js, Django REST)" fillcolor="#E6F0EA" color="#006633"];
+    db [label="PostgreSQL database\nposts, articles,\nsignals, analysis,\nflags, alerts, reports,\nusers, audit trail" fillcolor="#E6F0EA" color="#006633"];
+    backup [label="backup service\nnightly dump,\nage-encrypted, 14 days" fillcolor="#E6F0EA" color="#006633"];
+    nitdabackup [label="NITDA backup storage\nin Nigeria\n(ITD to arrange)" fillcolor="#F3F4F6" color="#6B7280"];
+    worker [label="worker\nflows, alert emails,\nschedules,\nretention purge" fillcolor="#E6F0EA" color="#006633"];
+  }
+
+  // Labels of the cross-border flows (they stand between the two clusters, on the border)
+  node [shape=plaintext style="" fontsize=9 fontcolor="#B45309"];
+  l_apidirect [label="sends: search terms\nreceives: public posts\n(text, handle, display\nname, engagement,\nraw record)"];
+  l_newsdata [label="sends: search terms,\ncountry ng\nreceives: news articles"];
+  l_gemini [label="sends: post text and\nplatform; news titles\nand excerpts (no\nauthor handles)\nreceives: sentiment,\nemotion, flags,\nkeywords, narratives"];
+  l_resend [label="sends: recipients'\naddresses, alert\nmetadata (no post\ntext, no author)"];
+  l_apify [label="sends: author handles,\npost URLs\nreceives: profiles,\nthreads (only if\napproved)"];
+  l_letsencrypt [label="hostname only\n(not personal data)" fontcolor="#374151"];
+  node [shape=box style="rounded,filled" fontsize=10 fontcolor="black"];
+
+  subgraph cluster_abroad {
+    label="Outside Nigeria:\nexternal processors";
+    style="rounded,dashed"; color="#6B7280"; fontcolor="#374151"; fontsize=11; labelloc=t;
+
+    apidirect [label="API Direct\nX and Instagram search\nUK company; processing\nlocation not published" fillcolor="#F3F4F6" color="#6B7280"];
+    newsdata [label="NewsData.io\nnews articles\nIndia company; AWS,\nGCP, DigitalOcean" fillcolor="#F3F4F6" color="#6B7280"];
+    gemini [label="Google Gemini API\nAI analysis; global\ninfrastructure, no\nresidency commitment" fillcolor="#F3F4F6" color="#6B7280"];
+    resend [label="Resend\nalert emails to\nNITDA staff\nUnited States" fillcolor="#F3F4F6" color="#6B7280"];
+    apify [label="Apify\nauthor profiles, threads\nEU and US; off until\nthe DPIA approves" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
+    letsencrypt [label="Let's Encrypt\nTLS certificates\n(TLS mode 'auto'\nonly)" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
+  }
+
+  // Column 1 (Nigeria), top to bottom: NITDA backup storage, backup, database, web console and API; users below.
+  // (In this layout the head of a same-rank edge stands above its tail.)
+  { rank=same; users; webapi; db; backup; nitdabackup; }
+  users -> webapi [dir=both];
+  webapi -> db [dir=both];
+  db -> backup;
+  backup -> nitdabackup [label="copy"];
+  // Column 2: the worker, beside the database.
+  db -> worker [dir=both];
+
+  // Columns 3 and 4: labels, then the external processors, top to bottom in this order.
+  { rank=same; apidirect; newsdata; gemini; resend; apify; letsencrypt; }
+  letsencrypt -> apify -> resend -> gemini -> newsdata -> apidirect [style=invis];
+  worker -> l_letsencrypt [style=invis];
+
+  // Across the border ("sends" leaves Nigeria, "receives" comes back)
+  worker -> l_apidirect [dir=back color="#B45309" penwidth=2];
+  l_apidirect -> apidirect [color="#B45309" penwidth=2];
+  worker -> l_newsdata [dir=back color="#B45309" penwidth=2];
+  l_newsdata -> newsdata [color="#B45309" penwidth=2];
+  worker -> l_gemini [dir=back color="#B45309" penwidth=2];
+  l_gemini -> gemini [color="#B45309" penwidth=2];
+  worker -> l_resend [dir=none color="#B45309" penwidth=2];
+  l_resend -> resend [color="#B45309" penwidth=2];
+  worker -> l_apify [dir=back color="#B45309" penwidth=2 style=dashed];
+  l_apify -> apify [color="#B45309" penwidth=2 style=dashed];
+  webapi -> l_letsencrypt [dir=back style=dashed constraint=false];
+  l_letsencrypt -> letsencrypt [style=dashed];
+}

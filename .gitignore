@@ -88,8 +88,10 @@ celerybeat.pid
 # SageMath parsed files
 *.sage.py
 
-# Environments
+# Environments (provider keys: .env for staging, .env.production for NITDA production; never committed)
 .env
+.env.*
+!.env.example
 .venv
 env/
 venv/
@@ -152,3 +154,7 @@ logs/
 
 # Docker
 *.pid
+
+# Compliance: generated documents and per-release evidence (SBOMs, scan reports) live in the submission folder
+compliance/dist/
+compliance/evidence/releases/

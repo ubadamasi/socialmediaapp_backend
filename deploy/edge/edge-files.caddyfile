@@ -1,0 +1,5 @@
+# HTTPS with the certificate NITDA provides (mounted from SENTINEL_TLS_DIR); plain HTTP is redirected to HTTPS.
+{$SENTINEL_HOSTNAME} {
+	tls /certs/fullchain.pem /certs/privkey.pem
+	reverse_proxy gateway:8080
+}

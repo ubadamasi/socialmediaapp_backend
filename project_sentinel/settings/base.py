@@ -28,6 +28,7 @@ DJANGO_APPS = [
 THIRD_PARTY_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',  # makes BLACKLIST_AFTER_ROTATION (SIMPLE_JWT below) take effect
     'corsheaders',
     'django_filters',
     'django_q',
@@ -47,12 +48,15 @@ LOCAL_APPS = [
     'reporting',
     'system',
     'alerts',
+    'audit',
+    'mfa',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'common.middleware.RejectNulCharactersMiddleware',  # %00 in a query: 400 (PostgreSQL text cannot hold it)
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -60,6 +64,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'audit.middleware.AuditMiddleware',  # last: sees the user DRF authenticated and the response status
 ]
 
 ROOT_URLCONF = 'project_sentinel.urls'
@@ -96,7 +101,7 @@ AUTH_USER_MODEL = 'users.AdminUser'
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 12}},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
@@ -127,7 +132,9 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'DEFAULT_PAGINATION_CLASS': 'common.pagination.StandardPagination',   # ?page_size= up to 100
+    # Malformed lookup values (a UUID filter given "abc") are answered with 400, not 500 (common.api_errors)
+    'EXCEPTION_HANDLER': 'common.api_errors.api_exception_handler',
     'PAGE_SIZE': 20,
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
@@ -191,6 +198,11 @@ ALERT_NOTIFICATION_EMAILS = config(
 NEWSDATA_API_KEY = config('NEWSDATA_API_KEY', default='')
 APIDIRECT_API_KEY = config('APIDIRECT_API_KEY', default='')
 GEMINI_API_KEY = config('GEMINI_API_KEY', default='')
+GEMINI_MODEL = config('GEMINI_MODEL', default='')  # empty: GeminiProvider.DEFAULT_MODEL_ID
+# Per-task models (empty: GEMINI_MODEL), e.g. a more consistent model for sentiment only (see the AI evaluation).
+GEMINI_DISCOVERY_MODEL = config('GEMINI_DISCOVERY_MODEL', default='')
+GEMINI_SENTIMENT_MODEL = config('GEMINI_SENTIMENT_MODEL', default='')
+GEMINI_NARRATIVE_MODEL = config('GEMINI_NARRATIVE_MODEL', default='')
 APIFY_API_KEY = config('APIFY_API_KEY', default='')
 
 # Provider Configuration (which provider to use for each capability)
@@ -238,3 +250,35 @@ LOGGING = {
         },
     },
 }
+
+# Audit trail (audit app): events are kept this many days; the purge never goes below 366 (12 months).
+AUDIT_RETENTION_DAYS = config('AUDIT_RETENTION_DAYS', default=400, cast=int)
+
+# Two-step sign-in (mfa app): required for every superuser and every user whose role level is at least this
+# (40 = Administrator); others may enrol by choice. The issuer is the name shown in authenticator apps.
+MFA_REQUIRED_ROLE_LEVEL = config('MFA_REQUIRED_ROLE_LEVEL', default=40, cast=int)
+MFA_ISSUER = config('MFA_ISSUER', default='NITDA-SMTAP')
+
+# Key for secrets encrypted in the database (common.crypto). Empty: derived from SECRET_KEY (development and
+# tests only; production requires it, and it must never change once MFA secrets exist).
+FIELD_ENCRYPTION_KEY = config('FIELD_ENCRYPTION_KEY', default='')
+
+# Rate limits for sign-in and its second step, per client (DRF ScopedRateThrottle on those views).
+REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
+    'auth': config('SENTINEL_AUTH_RATE', default='10/min'),
+    'mfa': config('SENTINEL_MFA_RATE', default='10/min'),
+}
+
+# Seconds the dashboard and analytics aggregates are kept (reporting.aggregators.cached_aggregate); 0 = no caching
+# (development and tests); production: 60.
+DASHBOARD_CACHE_SECONDS = config('DASHBOARD_CACHE_SECONDS', default=0, cast=int)
+
+# Author profiling (the flows' enrichment step: profiles, follower counts and threads of the authors found, scraped
+# through Apify) is high-risk processing under the NDPA 2023, so it is off platform-wide until the NITDA Data
+# Protection Officer approves it in the DPIA. When off, flows skip the step whatever their own configuration says.
+ENRICHMENT_ENABLED = config('ENRICHMENT_ENABLED', default=False, cast=bool)
+
+# Retention of collected data (listening.retention): sessions, posts, articles, reports and alerts older than this
+# many days are deleted daily. 0 keeps everything, until the NITDA Data Protection Officer sets the period.
+DATA_RETENTION_DAYS = config('DATA_RETENTION_DAYS', default=0, cast=int)
+

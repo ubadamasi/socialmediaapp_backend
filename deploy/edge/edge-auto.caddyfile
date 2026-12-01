@@ -1,0 +1,9 @@
+# HTTPS with a Let's Encrypt certificate; plain HTTP is redirected to HTTPS.
+# Let's Encrypt only (Caddy would otherwise fall back to ZeroSSL): the only certificate authority disclosed (C-08).
+{
+	cert_issuer acme
+}
+
+{$SENTINEL_HOSTNAME} {
+	reverse_proxy gateway:8080
+}

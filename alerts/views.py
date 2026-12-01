@@ -26,6 +26,7 @@ from alerts.serializers import (
     KeywordWatchlistListSerializer,
     KeywordWatchlistSerializer,
 )
+from common.params import date_param, uuid_param
 from core.enums import AlertStatus, SeverityBand
 from users.mixins import ModuleActionMixin, ModulePermissionMixin
 from users.permissions import HasModulePermission
@@ -74,16 +75,17 @@ class AlertViewSet(
             qs = qs.filter(status=status_param)
         if (flag_type := params.get("flag_type")):
             qs = qs.filter(flag_type=flag_type)
-        if (signal_id := params.get("signal")):
+        # Parameters of the wrong form are answered with 400 (common.params)
+        if (signal_id := uuid_param(params, "signal")):
             qs = qs.filter(signal_id=signal_id)
-        if (session_id := params.get("listening_session")):
+        if (session_id := uuid_param(params, "listening_session")):
             qs = qs.filter(listening_session_id=session_id)
         if (sev := params.get("severity__gte")):
             try:
                 qs = qs.filter(severity__gte=int(sev))
             except ValueError:
                 pass
-        if (bucket := params.get("bucket_date")):
+        if (bucket := date_param(params, "bucket_date")):
             qs = qs.filter(bucket_date=bucket)
         return qs
 

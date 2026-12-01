@@ -9,6 +9,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
     CustomTokenObtainPairView,
+    LogoutView,
     AdminUserViewSet,
     RoleViewSet,
     UserRoleViewSet,
@@ -23,6 +24,8 @@ urlpatterns = [
     # Authentication endpoints
     path("auth/token/", CustomTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path("auth/logout/", LogoutView.as_view(), name="logout"),
+    path("auth/mfa/", include("mfa.urls")),
 
     # User management, role, and user-role endpoints
     path("", include(router.urls)),

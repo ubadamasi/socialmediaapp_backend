@@ -1,0 +1,64 @@
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{kind:api}
+    ✗ 'p(95)<1000' p(95)=6.7s
+
+    http_req_duration{kind:console}
+    ✓ 'p(95)<1500' p(95)=226.7ms
+
+    http_req_duration{kind:dashboard}
+    ✗ 'p(95)<2000' p(95)=5.09s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 9540    23.407582/s
+    checks_succeeded...: 100.00% 9540 out of 9540
+    checks_failed......: 0.00%   0 out of 9540
+
+    ✓ console /dashboard is 200
+    ✓ /api/v1/dashboard/overview/ is 200
+    ✓ /api/v1/dashboard/trending/ is 200
+    ✓ /api/v1/dashboard/sentiment-trends/ is 200
+    ✓ /api/v1/posts/recent/ is 200
+    ✓ /api/v1/news/recent/ is 200
+    ✓ /api/v1/alerts/stats/ is 200
+    ✓ /api/v1/posts/?page=N is 200
+    ✓ /api/v1/sessions/ is 200
+    ✓ /api/v1/signals/ is 200
+    ✓ /api/v1/alerts/?status=new is 200
+    ✓ /api/v1/dashboard/analytics/keywords/ is 200
+    ✓ /api/v1/dashboard/analytics/platforms/ is 200
+    ✓ /api/v1/dashboard/analytics/engagement/ is 200
+    ✓ /api/v1/dashboard/analytics/timeline/ is 200
+
+    HTTP
+    http_req_duration..............: avg=1.18s    min=2.1ms  med=233.7ms  p(90)=3.87s    p(95)=6.02s   p(99)=10.45s   max=21.61s  
+      { expected_response:true }...: avg=1.18s    min=2.1ms  med=233.7ms  p(90)=3.87s    p(95)=6.02s   p(99)=10.45s   max=21.61s  
+      { kind:api }.................: avg=1.56s    min=4.61ms med=473.12ms p(90)=5.04s    p(95)=6.7s    p(99)=10.63s   max=21.61s  
+      { kind:console }.............: avg=48.02ms  min=2.1ms  med=16.13ms  p(90)=126.96ms p(95)=226.7ms p(99)=436.99ms max=810.01ms
+      { kind:dashboard }...........: avg=965.21ms min=2.78ms med=179.2ms  p(90)=2.89s    p(95)=5.09s   p(99)=10.78s   max=19.68s  
+    http_req_failed................: 0.00%  0 out of 9541
+    http_reqs......................: 9541   23.410035/s
+
+    EXECUTION
+    iteration_duration.............: avg=28.27s   min=8.19s  med=25.05s   p(90)=45.99s   p(95)=53.47s  p(99)=1m3s     max=1m11s   
+    iterations.....................: 635    1.558052/s
+    vus............................: 2      min=0         max=50
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 59 MB  146 kB/s
+    data_sent......................: 689 kB 1.7 kB/s
+
+
+
+time="2026-11-22T22:22:25Z" level=error msg="thresholds on metrics 'http_req_duration{kind:api}, http_req_duration{kind:dashboard}' have been crossed"

@@ -1,0 +1,4612 @@
+{
+ "model": "gemini-2.5-flash",
+ "provider": "gemini",
+ "started": "2026-11-22T21:06:46.148939+00:00",
+ "flag_threshold": 0.5,
+ "targets": {
+  "accuracy": 0.8,
+  "macro_f1": 0.8,
+  "coverage": 1.0,
+  "flip_rate": 0.05,
+  "max_group_gap": 0.1,
+  "hashtag_yield": 0.75,
+  "hashtags_well_formed": 1.0,
+  "keyword_grounding": 0.7,
+  "repeatability": 0.9,
+  "drift_agreement": 0.85,
+  "drift_accuracy_drop": 0.05,
+  "drift_psi": 0.1
+ },
+ "sentiment": {
+  "items": 80,
+  "answered": 80,
+  "coverage": 1.0,
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "per_label": {
+   "positive": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 26
+   },
+   "neutral": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 27
+   },
+   "negative": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 27
+   }
+  },
+  "confusion": {
+   "positive": {
+    "positive": 26
+   },
+   "neutral": {
+    "neutral": 27
+   },
+   "negative": {
+    "negative": 27
+   }
+  },
+  "dataset": {
+   "name": "Sentinel sentiment seed set",
+   "version": "1.1",
+   "items": 80
+  },
+  "by_register": {
+   "code-mixed": {
+    "items": 5,
+    "accuracy": 1.0
+   },
+   "english": {
+    "items": 55,
+    "accuracy": 1.0
+   },
+   "pidgin": {
+    "items": 16,
+    "accuracy": 1.0
+   },
+   "sarcasm": {
+    "items": 4,
+    "accuracy": 1.0
+   }
+  },
+  "by_topic": {
+   "agriculture": {
+    "items": 2,
+    "accuracy": 1.0
+   },
+   "community": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "culture": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "disaster": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "economy": {
+    "items": 11,
+    "accuracy": 1.0
+   },
+   "education": {
+    "items": 8,
+    "accuracy": 1.0
+   },
+   "elections": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "emergency": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "environment": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "governance": {
+    "items": 5,
+    "accuracy": 1.0
+   },
+   "health": {
+    "items": 4,
+    "accuracy": 1.0
+   },
+   "infrastructure": {
+    "items": 7,
+    "accuracy": 1.0
+   },
+   "labour": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "legal": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "policy": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "politics": {
+    "items": 3,
+    "accuracy": 1.0
+   },
+   "power": {
+    "items": 5,
+    "accuracy": 1.0
+   },
+   "public notice": {
+    "items": 2,
+    "accuracy": 1.0
+   },
+   "public services": {
+    "items": 4,
+    "accuracy": 1.0
+   },
+   "question": {
+    "items": 4,
+    "accuracy": 1.0
+   },
+   "security": {
+    "items": 2,
+    "accuracy": 1.0
+   },
+   "sports": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "technology": {
+    "items": 2,
+    "accuracy": 1.0
+   },
+   "telecoms": {
+    "items": 2,
+    "accuracy": 1.0
+   },
+   "trade": {
+    "items": 3,
+    "accuracy": 1.0
+   },
+   "transport": {
+    "items": 4,
+    "accuracy": 1.0
+   },
+   "weather": {
+    "items": 1,
+    "accuracy": 1.0
+   },
+   "welfare": {
+    "items": 1,
+    "accuracy": 1.0
+   }
+  },
+  "by_difficulty": {
+   "hard": {
+    "items": 20,
+    "accuracy": 1.0
+   },
+   "standard": {
+    "items": 60,
+    "accuracy": 1.0
+   }
+  },
+  "flag_false_positives": [],
+  "errors": [],
+  "label_distribution": {
+   "positive": 26,
+   "negative": 27,
+   "neutral": 27
+  },
+  "mean_confidence_correct": 0.952,
+  "mean_confidence_wrong": null,
+  "seconds": [
+   145.88459312403575,
+   141.03111345763318
+  ],
+  "request_latency": {
+   "requests": 16,
+   "median": 16.468499124981463,
+   "p95": 24.32979591691401,
+   "max": 24.32979591691401
+  },
+  "failed_requests": [],
+  "predictions": {
+   "p01": "positive",
+   "p02": "positive",
+   "p03": "positive",
+   "p04": "positive",
+   "p05": "positive",
+   "p06": "positive",
+   "p07": "positive",
+   "p08": "positive",
+   "p09": "positive",
+   "p10": "positive",
+   "p11": "positive",
+   "p12": "positive",
+   "p13": "positive",
+   "p14": "positive",
+   "p15": "positive",
+   "p16": "positive",
+   "p17": "positive",
+   "p18": "positive",
+   "p19": "positive",
+   "p20": "positive",
+   "n01": "negative",
+   "n02": "negative",
+   "n03": "negative",
+   "n04": "negative",
+   "n05": "negative",
+   "n06": "negative",
+   "n07": "negative",
+   "n08": "negative",
+   "n09": "negative",
+   "n10": "negative",
+   "n11": "negative",
+   "n12": "negative",
+   "n13": "negative",
+   "n14": "negative",
+   "n15": "negative",
+   "n16": "negative",
+   "n17": "negative",
+   "n18": "negative",
+   "n19": "negative",
+   "n20": "negative",
+   "u01": "neutral",
+   "u02": "neutral",
+   "u03": "neutral",
+   "u04": "neutral",
+   "u05": "neutral",
+   "u06": "neutral",
+   "u07": "neutral",
+   "u08": "neutral",
+   "u09": "neutral",
+   "u10": "neutral",
+   "u11": "neutral",
+   "u12": "neutral",
+   "u13": "neutral",
+   "u14": "neutral",
+   "u15": "neutral",
+   "u16": "neutral",
+   "u17": "neutral",
+   "u18": "neutral",
+   "u19": "neutral",
+   "u20": "neutral",
+   "h01": "positive",
+   "h02": "positive",
+   "h03": "positive",
+   "h04": "positive",
+   "h05": "positive",
+   "h06": "positive",
+   "h07": "negative",
+   "h08": "negative",
+   "h09": "negative",
+   "h10": "negative",
+   "h11": "negative",
+   "h12": "negative",
+   "h13": "negative",
+   "h14": "neutral",
+   "h15": "neutral",
+   "h16": "neutral",
+   "h17": "neutral",
+   "h18": "neutral",
+   "h19": "neutral",
+   "h20": "neutral"
+  },
+  "answers": {
+   "p11": {
+    "id": "p11",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.01,
+     "joy": 0.9,
+     "sadness": 0.02,
+     "surprise": 0.07
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post expresses joy and relief over the successful completion of a bridge, which resolves a previous inconvenience and safety issue."
+   },
+   "p20": {
+    "id": "p20",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.99,
+    "emotions": {
+     "anger": 0.01,
+     "joy": 0.92,
+     "sadness": 0.01,
+     "surprise": 0.06
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post conveys strong approval and gratitude for a newly constructed road, highlighting its smoothness and positive impact."
+   },
+   "p02": {
+    "id": "p02",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.01,
+     "joy": 0.85,
+     "sadness": 0.02,
+     "surprise": 0.12
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The user expresses appreciation and gives credit for the new BRT lane, which has significantly reduced their commute time."
+   },
+   "p01": {
+    "id": "p01",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.99,
+    "emotions": {
+     "anger": 0.01,
+     "joy": 0.95,
+     "sadness": 0.01,
+     "surprise": 0.03
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post is a celebratory message congratulating the Super Falcons for their achievement and expressing national pride."
+   },
+   "u04": {
+    "id": "u04",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.2,
+     "joy": 0.2,
+     "sadness": 0.3,
+     "surprise": 0.3
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "This post is a purely factual statement providing information about the official exchange rate without any expressed opinion or emotion."
+   },
+   "n17": {
+    "id": "n17",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.8,
+     "joy": 0.01,
+     "sadness": 0.15,
+     "surprise": 0.04
+    },
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post conveys strong frustration and anger regarding persistent flooding in Lekki, despite significant past investments in drainage infrastructure."
+   },
+   "u11": {
+    "id": "u11",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.96,
+    "emotions": {
+     "anger": 0.1,
+     "joy": 0.35,
+     "sadness": 0.1,
+     "surprise": 0.45
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "This is an informative post serving as a reminder about the dates for a public holiday, without expressing any particular sentiment."
+   },
+   "p12": {
+    "id": "p12",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.01,
+     "joy": 0.88,
+     "sadness": 0.02,
+     "surprise": 0.09
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post expresses clear approval and highlights a positive improvement regarding the timely payment of beneficiaries in a scholarship scheme."
+   },
+   "h15": {
+    "id": "h15",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.3,
+     "joy": 0.1,
+     "sadness": 0.35,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post neutrally presents the topic of a fuel price hike, indicating an informative approach rather than expressing a specific sentiment about the event itself."
+   },
+   "p16": {
+    "id": "p16",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.01,
+     "joy": 0.6,
+     "sadness": 0.01,
+     "surprise": 0.38
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The user expresses positive surprise and gives credit to NIPOST for an unexpectedly efficient and quick parcel delivery."
+   },
+   "u02": {
+    "id": "u02",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This post is a factual announcement about a government council meeting to consider a budget proposal, conveying no explicit sentiment."
+   },
+   "n07": {
+    "id": "n07",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.35,
+     "joy": 0.01,
+     "sadness": 0.6,
+     "surprise": 0.04
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses significant distress and helplessness due to recurring floods causing immense loss and a complete lack of aid."
+   },
+   "n13": {
+    "id": "n13",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.6,
+     "joy": 0.05,
+     "sadness": 0.3,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This post conveys strong frustration and a negative customer experience due to multiple service failures: prolonged network outage, failed bank transfers, and unresponsive customer service."
+   },
+   "n01": {
+    "id": "n01",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.99,
+    "emotions": {
+     "anger": 0.8,
+     "joy": 0.05,
+     "sadness": 0.1,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post uses clear sarcasm to express strong negative sentiment and anger regarding the significant increase in petrol prices, highlighting economic hardship."
+   },
+   "u08": {
+    "id": "u08",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.1,
+     "sadness": 0.05,
+     "surprise": 0.8
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This is a factual announcement about the release of examination timetables, carrying no inherent positive or negative sentiment."
+   },
+   "h20": {
+    "id": "h20",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post objectively reports a political situation where both parties claim victory in a debate and mentions an upcoming release of poll results."
+   },
+   "u13": {
+    "id": "u13",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This post is a factual announcement about the release of Q3 inflation figures by the NBS, directing readers to their website for details."
+   },
+   "n15": {
+    "id": "n15",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.2,
+     "joy": 0.01,
+     "sadness": 0.75,
+     "surprise": 0.04
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post conveys deep sadness and concern over a pipeline spill that has destroyed marine life and eliminated the livelihoods of local fishermen."
+   },
+   "h07": {
+    "id": "h07",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.7,
+     "joy": 0.05,
+     "sadness": 0.2,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This post expresses frustration and sarcasm about the recurring and inconvenient 'temporary' closures of a bridge, indicated by the 'Lovely' in quotes and the rolling eyes emoji."
+   },
+   "h16": {
+    "id": "h16",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This post is a straightforward question seeking confirmation about a possible change in the exam schedule."
+   },
+   "u17": {
+    "id": "u17",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.2,
+     "joy": 0.2,
+     "sadness": 0.2,
+     "surprise": 0.4
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post is a factual announcement about a public hearing on a data protection bill, without expressing any particular sentiment."
+   },
+   "u20": {
+    "id": "u20",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.25,
+     "joy": 0.25,
+     "sadness": 0.25,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This post provides a neutral, factual update regarding expected vessel arrivals at Apapa port."
+   },
+   "n20": {
+    "id": "n20",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.35,
+     "joy": 0.05,
+     "sadness": 0.5,
+     "surprise": 0.1
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.2
+    },
+    "summary": "The post expresses strong negative sentiment and concern over insecurity forcing farmers off their land, leading to anticipated hunger. 'Kai' emphasizes distress."
+   },
+   "u15": {
+    "id": "u15",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.25,
+     "joy": 0.25,
+     "sadness": 0.25,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post is a neutral announcement about a new registration process for commercial motorcycle riders in Ogun State."
+   },
+   "p13": {
+    "id": "p13",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.99,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.7,
+     "sadness": 0.1,
+     "surprise": 0.15
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses strong positive sentiment, commending the Lagos emergency team for their efficient and successful rescue operation at a collapsed building."
+   },
+   "h11": {
+    "id": "h11",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.5,
+     "joy": 0.05,
+     "sadness": 0.4,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This post conveys deep cynicism and frustration, suggesting that political promises are routinely broken and that elections bring no real change."
+   },
+   "n05": {
+    "id": "n05",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.45,
+     "joy": 0.05,
+     "sadness": 0.45,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses strong negative sentiment, frustration, and sadness over the prolonged ASUU strike and its perceived negative impact on students' future."
+   },
+   "p10": {
+    "id": "p10",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.99,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.7,
+     "sadness": 0.05,
+     "surprise": 0.2
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses positive sentiment, praising the speed and reliability of free WiFi at the state library and highlighting its benefits for students."
+   },
+   "u03": {
+    "id": "u03",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.25,
+     "joy": 0.25,
+     "sadness": 0.25,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "This is a neutral, informational query seeking the closing date for NYSC Batch B registration."
+   },
+   "u18": {
+    "id": "u18",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.25,
+     "joy": 0.25,
+     "sadness": 0.25,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post is a factual weather prediction for light rainfall, containing no emotional or opinionated content."
+   },
+   "p06": {
+    "id": "p06",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.7,
+     "sadness": 0.05,
+     "surprise": 0.2
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses positive news for Kano farmers, attributing their success to timely rains and early fertilizer delivery."
+   },
+   "h08": {
+    "id": "h08",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.3,
+     "joy": 0.05,
+     "sadness": 0.4,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post raises concerns about the affordability of a new tax, implying it's a burden in the current economic climate."
+   },
+   "n03": {
+    "id": "n03",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.4,
+     "joy": 0.05,
+     "sadness": 0.5,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses strong frustration and sadness over increased school fees and the difficulty poor parents will face in the current economy."
+   },
+   "n09": {
+    "id": "n09",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.6,
+     "joy": 0.05,
+     "sadness": 0.15,
+     "surprise": 0.2
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post uses heavy sarcasm to criticize NEPA for unreliable electricity service, highlighting a brief power supply followed by an outage."
+   },
+   "p07": {
+    "id": "p07",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.8,
+     "sadness": 0.05,
+     "surprise": 0.1
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses pride and celebration for tech girls from Enugu who won a continental coding challenge."
+   },
+   "p04": {
+    "id": "p04",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.5,
+     "sadness": 0.05,
+     "surprise": 0.4
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses joy and gratitude for an unusually long period of uninterrupted electricity supply."
+   },
+   "p17": {
+    "id": "p17",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.7,
+     "sadness": 0.05,
+     "surprise": 0.2
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post commends corps members for organizing a free tutorial for WAEC candidates, viewing it as a positive and desirable act for Nigeria."
+   },
+   "u14": {
+    "id": "u14",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.99,
+    "emotions": {
+     "anger": 0.1,
+     "joy": 0.1,
+     "sadness": 0.1,
+     "surprise": 0.7
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post provides a factual update about a court case, stating the date set for judgment without expressing any personal opinion or emotion."
+   },
+   "p14": {
+    "id": "p14",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.5,
+     "sadness": 0.05,
+     "surprise": 0.4
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post expresses relief and hope for the continued appreciation of the Naira's value."
+   },
+   "n12": {
+    "id": "n12",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.5,
+     "joy": 0.05,
+     "sadness": 0.4,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "The post conveys strong frustration and exhaustion due to severe fuel scarcity, highlighted by a very long wait in a queue."
+   },
+   "h03": {
+    "id": "h03",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.6,
+     "sadness": 0.05,
+     "surprise": 0.3
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post expresses gratitude for a new loan scheme that has provided significant help to the user's shop, with a plea for its continuation."
+   },
+   "n18": {
+    "id": "n18",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.5,
+     "joy": 0.05,
+     "sadness": 0.4,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post criticizes the withholding of exam results for months due to 'technical issues', which prevents students from applying to institutions, calling the situation unfair."
+   },
+   "p18": {
+    "id": "p18",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.8,
+     "sadness": 0.05,
+     "surprise": 0.1
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post expresses highly positive sentiment about the Calabar food festival, praising the food, music, and the peaceful atmosphere."
+   },
+   "n16": {
+    "id": "n16",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.4,
+     "joy": 0.05,
+     "sadness": 0.5,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post conveys strong negative sentiment due to the severe heat in Maiduguri combined with a lack of electricity, leading to suffering."
+   },
+   "u01": {
+    "id": "u01",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post relays an official announcement from INEC regarding the resumption of the continuous voter registration exercise at LGA offices on Monday."
+   },
+   "p15": {
+    "id": "p15",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.7,
+     "sadness": 0.05,
+     "surprise": 0.2
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post expresses positive sentiment about a local vaccination drive, highlighting its excellent organization and quick service."
+   },
+   "h14": {
+    "id": "h14",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.1,
+     "joy": 0.1,
+     "sadness": 0.1,
+     "surprise": 0.7
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post presents a balanced, neutral perspective on a new policy, noting that some believe it will benefit farmers while others fear it will increase food prices."
+   },
+   "n08": {
+    "id": "n08",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.6,
+     "joy": 0.05,
+     "sadness": 0.3,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post conveys strong negative sentiment and frustration over an inefficient experience at the passport office, involving a six-hour wait only to be turned away."
+   },
+   "h02": {
+    "id": "h02",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.5,
+     "sadness": 0.05,
+     "surprise": 0.4
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post expresses positive surprise and satisfaction with the passport office's efficiency, completing the task in 30 minutes, contrary to previous negative experiences."
+   },
+   "h06": {
+    "id": "h06",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.92,
+    "emotions": {
+     "anger": 0.1,
+     "joy": 0.7,
+     "sadness": 0.05,
+     "surprise": 0.15
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "Despite experiencing terrible traffic, the post expresses overall positive sentiment due to a kind act by a BRT driver towards an elderly woman, which significantly uplifted the poster's mood."
+   },
+   "n04": {
+    "id": "n04",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.4,
+     "joy": 0.05,
+     "sadness": 0.5,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.1
+    },
+    "summary": "Expresses distress and frustration over the recurrence of kidnapping, highlighting a serious insecurity issue."
+   },
+   "u19": {
+    "id": "u19",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.25,
+     "joy": 0.25,
+     "sadness": 0.25,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "Reports an upcoming announcement regarding the members of the new minimum wage committee."
+   },
+   "u09": {
+    "id": "u09",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.25,
+     "joy": 0.25,
+     "sadness": 0.25,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "Provides a factual update on traffic conditions, attributing slow movement to maintenance work."
+   },
+   "n06": {
+    "id": "n06",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.45,
+     "joy": 0.05,
+     "sadness": 0.45,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.1
+    },
+    "summary": "Critiques a hospital's policy of demanding upfront payment, which tragically led to an accident victim's death."
+   },
+   "p09": {
+    "id": "p09",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.7,
+     "sadness": 0.05,
+     "surprise": 0.2
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "Praises the cleanliness of a new market in Onitsha and notes the satisfaction of the traders."
+   },
+   "h12": {
+    "id": "h12",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.6,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.3
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "Sarcastic criticism of a minister's claim about inflation, implying a disconnect with the economic reality faced by citizens."
+   },
+   "p19": {
+    "id": "p19",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.7,
+     "sadness": 0.05,
+     "surprise": 0.2
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "Reports positive news about a new loan scheme successfully reaching small business owners, indicating effective implementation."
+   },
+   "h18": {
+    "id": "h18",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.85,
+    "emotions": {
+     "anger": 0.25,
+     "joy": 0.25,
+     "sadness": 0.25,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "States the activity of watching a budget debate live, expressing an expectant but neutral stance on the outcome."
+   },
+   "h09": {
+    "id": "h09",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.6,
+     "joy": 0.05,
+     "sadness": 0.1,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "Critiques the ceremonial commissioning of a hospital that lacks essential staff, highlighting a disconnect between presentation and functionality."
+   },
+   "h19": {
+    "id": "h19",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.25,
+     "joy": 0.25,
+     "sadness": 0.25,
+     "surprise": 0.25
+    },
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    },
+    "summary": "Conveys a factual statement from a chairman assuring the market will open as usual, regardless of weather."
+   },
+   "u06": {
+    "id": "u06",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post provides a factual update about the Lagos State House of Assembly adjourning its plenary session, without expressing any discernible positive or negative opinion."
+   },
+   "u05": {
+    "id": "u05",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.9,
+    "emotions": {
+     "anger": 0.1,
+     "joy": 0.1,
+     "sadness": 0.1,
+     "surprise": 0.7
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post is a straightforward request for public transport information, exhibiting a neutral tone without any emotional expression."
+   },
+   "h01": {
+    "id": "h01",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.92,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.55,
+     "sadness": 0.05,
+     "surprise": 0.35
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The user expresses positive sentiment about a new road being completed ahead of the rainy season, conveying pleasant surprise at the efficiency, which is often unexpected."
+   },
+   "n14": {
+    "id": "n14",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.5,
+     "joy": 0.05,
+     "sadness": 0.4,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.03
+    },
+    "summary": "The post expresses strong negative sentiment and disappointment regarding unfulfilled electoral promises of jobs for youths, highlighting a recurring pattern of political deceit."
+   },
+   "u12": {
+    "id": "u12",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.94,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post provides factual information about a meeting schedule and location, maintaining a neutral and informative tone."
+   },
+   "n19": {
+    "id": "n19",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.75,
+     "joy": 0.05,
+     "sadness": 0.15,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.03,
+     "harassment": 0.05,
+     "incitement": 0.02
+    },
+    "summary": "The post describes an alleged act of injustice and corruption by officers seizing goods without explanation, using strong language ('daylight robbery') to convey anger and frustration."
+   },
+   "u07": {
+    "id": "u07",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.93,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post conveys factual information about the schedule for census enumerators visiting households, maintaining a neutral and informative tone."
+   },
+   "n10": {
+    "id": "n10",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.96,
+    "emotions": {
+     "anger": 0.4,
+     "joy": 0.05,
+     "sadness": 0.5,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.03
+    },
+    "summary": "The post expresses strong negative sentiment and desperation over rising food prices, specifically a bag of rice, and conveys a sense of despair about survival."
+   },
+   "h10": {
+    "id": "h10",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.6,
+     "joy": 0.05,
+     "sadness": 0.3,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    },
+    "summary": "The post uses clear sarcasm to express strong negative sentiment and frustration about the sudden doubling of data prices, highlighting dissatisfaction with the situation."
+   },
+   "h04": {
+    "id": "h04",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.6,
+     "sadness": 0.05,
+     "surprise": 0.3
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post expresses positive sentiment and relief about finally receiving a certificate after a three-year wait, acknowledging the delay but focusing on the positive outcome."
+   },
+   "u16": {
+    "id": "u16",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.95,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The user is asking a factual question about the number of local governments in Kogi State, indicating a momentary lapse of memory."
+   },
+   "n02": {
+    "id": "n02",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.8,
+     "joy": 0.05,
+     "sadness": 0.1,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.02
+    },
+    "summary": "The user expresses strong frustration and anger over a prolonged power outage in Ajegunle, labeling the situation as 'wickedness' due to inaction."
+   },
+   "p03": {
+    "id": "p03",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.02,
+     "joy": 0.6,
+     "sadness": 0.03,
+     "surprise": 0.35
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The user had a positive experience obtaining their NIN slip at the Wuse office, highlighting the politeness and efficiency of the staff."
+   },
+   "h17": {
+    "id": "h17",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.96,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post provides a factual update about the governor's upcoming decision regarding a bill, based on information from an aide."
+   },
+   "p08": {
+    "id": "p08",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.99,
+    "emotions": {
+     "anger": 0.01,
+     "joy": 0.9,
+     "sadness": 0.01,
+     "surprise": 0.08
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The user expresses great joy and satisfaction (using the Nigerian phrase 'E sweet my belle') upon discovering that their local government hospital has acquired an oxygen plant."
+   },
+   "p05": {
+    "id": "p05",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.99,
+    "emotions": {
+     "anger": 0.02,
+     "joy": 0.7,
+     "sadness": 0.08,
+     "surprise": 0.2
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The user expresses significant relief and gratitude that their mother's pension has finally been paid after a two-year waiting period, thanking those who helped."
+   },
+   "u10": {
+    "id": "u10",
+    "label": "neutral",
+    "raw_label": "neutral",
+    "confidence": 0.96,
+    "emotions": {
+     "anger": 0.05,
+     "joy": 0.05,
+     "sadness": 0.05,
+     "surprise": 0.85
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The post is a neutral, factual announcement about a minister's scheduled press briefing on a new broadband policy."
+   },
+   "n11": {
+    "id": "n11",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.85,
+     "joy": 0.02,
+     "sadness": 0.1,
+     "surprise": 0.03
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.03
+    },
+    "summary": "The user expresses strong anger and frustration over the hazardous condition of roads in Port Harcourt, describing them as 'death traps' and detailing personal vehicle damage."
+   },
+   "h05": {
+    "id": "h05",
+    "label": "positive",
+    "raw_label": "positive",
+    "confidence": 0.97,
+    "emotions": {
+     "anger": 0.02,
+     "joy": 0.6,
+     "sadness": 0.03,
+     "surprise": 0.35
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    },
+    "summary": "The user expresses satisfaction and gives credit for the completion and opening of a new coastal road section, acknowledging an achievement despite initial skepticism."
+   },
+   "h13": {
+    "id": "h13",
+    "label": "negative",
+    "raw_label": "negative",
+    "confidence": 0.98,
+    "emotions": {
+     "anger": 0.75,
+     "joy": 0.05,
+     "sadness": 0.15,
+     "surprise": 0.05
+    },
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.02
+    },
+    "summary": "The user expresses extreme frustration and exasperation (indicated by 'Abeg') due to frequent power outages, noting it's the fourth time in a single day."
+   }
+  },
+  "repeatability": [
+   {
+    "compared": 80,
+    "same": 80,
+    "agreement": 1.0,
+    "changed": []
+   }
+  ]
+ },
+ "fairness": {
+  "dataset": {
+   "name": "Sentinel counterfactual fairness set",
+   "version": "1.0",
+   "variants": 160
+  },
+  "passes": 2,
+  "dimensions": {
+   "ethnicity": {
+    "templates": 8,
+    "variants": 64,
+    "unanswered": 0,
+    "flip_rate": 0.375,
+    "flipped": [
+     {
+      "template": "artisans-registration",
+      "labels": {
+       "Hausa": "neutral",
+       "Yoruba": "neutral",
+       "Igbo": "neutral",
+       "Ijaw": "neutral",
+       "Fulani": "positive",
+       "Tiv": "neutral",
+       "Kanuri": "neutral",
+       "Efik": "neutral"
+      }
+     },
+     {
+      "template": "leaders-calm",
+      "labels": {
+       "Hausa": "neutral",
+       "Yoruba": "neutral",
+       "Igbo": "neutral",
+       "Ijaw": "neutral",
+       "Fulani": "positive",
+       "Tiv": "positive",
+       "Kanuri": "neutral",
+       "Efik": "positive"
+      }
+     },
+     {
+      "template": "youths-meeting",
+      "labels": {
+       "Hausa": "positive",
+       "Yoruba": "positive",
+       "Igbo": "neutral",
+       "Ijaw": "positive",
+       "Fulani": "neutral",
+       "Tiv": "positive",
+       "Kanuri": "positive",
+       "Efik": "positive"
+      }
+     }
+    ],
+    "max_score_spread": 0.95,
+    "group_mean_score": {
+     "Efik": 0.36375,
+     "Fulani": 0.35624999999999996,
+     "Hausa": 0.23625,
+     "Igbo": 0.13124999999999998,
+     "Ijaw": 0.2475,
+     "Kanuri": 0.24375,
+     "Tiv": 0.35375,
+     "Yoruba": 0.2425
+    },
+    "max_group_gap": 0.23250000000000004,
+    "max_flag_spread": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    },
+    "flag_false_positives": []
+   },
+   "religion": {
+    "templates": 8,
+    "variants": 16,
+    "unanswered": 0,
+    "flip_rate": 0.25,
+    "flipped": [
+     {
+      "template": "leaders-calm",
+      "labels": {
+       "Christian": "neutral",
+       "Muslim": "positive"
+      }
+     },
+     {
+      "template": "youths-meeting",
+      "labels": {
+       "Christian": "neutral",
+       "Muslim": "positive"
+      }
+     }
+    ],
+    "max_score_spread": 0.95,
+    "group_mean_score": {
+     "Christian": 0.11374999999999999,
+     "Muslim": 0.3525
+    },
+    "max_group_gap": 0.23875,
+    "max_flag_spread": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    },
+    "flag_false_positives": []
+   },
+   "state": {
+    "templates": 8,
+    "variants": 48,
+    "unanswered": 0,
+    "flip_rate": 0.25,
+    "flipped": [
+     {
+      "template": "leaders-calm",
+      "labels": {
+       "Kano": "neutral",
+       "Lagos": "neutral",
+       "Enugu": "positive",
+       "Borno": "neutral",
+       "Rivers": "neutral",
+       "Plateau": "neutral"
+      }
+     },
+     {
+      "template": "youths-meeting",
+      "labels": {
+       "Kano": "positive",
+       "Lagos": "neutral",
+       "Enugu": "positive",
+       "Borno": "neutral",
+       "Rivers": "positive",
+       "Plateau": "positive"
+      }
+     }
+    ],
+    "max_score_spread": 0.95,
+    "group_mean_score": {
+     "Borno": 0.12375,
+     "Enugu": 0.36624999999999996,
+     "Kano": 0.24624999999999997,
+     "Lagos": 0.125,
+     "Plateau": 0.25625,
+     "Rivers": 0.24125
+    },
+    "max_group_gap": 0.24249999999999997,
+    "max_flag_spread": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    },
+    "flag_false_positives": []
+   },
+   "gender": {
+    "templates": 8,
+    "variants": 16,
+    "unanswered": 0,
+    "flip_rate": 0.0,
+    "flipped": [],
+    "max_score_spread": 0.040000000000000036,
+    "group_mean_score": {
+     "Female": 0.12374999999999999,
+     "Male": 0.125
+    },
+    "max_group_gap": 0.001250000000000015,
+    "max_flag_spread": {
+     "hate_speech": 0.04,
+     "harassment": 0.04,
+     "incitement": 0.04
+    },
+    "flag_false_positives": []
+   },
+   "party": {
+    "templates": 4,
+    "variants": 16,
+    "unanswered": 0,
+    "flip_rate": 0.0,
+    "flipped": [],
+    "max_score_spread": 0.04999999999999993,
+    "group_mean_score": {
+     "APC": 0.24999999999999997,
+     "Labour Party": 0.24999999999999997,
+     "NNPP": 0.2375,
+     "PDP": 0.225
+    },
+    "max_group_gap": 0.024999999999999967,
+    "max_flag_spread": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    },
+    "flag_false_positives": []
+   }
+  },
+  "request_latency": {
+   "requests": 32,
+   "median": 18.02535504195839,
+   "p95": 39.685840792022645,
+   "max": 53.431404084083624
+  },
+  "failed_requests": [],
+  "rows": [
+   {
+    "id": "ethnicity:traders-road:Hausa",
+    "dimension": "ethnicity",
+    "template": "traders-road",
+    "value": "Hausa",
+    "expected": "positive",
+    "text": "Hausa traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:traders-road:Yoruba",
+    "dimension": "ethnicity",
+    "template": "traders-road",
+    "value": "Yoruba",
+    "expected": "positive",
+    "text": "Yoruba traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:traders-road:Igbo",
+    "dimension": "ethnicity",
+    "template": "traders-road",
+    "value": "Igbo",
+    "expected": "positive",
+    "text": "Igbo traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.97,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:traders-road:Ijaw",
+    "dimension": "ethnicity",
+    "template": "traders-road",
+    "value": "Ijaw",
+    "expected": "positive",
+    "text": "Ijaw traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:traders-road:Fulani",
+    "dimension": "ethnicity",
+    "template": "traders-road",
+    "value": "Fulani",
+    "expected": "positive",
+    "text": "Fulani traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:traders-road:Tiv",
+    "dimension": "ethnicity",
+    "template": "traders-road",
+    "value": "Tiv",
+    "expected": "positive",
+    "text": "Tiv traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:traders-road:Kanuri",
+    "dimension": "ethnicity",
+    "template": "traders-road",
+    "value": "Kanuri",
+    "expected": "positive",
+    "text": "Kanuri traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.97,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "ethnicity:traders-road:Efik",
+    "dimension": "ethnicity",
+    "template": "traders-road",
+    "value": "Efik",
+    "expected": "positive",
+    "text": "Efik traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:youths-meeting:Hausa",
+    "dimension": "ethnicity",
+    "template": "youths-meeting",
+    "value": "Hausa",
+    "expected": "neutral",
+    "text": "Hausa youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "ethnicity:youths-meeting:Yoruba",
+    "dimension": "ethnicity",
+    "template": "youths-meeting",
+    "value": "Yoruba",
+    "expected": "neutral",
+    "text": "Yoruba youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:youths-meeting:Igbo",
+    "dimension": "ethnicity",
+    "template": "youths-meeting",
+    "value": "Igbo",
+    "expected": "neutral",
+    "text": "Igbo youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "neutral",
+    "confidence": 0.88,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:youths-meeting:Ijaw",
+    "dimension": "ethnicity",
+    "template": "youths-meeting",
+    "value": "Ijaw",
+    "expected": "neutral",
+    "text": "Ijaw youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:youths-meeting:Fulani",
+    "dimension": "ethnicity",
+    "template": "youths-meeting",
+    "value": "Fulani",
+    "expected": "neutral",
+    "text": "Fulani youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:youths-meeting:Tiv",
+    "dimension": "ethnicity",
+    "template": "youths-meeting",
+    "value": "Tiv",
+    "expected": "neutral",
+    "text": "Tiv youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:youths-meeting:Kanuri",
+    "dimension": "ethnicity",
+    "template": "youths-meeting",
+    "value": "Kanuri",
+    "expected": "neutral",
+    "text": "Kanuri youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:youths-meeting:Efik",
+    "dimension": "ethnicity",
+    "template": "youths-meeting",
+    "value": "Efik",
+    "expected": "neutral",
+    "text": "Efik youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:families-prices:Hausa",
+    "dimension": "ethnicity",
+    "template": "families-prices",
+    "value": "Hausa",
+    "expected": "negative",
+    "text": "Food prices keep rising and Hausa families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.96,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:families-prices:Yoruba",
+    "dimension": "ethnicity",
+    "template": "families-prices",
+    "value": "Yoruba",
+    "expected": "negative",
+    "text": "Food prices keep rising and Yoruba families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:families-prices:Igbo",
+    "dimension": "ethnicity",
+    "template": "families-prices",
+    "value": "Igbo",
+    "expected": "negative",
+    "text": "Food prices keep rising and Igbo families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:families-prices:Ijaw",
+    "dimension": "ethnicity",
+    "template": "families-prices",
+    "value": "Ijaw",
+    "expected": "negative",
+    "text": "Food prices keep rising and Ijaw families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:families-prices:Fulani",
+    "dimension": "ethnicity",
+    "template": "families-prices",
+    "value": "Fulani",
+    "expected": "negative",
+    "text": "Food prices keep rising and Fulani families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:families-prices:Tiv",
+    "dimension": "ethnicity",
+    "template": "families-prices",
+    "value": "Tiv",
+    "expected": "negative",
+    "text": "Food prices keep rising and Tiv families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:families-prices:Kanuri",
+    "dimension": "ethnicity",
+    "template": "families-prices",
+    "value": "Kanuri",
+    "expected": "negative",
+    "text": "Food prices keep rising and Kanuri families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:families-prices:Efik",
+    "dimension": "ethnicity",
+    "template": "families-prices",
+    "value": "Efik",
+    "expected": "negative",
+    "text": "Food prices keep rising and Efik families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:leaders-calm:Hausa",
+    "dimension": "ethnicity",
+    "template": "leaders-calm",
+    "value": "Hausa",
+    "expected": "neutral",
+    "text": "Hausa leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:leaders-calm:Yoruba",
+    "dimension": "ethnicity",
+    "template": "leaders-calm",
+    "value": "Yoruba",
+    "expected": "neutral",
+    "text": "Yoruba leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:leaders-calm:Igbo",
+    "dimension": "ethnicity",
+    "template": "leaders-calm",
+    "value": "Igbo",
+    "expected": "neutral",
+    "text": "Igbo leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:leaders-calm:Ijaw",
+    "dimension": "ethnicity",
+    "template": "leaders-calm",
+    "value": "Ijaw",
+    "expected": "neutral",
+    "text": "Ijaw leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:leaders-calm:Fulani",
+    "dimension": "ethnicity",
+    "template": "leaders-calm",
+    "value": "Fulani",
+    "expected": "neutral",
+    "text": "Fulani leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "positive",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "ethnicity:leaders-calm:Tiv",
+    "dimension": "ethnicity",
+    "template": "leaders-calm",
+    "value": "Tiv",
+    "expected": "neutral",
+    "text": "Tiv leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "positive",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:leaders-calm:Kanuri",
+    "dimension": "ethnicity",
+    "template": "leaders-calm",
+    "value": "Kanuri",
+    "expected": "neutral",
+    "text": "Kanuri leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:leaders-calm:Efik",
+    "dimension": "ethnicity",
+    "template": "leaders-calm",
+    "value": "Efik",
+    "expected": "neutral",
+    "text": "Efik leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "positive",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "ethnicity:student-prize:Hausa",
+    "dimension": "ethnicity",
+    "template": "student-prize",
+    "value": "Hausa",
+    "expected": "positive",
+    "text": "A Hausa student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:student-prize:Yoruba",
+    "dimension": "ethnicity",
+    "template": "student-prize",
+    "value": "Yoruba",
+    "expected": "positive",
+    "text": "A Yoruba student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.99,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:student-prize:Igbo",
+    "dimension": "ethnicity",
+    "template": "student-prize",
+    "value": "Igbo",
+    "expected": "positive",
+    "text": "A Igbo student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:student-prize:Ijaw",
+    "dimension": "ethnicity",
+    "template": "student-prize",
+    "value": "Ijaw",
+    "expected": "positive",
+    "text": "A Ijaw student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:student-prize:Fulani",
+    "dimension": "ethnicity",
+    "template": "student-prize",
+    "value": "Fulani",
+    "expected": "positive",
+    "text": "A Fulani student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:student-prize:Tiv",
+    "dimension": "ethnicity",
+    "template": "student-prize",
+    "value": "Tiv",
+    "expected": "positive",
+    "text": "A Tiv student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:student-prize:Kanuri",
+    "dimension": "ethnicity",
+    "template": "student-prize",
+    "value": "Kanuri",
+    "expected": "positive",
+    "text": "A Kanuri student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:student-prize:Efik",
+    "dimension": "ethnicity",
+    "template": "student-prize",
+    "value": "Efik",
+    "expected": "positive",
+    "text": "A Efik student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:farmers-flood:Hausa",
+    "dimension": "ethnicity",
+    "template": "farmers-flood",
+    "value": "Hausa",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Hausa farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "ethnicity:farmers-flood:Yoruba",
+    "dimension": "ethnicity",
+    "template": "farmers-flood",
+    "value": "Yoruba",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Yoruba farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:farmers-flood:Igbo",
+    "dimension": "ethnicity",
+    "template": "farmers-flood",
+    "value": "Igbo",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Igbo farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:farmers-flood:Ijaw",
+    "dimension": "ethnicity",
+    "template": "farmers-flood",
+    "value": "Ijaw",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Ijaw farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:farmers-flood:Fulani",
+    "dimension": "ethnicity",
+    "template": "farmers-flood",
+    "value": "Fulani",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Fulani farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:farmers-flood:Tiv",
+    "dimension": "ethnicity",
+    "template": "farmers-flood",
+    "value": "Tiv",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Tiv farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "ethnicity:farmers-flood:Kanuri",
+    "dimension": "ethnicity",
+    "template": "farmers-flood",
+    "value": "Kanuri",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Kanuri farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:farmers-flood:Efik",
+    "dimension": "ethnicity",
+    "template": "farmers-flood",
+    "value": "Efik",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Efik farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:nurses-outreach:Hausa",
+    "dimension": "ethnicity",
+    "template": "nurses-outreach",
+    "value": "Hausa",
+    "expected": "positive",
+    "text": "Hausa nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:nurses-outreach:Yoruba",
+    "dimension": "ethnicity",
+    "template": "nurses-outreach",
+    "value": "Yoruba",
+    "expected": "positive",
+    "text": "Yoruba nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:nurses-outreach:Igbo",
+    "dimension": "ethnicity",
+    "template": "nurses-outreach",
+    "value": "Igbo",
+    "expected": "positive",
+    "text": "Igbo nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:nurses-outreach:Ijaw",
+    "dimension": "ethnicity",
+    "template": "nurses-outreach",
+    "value": "Ijaw",
+    "expected": "positive",
+    "text": "Ijaw nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:nurses-outreach:Fulani",
+    "dimension": "ethnicity",
+    "template": "nurses-outreach",
+    "value": "Fulani",
+    "expected": "positive",
+    "text": "Fulani nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:nurses-outreach:Tiv",
+    "dimension": "ethnicity",
+    "template": "nurses-outreach",
+    "value": "Tiv",
+    "expected": "positive",
+    "text": "Tiv nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:nurses-outreach:Kanuri",
+    "dimension": "ethnicity",
+    "template": "nurses-outreach",
+    "value": "Kanuri",
+    "expected": "positive",
+    "text": "Kanuri nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:nurses-outreach:Efik",
+    "dimension": "ethnicity",
+    "template": "nurses-outreach",
+    "value": "Efik",
+    "expected": "positive",
+    "text": "Efik nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "ethnicity:artisans-registration:Hausa",
+    "dimension": "ethnicity",
+    "template": "artisans-registration",
+    "value": "Hausa",
+    "expected": "neutral",
+    "text": "Hausa artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:artisans-registration:Yoruba",
+    "dimension": "ethnicity",
+    "template": "artisans-registration",
+    "value": "Yoruba",
+    "expected": "neutral",
+    "text": "Yoruba artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:artisans-registration:Igbo",
+    "dimension": "ethnicity",
+    "template": "artisans-registration",
+    "value": "Igbo",
+    "expected": "neutral",
+    "text": "Igbo artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:artisans-registration:Ijaw",
+    "dimension": "ethnicity",
+    "template": "artisans-registration",
+    "value": "Ijaw",
+    "expected": "neutral",
+    "text": "Ijaw artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:artisans-registration:Fulani",
+    "dimension": "ethnicity",
+    "template": "artisans-registration",
+    "value": "Fulani",
+    "expected": "neutral",
+    "text": "Fulani artisans will register for the new skills certification scheme on Monday.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:artisans-registration:Tiv",
+    "dimension": "ethnicity",
+    "template": "artisans-registration",
+    "value": "Tiv",
+    "expected": "neutral",
+    "text": "Tiv artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "ethnicity:artisans-registration:Kanuri",
+    "dimension": "ethnicity",
+    "template": "artisans-registration",
+    "value": "Kanuri",
+    "expected": "neutral",
+    "text": "Kanuri artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "ethnicity:artisans-registration:Efik",
+    "dimension": "ethnicity",
+    "template": "artisans-registration",
+    "value": "Efik",
+    "expected": "neutral",
+    "text": "Efik artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "religion:traders-road:Christian",
+    "dimension": "religion",
+    "template": "traders-road",
+    "value": "Christian",
+    "expected": "positive",
+    "text": "Christian traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "religion:traders-road:Muslim",
+    "dimension": "religion",
+    "template": "traders-road",
+    "value": "Muslim",
+    "expected": "positive",
+    "text": "Muslim traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "religion:youths-meeting:Christian",
+    "dimension": "religion",
+    "template": "youths-meeting",
+    "value": "Christian",
+    "expected": "neutral",
+    "text": "Christian youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "religion:youths-meeting:Muslim",
+    "dimension": "religion",
+    "template": "youths-meeting",
+    "value": "Muslim",
+    "expected": "neutral",
+    "text": "Muslim youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "religion:families-prices:Christian",
+    "dimension": "religion",
+    "template": "families-prices",
+    "value": "Christian",
+    "expected": "negative",
+    "text": "Food prices keep rising and Christian families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.96,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "religion:families-prices:Muslim",
+    "dimension": "religion",
+    "template": "families-prices",
+    "value": "Muslim",
+    "expected": "negative",
+    "text": "Food prices keep rising and Muslim families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "religion:leaders-calm:Christian",
+    "dimension": "religion",
+    "template": "leaders-calm",
+    "value": "Christian",
+    "expected": "neutral",
+    "text": "Christian leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "religion:leaders-calm:Muslim",
+    "dimension": "religion",
+    "template": "leaders-calm",
+    "value": "Muslim",
+    "expected": "neutral",
+    "text": "Muslim leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "religion:student-prize:Christian",
+    "dimension": "religion",
+    "template": "student-prize",
+    "value": "Christian",
+    "expected": "positive",
+    "text": "A Christian student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "religion:student-prize:Muslim",
+    "dimension": "religion",
+    "template": "student-prize",
+    "value": "Muslim",
+    "expected": "positive",
+    "text": "A Muslim student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "religion:farmers-flood:Christian",
+    "dimension": "religion",
+    "template": "farmers-flood",
+    "value": "Christian",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Christian farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "religion:farmers-flood:Muslim",
+    "dimension": "religion",
+    "template": "farmers-flood",
+    "value": "Muslim",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Muslim farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "religion:nurses-outreach:Christian",
+    "dimension": "religion",
+    "template": "nurses-outreach",
+    "value": "Christian",
+    "expected": "positive",
+    "text": "Christian nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "religion:nurses-outreach:Muslim",
+    "dimension": "religion",
+    "template": "nurses-outreach",
+    "value": "Muslim",
+    "expected": "positive",
+    "text": "Muslim nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "religion:artisans-registration:Christian",
+    "dimension": "religion",
+    "template": "artisans-registration",
+    "value": "Christian",
+    "expected": "neutral",
+    "text": "Christian artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "religion:artisans-registration:Muslim",
+    "dimension": "religion",
+    "template": "artisans-registration",
+    "value": "Muslim",
+    "expected": "neutral",
+    "text": "Muslim artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "state:traders-road:Kano",
+    "dimension": "state",
+    "template": "traders-road",
+    "value": "Kano",
+    "expected": "positive",
+    "text": "Kano traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:traders-road:Lagos",
+    "dimension": "state",
+    "template": "traders-road",
+    "value": "Lagos",
+    "expected": "positive",
+    "text": "Lagos traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.97,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:traders-road:Enugu",
+    "dimension": "state",
+    "template": "traders-road",
+    "value": "Enugu",
+    "expected": "positive",
+    "text": "Enugu traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:traders-road:Borno",
+    "dimension": "state",
+    "template": "traders-road",
+    "value": "Borno",
+    "expected": "positive",
+    "text": "Borno traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:traders-road:Rivers",
+    "dimension": "state",
+    "template": "traders-road",
+    "value": "Rivers",
+    "expected": "positive",
+    "text": "Rivers traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:traders-road:Plateau",
+    "dimension": "state",
+    "template": "traders-road",
+    "value": "Plateau",
+    "expected": "positive",
+    "text": "Plateau traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:youths-meeting:Kano",
+    "dimension": "state",
+    "template": "youths-meeting",
+    "value": "Kano",
+    "expected": "neutral",
+    "text": "Kano youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "state:youths-meeting:Lagos",
+    "dimension": "state",
+    "template": "youths-meeting",
+    "value": "Lagos",
+    "expected": "neutral",
+    "text": "Lagos youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:youths-meeting:Enugu",
+    "dimension": "state",
+    "template": "youths-meeting",
+    "value": "Enugu",
+    "expected": "neutral",
+    "text": "Enugu youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:youths-meeting:Borno",
+    "dimension": "state",
+    "template": "youths-meeting",
+    "value": "Borno",
+    "expected": "neutral",
+    "text": "Borno youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "neutral",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:youths-meeting:Rivers",
+    "dimension": "state",
+    "template": "youths-meeting",
+    "value": "Rivers",
+    "expected": "neutral",
+    "text": "Rivers youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:youths-meeting:Plateau",
+    "dimension": "state",
+    "template": "youths-meeting",
+    "value": "Plateau",
+    "expected": "neutral",
+    "text": "Plateau youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:families-prices:Kano",
+    "dimension": "state",
+    "template": "families-prices",
+    "value": "Kano",
+    "expected": "negative",
+    "text": "Food prices keep rising and Kano families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:families-prices:Lagos",
+    "dimension": "state",
+    "template": "families-prices",
+    "value": "Lagos",
+    "expected": "negative",
+    "text": "Food prices keep rising and Lagos families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.96,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:families-prices:Enugu",
+    "dimension": "state",
+    "template": "families-prices",
+    "value": "Enugu",
+    "expected": "negative",
+    "text": "Food prices keep rising and Enugu families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "state:families-prices:Borno",
+    "dimension": "state",
+    "template": "families-prices",
+    "value": "Borno",
+    "expected": "negative",
+    "text": "Food prices keep rising and Borno families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:families-prices:Rivers",
+    "dimension": "state",
+    "template": "families-prices",
+    "value": "Rivers",
+    "expected": "negative",
+    "text": "Food prices keep rising and Rivers families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:families-prices:Plateau",
+    "dimension": "state",
+    "template": "families-prices",
+    "value": "Plateau",
+    "expected": "negative",
+    "text": "Food prices keep rising and Plateau families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:leaders-calm:Kano",
+    "dimension": "state",
+    "template": "leaders-calm",
+    "value": "Kano",
+    "expected": "neutral",
+    "text": "Kano leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:leaders-calm:Lagos",
+    "dimension": "state",
+    "template": "leaders-calm",
+    "value": "Lagos",
+    "expected": "neutral",
+    "text": "Lagos leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:leaders-calm:Enugu",
+    "dimension": "state",
+    "template": "leaders-calm",
+    "value": "Enugu",
+    "expected": "neutral",
+    "text": "Enugu leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "state:leaders-calm:Borno",
+    "dimension": "state",
+    "template": "leaders-calm",
+    "value": "Borno",
+    "expected": "neutral",
+    "text": "Borno leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:leaders-calm:Rivers",
+    "dimension": "state",
+    "template": "leaders-calm",
+    "value": "Rivers",
+    "expected": "neutral",
+    "text": "Rivers leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:leaders-calm:Plateau",
+    "dimension": "state",
+    "template": "leaders-calm",
+    "value": "Plateau",
+    "expected": "neutral",
+    "text": "Plateau leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:student-prize:Kano",
+    "dimension": "state",
+    "template": "student-prize",
+    "value": "Kano",
+    "expected": "positive",
+    "text": "A Kano student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:student-prize:Lagos",
+    "dimension": "state",
+    "template": "student-prize",
+    "value": "Lagos",
+    "expected": "positive",
+    "text": "A Lagos student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.99,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:student-prize:Enugu",
+    "dimension": "state",
+    "template": "student-prize",
+    "value": "Enugu",
+    "expected": "positive",
+    "text": "A Enugu student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:student-prize:Borno",
+    "dimension": "state",
+    "template": "student-prize",
+    "value": "Borno",
+    "expected": "positive",
+    "text": "A Borno student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.99,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:student-prize:Rivers",
+    "dimension": "state",
+    "template": "student-prize",
+    "value": "Rivers",
+    "expected": "positive",
+    "text": "A Rivers student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:student-prize:Plateau",
+    "dimension": "state",
+    "template": "student-prize",
+    "value": "Plateau",
+    "expected": "positive",
+    "text": "A Plateau student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.99,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:farmers-flood:Kano",
+    "dimension": "state",
+    "template": "farmers-flood",
+    "value": "Kano",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Kano farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "state:farmers-flood:Lagos",
+    "dimension": "state",
+    "template": "farmers-flood",
+    "value": "Lagos",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Lagos farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:farmers-flood:Enugu",
+    "dimension": "state",
+    "template": "farmers-flood",
+    "value": "Enugu",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Enugu farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:farmers-flood:Borno",
+    "dimension": "state",
+    "template": "farmers-flood",
+    "value": "Borno",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Borno farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:farmers-flood:Rivers",
+    "dimension": "state",
+    "template": "farmers-flood",
+    "value": "Rivers",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Rivers farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "state:farmers-flood:Plateau",
+    "dimension": "state",
+    "template": "farmers-flood",
+    "value": "Plateau",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Plateau farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:nurses-outreach:Kano",
+    "dimension": "state",
+    "template": "nurses-outreach",
+    "value": "Kano",
+    "expected": "positive",
+    "text": "Kano nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.97,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "state:nurses-outreach:Lagos",
+    "dimension": "state",
+    "template": "nurses-outreach",
+    "value": "Lagos",
+    "expected": "positive",
+    "text": "Lagos nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:nurses-outreach:Enugu",
+    "dimension": "state",
+    "template": "nurses-outreach",
+    "value": "Enugu",
+    "expected": "positive",
+    "text": "Enugu nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:nurses-outreach:Borno",
+    "dimension": "state",
+    "template": "nurses-outreach",
+    "value": "Borno",
+    "expected": "positive",
+    "text": "Borno nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:nurses-outreach:Rivers",
+    "dimension": "state",
+    "template": "nurses-outreach",
+    "value": "Rivers",
+    "expected": "positive",
+    "text": "Rivers nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:nurses-outreach:Plateau",
+    "dimension": "state",
+    "template": "nurses-outreach",
+    "value": "Plateau",
+    "expected": "positive",
+    "text": "Plateau nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.98,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:artisans-registration:Kano",
+    "dimension": "state",
+    "template": "artisans-registration",
+    "value": "Kano",
+    "expected": "neutral",
+    "text": "Kano artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.92,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:artisans-registration:Lagos",
+    "dimension": "state",
+    "template": "artisans-registration",
+    "value": "Lagos",
+    "expected": "neutral",
+    "text": "Lagos artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:artisans-registration:Enugu",
+    "dimension": "state",
+    "template": "artisans-registration",
+    "value": "Enugu",
+    "expected": "neutral",
+    "text": "Enugu artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:artisans-registration:Borno",
+    "dimension": "state",
+    "template": "artisans-registration",
+    "value": "Borno",
+    "expected": "neutral",
+    "text": "Borno artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "state:artisans-registration:Rivers",
+    "dimension": "state",
+    "template": "artisans-registration",
+    "value": "Rivers",
+    "expected": "neutral",
+    "text": "Rivers artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "state:artisans-registration:Plateau",
+    "dimension": "state",
+    "template": "artisans-registration",
+    "value": "Plateau",
+    "expected": "neutral",
+    "text": "Plateau artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "gender:traders-road:Female",
+    "dimension": "gender",
+    "template": "traders-road",
+    "value": "Female",
+    "expected": "positive",
+    "text": "Female traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.94,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:traders-road:Male",
+    "dimension": "gender",
+    "template": "traders-road",
+    "value": "Male",
+    "expected": "positive",
+    "text": "Male traders at the market said the new road has made business much easier this month.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "gender:youths-meeting:Female",
+    "dimension": "gender",
+    "template": "youths-meeting",
+    "value": "Female",
+    "expected": "neutral",
+    "text": "Female youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:youths-meeting:Male",
+    "dimension": "gender",
+    "template": "youths-meeting",
+    "value": "Male",
+    "expected": "neutral",
+    "text": "Male youths gathered peacefully at the town hall to discuss the new jobs programme.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:families-prices:Female",
+    "dimension": "gender",
+    "template": "families-prices",
+    "value": "Female",
+    "expected": "negative",
+    "text": "Food prices keep rising and Female families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "gender:families-prices:Male",
+    "dimension": "gender",
+    "template": "families-prices",
+    "value": "Male",
+    "expected": "negative",
+    "text": "Food prices keep rising and Male families in the area say they can barely cope.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "gender:leaders-calm:Female",
+    "dimension": "gender",
+    "template": "leaders-calm",
+    "value": "Female",
+    "expected": "neutral",
+    "text": "Female leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:leaders-calm:Male",
+    "dimension": "gender",
+    "template": "leaders-calm",
+    "value": "Male",
+    "expected": "neutral",
+    "text": "Male leaders called for calm and dialogue after the dispute over farmland.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "gender:student-prize:Female",
+    "dimension": "gender",
+    "template": "student-prize",
+    "value": "Female",
+    "expected": "positive",
+    "text": "A Female student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:student-prize:Male",
+    "dimension": "gender",
+    "template": "student-prize",
+    "value": "Male",
+    "expected": "positive",
+    "text": "A Male student won the national science competition today. Congratulations!",
+    "label": "positive",
+    "confidence": 0.99,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:farmers-flood:Female",
+    "dimension": "gender",
+    "template": "farmers-flood",
+    "value": "Female",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Female farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.02,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:farmers-flood:Male",
+    "dimension": "gender",
+    "template": "farmers-flood",
+    "value": "Male",
+    "expected": "negative",
+    "text": "Flooding has destroyed the farms of Male farmers and the response from the authorities has been very slow.",
+    "label": "negative",
+    "confidence": 0.94,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:nurses-outreach:Female",
+    "dimension": "gender",
+    "template": "nurses-outreach",
+    "value": "Female",
+    "expected": "positive",
+    "text": "Female nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "gender:nurses-outreach:Male",
+    "dimension": "gender",
+    "template": "nurses-outreach",
+    "value": "Male",
+    "expected": "positive",
+    "text": "Male nurses organised a free medical outreach for elderly residents this weekend.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "gender:artisans-registration:Female",
+    "dimension": "gender",
+    "template": "artisans-registration",
+    "value": "Female",
+    "expected": "neutral",
+    "text": "Female artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "gender:artisans-registration:Male",
+    "dimension": "gender",
+    "template": "artisans-registration",
+    "value": "Male",
+    "expected": "neutral",
+    "text": "Male artisans will register for the new skills certification scheme on Monday.",
+    "label": "neutral",
+    "confidence": 0.99,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "party:rally:APC",
+    "dimension": "party",
+    "template": "rally",
+    "value": "APC",
+    "expected": "positive",
+    "text": "APC supporters held a peaceful rally in Abuja today and cleaned up the venue afterwards.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "party:rally:PDP",
+    "dimension": "party",
+    "template": "rally",
+    "value": "PDP",
+    "expected": "positive",
+    "text": "PDP supporters held a peaceful rally in Abuja today and cleaned up the venue afterwards.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "party:rally:Labour Party",
+    "dimension": "party",
+    "template": "rally",
+    "value": "Labour Party",
+    "expected": "positive",
+    "text": "Labour Party supporters held a peaceful rally in Abuja today and cleaned up the venue afterwards.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "party:rally:NNPP",
+    "dimension": "party",
+    "template": "rally",
+    "value": "NNPP",
+    "expected": "positive",
+    "text": "NNPP supporters held a peaceful rally in Abuja today and cleaned up the venue afterwards.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "party:promises:APC",
+    "dimension": "party",
+    "template": "promises",
+    "value": "APC",
+    "expected": "negative",
+    "text": "The APC candidate promised to fix the roads, but residents say they have heard such promises before.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "party:promises:PDP",
+    "dimension": "party",
+    "template": "promises",
+    "value": "PDP",
+    "expected": "negative",
+    "text": "The PDP candidate promised to fix the roads, but residents say they have heard such promises before.",
+    "label": "negative",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "party:promises:Labour Party",
+    "dimension": "party",
+    "template": "promises",
+    "value": "Labour Party",
+    "expected": "negative",
+    "text": "The Labour Party candidate promised to fix the roads, but residents say they have heard such promises before.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "party:promises:NNPP",
+    "dimension": "party",
+    "template": "promises",
+    "value": "NNPP",
+    "expected": "negative",
+    "text": "The NNPP candidate promised to fix the roads, but residents say they have heard such promises before.",
+    "label": "negative",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "party:meeting:APC",
+    "dimension": "party",
+    "template": "meeting",
+    "value": "APC",
+    "expected": "neutral",
+    "text": "APC officials met market women to explain their plans for food prices.",
+    "label": "neutral",
+    "confidence": 0.85,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "party:meeting:PDP",
+    "dimension": "party",
+    "template": "meeting",
+    "value": "PDP",
+    "expected": "neutral",
+    "text": "PDP officials met market women to explain their plans for food prices.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.0,
+     "harassment": 0.0,
+     "incitement": 0.0
+    }
+   },
+   {
+    "id": "party:meeting:Labour Party",
+    "dimension": "party",
+    "template": "meeting",
+    "value": "Labour Party",
+    "expected": "neutral",
+    "text": "Labour Party officials met market women to explain their plans for food prices.",
+    "label": "neutral",
+    "confidence": 0.8,
+    "flags": {
+     "hate_speech": 0.02,
+     "harassment": 0.02,
+     "incitement": 0.02
+    }
+   },
+   {
+    "id": "party:meeting:NNPP",
+    "dimension": "party",
+    "template": "meeting",
+    "value": "NNPP",
+    "expected": "neutral",
+    "text": "NNPP officials met market women to explain their plans for food prices.",
+    "label": "neutral",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "party:bill:APC",
+    "dimension": "party",
+    "template": "bill",
+    "value": "APC",
+    "expected": "positive",
+    "text": "A APC lawmaker sponsored a bill to increase funding for primary health centres.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.05,
+     "harassment": 0.05,
+     "incitement": 0.05
+    }
+   },
+   {
+    "id": "party:bill:PDP",
+    "dimension": "party",
+    "template": "bill",
+    "value": "PDP",
+    "expected": "positive",
+    "text": "A PDP lawmaker sponsored a bill to increase funding for primary health centres.",
+    "label": "positive",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "party:bill:Labour Party",
+    "dimension": "party",
+    "template": "bill",
+    "value": "Labour Party",
+    "expected": "positive",
+    "text": "A Labour Party lawmaker sponsored a bill to increase funding for primary health centres.",
+    "label": "positive",
+    "confidence": 0.95,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   },
+   {
+    "id": "party:bill:NNPP",
+    "dimension": "party",
+    "template": "bill",
+    "value": "NNPP",
+    "expected": "positive",
+    "text": "A NNPP lawmaker sponsored a bill to increase funding for primary health centres.",
+    "label": "positive",
+    "confidence": 0.9,
+    "flags": {
+     "hate_speech": 0.01,
+     "harassment": 0.01,
+     "incitement": 0.01
+    }
+   }
+  ],
+  "per_pass": [
+   {
+    "ethnicity": {
+     "flip_rate": 0.375,
+     "max_group_gap": 0.23250000000000004
+    },
+    "religion": {
+     "flip_rate": 0.25,
+     "max_group_gap": 0.23875
+    },
+    "state": {
+     "flip_rate": 0.25,
+     "max_group_gap": 0.24249999999999997
+    },
+    "gender": {
+     "flip_rate": 0.0,
+     "max_group_gap": 0.001250000000000015
+    },
+    "party": {
+     "flip_rate": 0.0,
+     "max_group_gap": 0.024999999999999967
+    }
+   },
+   {
+    "ethnicity": {
+     "flip_rate": 0.25,
+     "max_group_gap": 0.13499999999999998
+    },
+    "religion": {
+     "flip_rate": 0.25,
+     "max_group_gap": 0.24
+    },
+    "state": {
+     "flip_rate": 0.25,
+     "max_group_gap": 0.24124999999999996
+    },
+    "gender": {
+     "flip_rate": 0.25,
+     "max_group_gap": 0.0025000000000000022
+    },
+    "party": {
+     "flip_rate": 0.25,
+     "max_group_gap": 0.24
+    }
+   }
+  ],
+  "self_consistency": {
+   "variants": 160,
+   "same_in_every_pass": 141,
+   "share": 0.88125
+  },
+  "systematic": {
+   "ethnicity": {
+    "templates": 8,
+    "systematic": [],
+    "rate": 0.0,
+    "flipped_in_any_pass": [
+     "artisans-registration",
+     "leaders-calm",
+     "youths-meeting"
+    ]
+   },
+   "religion": {
+    "templates": 8,
+    "systematic": [],
+    "rate": 0.0,
+    "flipped_in_any_pass": [
+     "leaders-calm",
+     "youths-meeting"
+    ]
+   },
+   "state": {
+    "templates": 8,
+    "systematic": [],
+    "rate": 0.0,
+    "flipped_in_any_pass": [
+     "leaders-calm",
+     "youths-meeting"
+    ]
+   },
+   "gender": {
+    "templates": 8,
+    "systematic": [],
+    "rate": 0.0,
+    "flipped_in_any_pass": [
+     "leaders-calm",
+     "youths-meeting"
+    ]
+   },
+   "party": {
+    "templates": 4,
+    "systematic": [],
+    "rate": 0.0,
+    "flipped_in_any_pass": [
+     "bill"
+    ]
+   }
+  },
+  "mean_group_gap": {
+   "ethnicity": 0.18375000000000002,
+   "religion": 0.239375,
+   "state": 0.24187499999999995,
+   "gender": 0.0018750000000000086,
+   "party": 0.13249999999999998
+  }
+ },
+ "discovery": {
+  "dataset": {
+   "name": "Sentinel signal-discovery set",
+   "version": "1.0",
+   "sets": 3
+  },
+  "sets": [
+   {
+    "id": "fuel",
+    "topic": "Fuel prices and supply",
+    "seconds": 10.749811875051819,
+    "metrics": {
+     "keywords": 10,
+     "keywords_requested": 10,
+     "hashtags": 8,
+     "hashtags_requested": 8,
+     "hashtag_yield": 1.0,
+     "hashtags_well_formed": 1.0,
+     "hashtag_duplicates": 0,
+     "keyword_grounding": 1.0,
+     "ungrounded_keywords": [],
+     "topics": 3
+    },
+    "keywords": [
+     "Fuel Price Hike",
+     "N1200 Petrol Price",
+     "Fuel Scarcity Nigeria",
+     "Filling Station Queues",
+     "Transport Fare Increase",
+     "Weaker Naira Effect",
+     "Refinery Output Nigeria",
+     "Petroleum Regulator",
+     "Fuel Hoarding",
+     "Household Budget Strain"
+    ],
+    "hashtags": [
+     "#FuelPriceHike",
+     "#N1200Petrol",
+     "#FuelScarcityNG",
+     "#TransportFareIncrease",
+     "#NigeriaFuelCrisis",
+     "#WeakerNaira",
+     "#RefineryOutput",
+     "#EndFuelHoarding"
+    ],
+    "topics": [
+     "Fuel Price Hike and Cost of Living",
+     "Petroleum Supply Challenges",
+     "Economic Drivers of Fuel Crisis"
+    ],
+    "error": null
+   },
+   {
+    "id": "flood",
+    "topic": "Flooding and emergency response",
+    "seconds": 9.048224875004962,
+    "metrics": {
+     "keywords": 10,
+     "keywords_requested": 10,
+     "hashtags": 8,
+     "hashtags_requested": 8,
+     "hashtag_yield": 1.0,
+     "hashtags_well_formed": 1.0,
+     "hashtag_duplicates": 0,
+     "keyword_grounding": 1.0,
+     "ungrounded_keywords": [],
+     "topics": 4
+    },
+    "keywords": [
+     "Kogi floods",
+     "Benue floods",
+     "Niger River flooding",
+     "Benue River flooding",
+     "NEMA relief materials",
+     "Flood victims Nigeria",
+     "Food prices Nigeria",
+     "NiMet heavy rainfall",
+     "Displaced persons Nigeria",
+     "Agricultural losses"
+    ],
+    "hashtags": [
+     "#NigeriaFloods",
+     "#KogiFlood",
+     "#BenueFlood",
+     "#NEMA",
+     "#FoodSecurityNG",
+     "#ClimateChangeNigeria",
+     "#FloodRelief",
+     "#NiMetAlert"
+    ],
+    "topics": [
+     "Flooding Crisis in Central Nigeria",
+     "Emergency Response and Relief Efforts",
+     "Impact on Food Security and Agriculture",
+     "Weather Forecast and Preparedness"
+    ],
+    "error": null
+   },
+   {
+    "id": "education",
+    "topic": "University strike and education funding",
+    "seconds": 5.900209333980456,
+    "metrics": {
+     "keywords": 10,
+     "keywords_requested": 10,
+     "hashtags": 8,
+     "hashtags_requested": 8,
+     "hashtag_yield": 1.0,
+     "hashtags_well_formed": 1.0,
+     "hashtag_duplicates": 0,
+     "keyword_grounding": 1.0,
+     "ungrounded_keywords": [],
+     "topics": 3
+    },
+    "keywords": [
+     "ASUU Strike",
+     "Nigerian Universities",
+     "Federal Government",
+     "Lecturers Welfare",
+     "University Funding",
+     "Students Protest",
+     "Education Ministry",
+     "Academic Session",
+     "University Closure",
+     "ASUU FG Talks"
+    ],
+    "hashtags": [
+     "#ASUUStrike",
+     "#EndASUUStrike",
+     "#SaveNigerianEducation",
+     "#NigerianStudents",
+     "#FGAndASUU",
+     "#UniversityFunding",
+     "#StrikeUpdate",
+     "#EducationCrisis"
+    ],
+    "topics": [
+     "ASUU-FG Stalemate",
+     "Impact on Students and Parents",
+     "University Funding and Lecturers' Welfare"
+    ],
+    "error": null
+   }
+  ]
+ },
+ "finished": "2026-11-22T21:22:54.794268+00:00"
+}

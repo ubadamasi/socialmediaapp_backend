@@ -11,6 +11,7 @@ from django.db import transaction
 from common.exceptions import IntegrationError
 from core.enums import AnalysisType
 from integrations.registry import ProviderRegistry
+from integrations.base.ai import model_info
 from analysis.models import AnalysisResult
 
 if TYPE_CHECKING:
@@ -100,6 +101,7 @@ def execute_step(context: "FlowContext") -> "FlowContext":
                     "themes": [t.to_dict() for t in narrative_result.themes],
                     "entities": [e.to_dict() for e in narrative_result.entities],
                     "summary": narrative_result.summary,
+                    "ai": model_info(ai_provider, "narrative"),
                 },
                 listening_session=session,
             )

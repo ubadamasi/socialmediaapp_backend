@@ -144,8 +144,10 @@ class SocialPostDetailSerializer(serializers.ModelSerializer):
 class ListeningSessionSerializer(serializers.ModelSerializer):
     """Serializer for listening session."""
 
-    article_count = serializers.IntegerField(read_only=True)
-    post_count = serializers.IntegerField(read_only=True)
+    # The counts come from the list query's annotations (_article_count, _post_count: one query for the page instead
+    # of two per session); without them, from the model's properties.
+    article_count = serializers.SerializerMethodField()
+    post_count = serializers.SerializerMethodField()
     created_by_email = serializers.CharField(
         source="created_by.email",
         read_only=True,
@@ -170,3 +172,11 @@ class ListeningSessionSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+
+    def get_article_count(self, obj) -> int:
+        value = getattr(obj, "_article_count", None)
+        return obj.article_count if value is None else value
+
+    def get_post_count(self, obj) -> int:
+        value = getattr(obj, "_post_count", None)
+        return obj.post_count if value is None else value

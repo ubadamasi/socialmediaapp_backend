@@ -1,0 +1,198 @@
+{
+ "findings": [
+  {
+   "id": "VAPT-01",
+   "title": "Inconsistent object-level authorisation on session-scoped posts and news",
+   "severity": "Medium",
+   "cvss": "4.3 (AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N)",
+   "owasp": "API1:2023 BOLA / WSTG-ATHZ-04",
+   "desc": "A listening session behaves as an access-controlled container: a non-owner, non-administrator user receives HTTP 404 on GET /api/v1/sessions/{id}/ and its nested /posts/ and /articles/, and HTTP 403 on GET /api/v1/dashboard/session/{id}/ and its export. However, the same session's collected content is readable by any user holding the listening:view permission through the flat list routes GET /api/v1/posts/?session_id={other} and GET /api/v1/news/by-session/{other}/, which are not owner-scoped. Analyst A can therefore read the posts and news of a session created by Analyst B.",
+   "evidence": "analyst1 -> /api/v1/posts/?session_id=<analyst2_session> = 200 (20 posts); /api/v1/news/by-session/<analyst2_session>/ = 200 (5 articles); whereas /api/v1/sessions/<analyst2_session>/ = 404 and /api/v1/dashboard/session/<analyst2_session>/ = 403. raw/authz_matrix.json",
+   "remediation": "Decide whether a listening session is a per-analyst confidentiality boundary. If yes, apply the same owner scoping to SocialPostViewSet and NewsArticleViewSet when filtered by session (e.g. restrict session_id / by-session to sessions the caller may see, as ListeningSessionViewSet already does). If sessions are shared working data, relax the session-detail 404/403 for consistency and document the shared model. Either way, make the four access-controlled routes and the two open routes agree."
+  },
+  {
+   "id": "VAPT-02",
+   "title": "MFA lock-out and invalid code are indistinguishable (both HTTP 400)",
+   "severity": "Informational",
+   "cvss": "N/A",
+   "owasp": "WSTG-ATHN-10",
+   "desc": "After five wrong authenticator codes the challenge is locked for 15 minutes (verified: a subsequently correct code is refused). Both the wrong-code and the locked state return HTTP 400, so a client cannot tell lock-out from an invalid code. No security impact; a distinct 423/429 would aid clients and testers.",
+   "evidence": "raw/mfa.json: seven wrong codes -> [400]*7; correct code during lock-out -> 400.",
+   "remediation": "Optionally return HTTP 429/423 with a 'locked' reason when the challenge is locked."
+  },
+  {
+   "id": "VAPT-03",
+   "title": "Access token remains valid until expiry after sign-out (stateless JWT)",
+   "severity": "Informational",
+   "cvss": "N/A",
+   "owasp": "WSTG-SESS-06",
+   "desc": "Sign-out blacklists the refresh token (confirmed: refresh after logout = 401), but the already-issued access token stays valid until it expires (max 1 hour). This is standard for stateless JWT and is documented; the 1-hour lifetime bounds the exposure.",
+   "evidence": "raw/mfa.json clean-logout: logout 205, refresh after = 401. Access-token TTL = 1h (settings).",
+   "remediation": "Accept as designed, or move to short-lived access tokens with server-side revocation if a hard immediate-logout guarantee is required."
+  }
+ ],
+ "coverage": [
+  [
+   "Authentication",
+   "JWT forgery (alg=none, payload tamper + original sig, wrong-key re-sign, expired, refresh-as-access, garbage)",
+   "All rejected (401)",
+   "PASS"
+  ],
+  [
+   "Authentication",
+   "MFA enforced for Administrator; pre-auth challenge token not accepted as bearer",
+   "mfa_token -> 401 on /users/, /dashboard, /audit",
+   "PASS"
+  ],
+  [
+   "Authentication",
+   "MFA lock-out after 5 failures",
+   "Correct code refused after 5 wrong",
+   "PASS"
+  ],
+  [
+   "Authentication",
+   "Sign-in brute-force rate limiting",
+   "429 after ~10 attempts/min",
+   "PASS"
+  ],
+  [
+   "Authentication",
+   "User enumeration (message + timing)",
+   "Identical message; ~5-6 ms both",
+   "PASS"
+  ],
+  [
+   "Session",
+   "Sign-out revokes the refresh token",
+   "refresh after logout = 401",
+   "PASS"
+  ],
+  [
+   "Session",
+   "Refresh-token rotation + blacklist-after-rotation",
+   "old refresh invalid after use",
+   "PASS"
+  ],
+  [
+   "Authorisation (function)",
+   "Admin-only endpoints (users, user-roles, roles, audit, system) denied to Viewer/Analyst/Operator",
+   "403 on all",
+   "PASS"
+  ],
+  [
+   "Authorisation",
+   "Unauthenticated access to protected endpoints",
+   "401 on all; health public by design",
+   "PASS"
+  ],
+  [
+   "Authorisation (object)",
+   "Non-owner access to another user's session / dashboard-session",
+   "404 / 403",
+   "PASS"
+  ],
+  [
+   "Authorisation (object)",
+   "Non-owner access to session posts/news via flat routes",
+   "200 (see VAPT-01)",
+   "FINDING"
+  ],
+  [
+   "Privilege escalation",
+   "Mass assignment on update_profile (is_staff, is_superuser, role)",
+   "Ignored; no elevation",
+   "PASS"
+  ],
+  [
+   "Injection",
+   "SQLi boolean + time-based on 8 DB-backed parameters (72 payloads)",
+   "No 5xx; max 0.06 s; no delay",
+   "PASS"
+  ],
+  [
+   "Injection",
+   "Malformed parameters (bad UUID/date/int, NUL byte)",
+   "HTTP 400, never 5xx",
+   "PASS"
+  ],
+  [
+   "Injection",
+   "Reflected XSS probe on search",
+   "Not reflected (JSON API)",
+   "PASS"
+  ],
+  [
+   "Configuration",
+   "Admin/browsable-API/schema/.env/.git/static/traversal",
+   "All 404",
+   "PASS"
+  ],
+  [
+   "Configuration",
+   "DEBUG off; error pages leak no stack trace",
+   "Clean 'Not Found'; DEBUG=False",
+   "PASS"
+  ],
+  [
+   "Configuration",
+   "Dangerous HTTP methods (TRACE/TRACK/CONNECT)",
+   "405",
+   "PASS"
+  ],
+  [
+   "Configuration",
+   "Security headers (HSTS, CSP, COOP, CORP, XFO, nosniff, Referrer, Permissions)",
+   "All present",
+   "PASS"
+  ],
+  [
+   "Configuration",
+   "ALLOWED_HOSTS enforced",
+   "Bad Host -> 400 at the API",
+   "PASS"
+  ],
+  [
+   "Configuration",
+   "HTTP to HTTPS redirect; no plaintext content",
+   "308 to HTTPS",
+   "PASS"
+  ],
+  [
+   "Configuration",
+   "CORS not permissive",
+   "No ACAO for foreign Origin",
+   "PASS"
+  ],
+  [
+   "Resource consumption",
+   "Request body cap / pagination cap",
+   "12 MB -> 413; page_size capped at 100",
+   "PASS"
+  ],
+  [
+   "Data exposure",
+   "Secrets in serialisers (/users/me, post)",
+   "No password/secret/hash fields",
+   "PASS"
+  ],
+  [
+   "Transport",
+   "TLS protocols and ciphers",
+   "TLS 1.3 only, grade-A AEAD; no SSLv2/3/TLS1.0/1.1",
+   "PASS"
+  ],
+  [
+   "Data protection",
+   "Author-profiling (enrichment) gate",
+   "409 while disabled",
+   "PASS"
+  ],
+  [
+   "Data protection",
+   "Audit trail integrity and access",
+   "Hash chain verified intact; audit admin-only; security events (incl. denied) recorded",
+   "PASS"
+  ]
+ ]
+}

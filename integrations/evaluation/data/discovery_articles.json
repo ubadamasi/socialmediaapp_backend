@@ -1,0 +1,74 @@
+{
+ "name": "Sentinel signal-discovery set",
+ "version": "1.0",
+ "created": "2026-11-22",
+ "description": "Synthetic news articles (written for evaluation) on three recurring Nigerian topics. Each set is sent to signal discovery as one batch, as the news-ingestion step does.",
+ "sets": [
+  {
+   "id": "fuel",
+   "topic": "Fuel prices and supply",
+   "articles": [
+    {
+     "title": "Petrol pump price rises to N1,200 per litre in Lagos and Abuja",
+     "content": "Filling stations in Lagos and Abuja raised the pump price of premium motor spirit to about N1,200 per litre on Monday, as marketers blamed higher landing costs and the weaker naira. Commuters reported higher transport fares across both cities."
+    },
+    {
+     "title": "Queues return to filling stations as supply tightens",
+     "content": "Long queues returned to filling stations in several states as depots reduced loading. The petroleum regulator said supply would normalise within a week and warned marketers against hoarding."
+    },
+    {
+     "title": "Transport unions announce fare increase after fuel price hike",
+     "content": "Road transport unions in Lagos announced a 20 per cent increase in bus fares, citing the latest rise in petrol prices. Passengers said the increase would strain household budgets."
+    },
+    {
+     "title": "Refinery output expected to ease fuel scarcity, says minister",
+     "content": "The minister of state for petroleum resources said rising output from domestic refineries would reduce reliance on imports and ease scarcity before the end of the year."
+    }
+   ]
+  },
+  {
+   "id": "flood",
+   "topic": "Flooding and emergency response",
+   "articles": [
+    {
+     "title": "Floods displace thousands in Kogi and Benue communities",
+     "content": "Flooding along the Niger and Benue rivers has displaced thousands of residents in Kogi and Benue states. Emergency officials said camps had been opened in Lokoja and Makurdi."
+    },
+    {
+     "title": "NEMA distributes relief materials to flood victims",
+     "content": "The National Emergency Management Agency distributed food and relief materials to displaced families and urged residents in low-lying areas to move to higher ground."
+    },
+    {
+     "title": "Farmers count losses as floods submerge rice fields",
+     "content": "Rice and maize farmers in the affected communities said the floods destroyed crops close to harvest, raising fears of higher food prices in coming months."
+    },
+    {
+     "title": "NiMet warns of more heavy rainfall in central states",
+     "content": "The Nigerian Meteorological Agency forecast more heavy rainfall in central states this week and advised state emergency agencies to remain on alert."
+    }
+   ]
+  },
+  {
+   "id": "education",
+   "topic": "University strike and education funding",
+   "articles": [
+    {
+     "title": "ASUU strike enters fourth month as talks stall",
+     "content": "The Academic Staff Union of Universities strike has entered its fourth month after talks with the federal government over funding and lecturers' welfare stalled again on Friday."
+    },
+    {
+     "title": "Students protest prolonged closure of universities",
+     "content": "Students in several cities held peaceful protests calling on the government and the union to reach an agreement so that academic activities can resume."
+    },
+    {
+     "title": "Government offers new funding proposal to lecturers",
+     "content": "The education ministry said it had offered a revised funding proposal for universities and expressed hope that the union would call off the strike soon."
+    },
+    {
+     "title": "Parents worry over lost academic session",
+     "content": "Parents said the prolonged strike had disrupted their children's education and called for a lasting agreement on university funding."
+    }
+   ]
+  }
+ ]
+}

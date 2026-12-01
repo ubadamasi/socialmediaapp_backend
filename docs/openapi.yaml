@@ -11,26 +11,40 @@ info:
 
     ## Authentication
     The API uses JWT (JSON Web Token) Bearer authentication. To access protected endpoints:
-    1. Obtain tokens via `POST /api/v1/auth/token/`
-    2. Include the access token in the `Authorization` header: `Bearer <access_token>`
-    3. Refresh expired tokens via `POST /api/v1/auth/token/refresh/`
+    1. Sign in with `POST /api/v1/auth/token/` (email and password). The answer is either the token pair or, when the
+       account uses two-step sign-in, a challenge (`mfa_required` or, for roles that must enrol, `mfa_setup_required`)
+       with an `mfa_token`, completed at `POST /api/v1/auth/mfa/verify/` or `/api/v1/auth/mfa/setup/` and
+       `/setup/confirm/`. Two-step sign-in (TOTP) is required for Administrators.
+    2. Include the access token in the `Authorization` header: `Bearer <access_token>` (valid 1 hour).
+    3. Refresh with `POST /api/v1/auth/token/refresh/` (refresh tokens rotate; each is valid 1 day and used once).
+    4. Sign out with `POST /api/v1/auth/logout/`, which revokes the refresh token.
+
+    Every sign-in step, change, export and download is recorded in the audit trail (`/api/v1/audit/events/`).
 
     ## Rate Limiting
-    API requests are subject to rate limiting. Contact support for enterprise limits.
+    Sign-in and sign-out: 10 requests per minute per client. Two-step sign-in endpoints: 10 per minute. Every other
+    unauthenticated request (including token refresh): 30 per minute. Exceeding a limit returns HTTP 429.
+
+    ## Pagination
+    Lists return pages of 20 items (`count`, `next`, `previous`, `results`); `?page=` selects a page and
+    `?page_size=` sets its size, up to 100 (the audit list: up to 200).
 
   version: 1.0.0
   contact:
-    name: Project Sentinel Team
-    email: support@projectsentinel.io
+    name: BeeSoft (Contractor), for the National Information Technology Development Agency (NITDA)
   license:
-    name: Proprietary
-    url: https://projectsentinel.io/license
+    name: Proprietary (NITDA)
 
 servers:
+  - url: https://{host}
+    description: Production (NITDA's infrastructure); the host name is assigned by NITDA ITD
+    variables:
+      host:
+        default: sentinel.example.gov.ng
+  - url: https://sentinel.beesoft.com.ng
+    description: Staging (BeeSoft's infrastructure; test data only)
   - url: http://localhost:8001
     description: Development server
-  - url: https://api.projectsentinel.io
-    description: Production server
 
 tags:
   - name: Authentication
@@ -83,6 +97,13 @@ tags:
     description: Advanced analytics endpoints
   - name: System
     description: System monitoring and health checks
+  - name: Two-step sign-in
+    description: |
+      TOTP two-step sign-in (authenticator app) and recovery codes. Required for Administrators (role level 40);
+      optional for other users. Challenges are signed, valid 5 minutes and void after a password change; five wrong
+      codes lock the second step for 15 minutes.
+  - name: Audit
+    description: The append-only, tamper-evident audit trail. Administrators only.
 
 security:
   - BearerAuth: []
@@ -116,11 +137,16 @@ paths:
                   password: "securepassword123"
       responses:
         '200':
-          description: Authentication successful
+          description: |
+            Either the token pair (no second step needed) or a two-step sign-in challenge (no tokens yet).
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenObtainResponse'
+                oneOf:
+                  - $ref: '#/components/schemas/TokenObtainResponse'
+                  - $ref: '#/components/schemas/MfaChallenge'
+        '429':
+          description: Too many sign-in attempts from this client (10 per minute)
         '401':
           description: Invalid credentials
           content:
@@ -195,7 +221,7 @@ paths:
       tags:
         - Users
       summary: Create New User
-      description: Create a new admin user account. Requires superuser privileges.
+      description: Create a new user account. Requires the Administrator role.
       operationId: createUser
       requestBody:
         required: true
@@ -1243,7 +1269,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/SocialPostList'
 
-  /api/v1/posts/top-engaged/:
+  /api/v1/posts/top_engaged/:
     get:
       tags:
         - Posts
@@ -2500,6 +2526,257 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthCheck'
 
+
+  # ============================================
+  # SIGN-OUT, TWO-STEP SIGN-IN, AUDIT (22 November 2026)
+  # ============================================
+  /api/v1/auth/logout/:
+    post:
+      tags: [Authentication]
+      summary: Sign out (revoke the refresh token)
+      operationId: logout
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh]
+              properties:
+                refresh: {type: string, description: The refresh token to revoke}
+      responses:
+        '205': {description: Signed out; the refresh token is revoked}
+        '400': {description: Invalid or expired token}
+
+  /api/v1/auth/mfa/verify/:
+    post:
+      tags: [Two-step sign-in]
+      summary: Complete sign-in with an authenticator or recovery code
+      operationId: mfaVerify
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MfaCodeRequest'}
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenObtainResponse'}
+        '400': {description: 'Wrong or reused code, expired challenge, or the second step is locked (`code`: invalid_code, locked, expired)'}
+
+  /api/v1/auth/mfa/setup/:
+    post:
+      tags: [Two-step sign-in]
+      summary: Start enrolment (new authenticator secret)
+      description: With the sign-in challenge (`mfa_token`) during sign-in, or signed in from Account & security.
+      operationId: mfaSetup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mfa_token: {type: string, description: The challenge from sign-in (when not signed in)}
+      responses:
+        '200':
+          description: The secret, the otpauth URI and a QR code of it
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MfaSetup'}
+        '400': {description: Already enrolled, or the challenge is invalid}
+
+  /api/v1/auth/mfa/setup/confirm/:
+    post:
+      tags: [Two-step sign-in]
+      summary: Confirm enrolment with a first code
+      description: Returns ten single-use recovery codes, and the token pair when confirmed during sign-in.
+      operationId: mfaSetupConfirm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MfaCodeRequest'}
+      responses:
+        '200':
+          description: Enrolled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recovery_codes: {type: array, items: {type: string}, minItems: 10, maxItems: 10}
+                  access: {type: string}
+                  refresh: {type: string}
+                  user: {$ref: '#/components/schemas/User'}
+        '400': {description: Wrong code or invalid challenge}
+
+  /api/v1/auth/mfa/status/:
+    get:
+      tags: [Two-step sign-in]
+      summary: The signed-in user's two-step sign-in status
+      operationId: mfaStatus
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MfaStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /api/v1/auth/mfa/recovery-codes/:
+    post:
+      tags: [Two-step sign-in]
+      summary: Replace the recovery codes (needs a current code)
+      operationId: mfaRecoveryCodes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        '200':
+          description: Ten new recovery codes (the old ones stop working)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recovery_codes: {type: array, items: {type: string}}
+        '400': {description: Wrong code}
+
+  /api/v1/auth/mfa/disable/:
+    post:
+      tags: [Two-step sign-in]
+      summary: Turn two-step sign-in off (not allowed for roles that require it)
+      operationId: mfaDisable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, code]
+              properties:
+                password: {type: string}
+                code: {type: string}
+      responses:
+        '200': {description: 'Turned off: `{"enabled": false}`'}
+        '400': {description: Wrong password or code, or the role requires two-step sign-in}
+
+  /api/v1/users/{id}/reset_mfa/:
+    post:
+      tags: [Users]
+      summary: Reset another user's two-step sign-in (Administrators)
+      description: The user enrols again at their next sign-in if their role requires it. Audited.
+      operationId: resetUserMfa
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      responses:
+        '200': {description: Reset}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/v1/audit/events/:
+    get:
+      tags: [Audit]
+      summary: List audit events (newest first; Administrators)
+      operationId: listAuditEvents
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - {name: actor, in: query, schema: {type: string}, description: Part of the actor's email}
+        - {name: action, in: query, schema: {type: string}, description: 'Part of the action, e.g. auth.login'}
+        - {name: outcome, in: query, schema: {type: string, enum: [success, failure, denied]}}
+        - {name: target_id, in: query, schema: {type: string}}
+        - {name: date_from, in: query, schema: {type: string, format: date}}
+        - {name: date_to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: A page of events
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaginatedAuditEventList'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/v1/audit/events/{id}/:
+    get:
+      tags: [Audit]
+      summary: One audit event (Administrators)
+      operationId: getAuditEvent
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditEvent'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/v1/audit/events/export/:
+    get:
+      tags: [Audit]
+      summary: Export audit events as CSV (same filters as the list; Administrators; the export is itself audited)
+      operationId: exportAuditEvents
+      parameters:
+        - {name: actor, in: query, schema: {type: string}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: outcome, in: query, schema: {type: string, enum: [success, failure, denied]}}
+        - {name: date_from, in: query, schema: {type: string, format: date}}
+        - {name: date_to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: CSV file (cells starting with = + - @ are neutralised)
+          content:
+            text/csv:
+              schema: {type: string}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /api/v1/posts/by-session/{session_id}/:
+    get:
+      tags: [Posts]
+      summary: Posts collected in one listening session
+      operationId: listPostsBySession
+      parameters:
+        - {name: session_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200': {description: A page of posts}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/v1/posts/by-signal/{signal_id}/:
+    get:
+      tags: [Posts]
+      summary: Posts found for one signal
+      operationId: listPostsBySignal
+      parameters:
+        - {name: signal_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200': {description: A page of posts}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/v1/user-roles/{id}/:
+    get:
+      tags: [Roles]
+      summary: One role assignment (Administrators)
+      operationId: getUserRole
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The assignment}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
 components:
   # ============================================
   # SECURITY SCHEMES
@@ -2850,6 +3127,67 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/User'
+
+    # --- Two-step sign-in and audit (22 November 2026) ---
+    MfaChallenge:
+      type: object
+      description: The password was right; a second step is needed before any token is issued.
+      properties:
+        mfa_required: {type: boolean, description: Enter a code at /api/v1/auth/mfa/verify/}
+        mfa_setup_required: {type: boolean, description: The role requires two-step sign-in; enrol first}
+        mfa_token: {type: string, description: 'Signed challenge, valid 5 minutes'}
+      required: [mfa_token]
+
+    MfaCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        mfa_token: {type: string, description: The challenge from sign-in (when not signed in)}
+        code: {type: string, description: A 6-digit authenticator code or a recovery code}
+
+    MfaSetup:
+      type: object
+      properties:
+        secret: {type: string, description: Base32 secret for manual entry}
+        otpauth_uri: {type: string, description: 'otpauth:// URI (issuer NITDA-SMTAP)'}
+        qr_svg_data_uri: {type: string, description: QR code of the URI as an SVG data URI}
+
+    MfaStatus:
+      type: object
+      properties:
+        enabled: {type: boolean}
+        required: {type: boolean, description: Whether the user's role requires two-step sign-in}
+        confirmed_at: {type: string, format: date-time, nullable: true}
+        recovery_codes_remaining: {type: integer}
+        locked: {type: boolean}
+
+    AuditEvent:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        occurred_at: {type: string, format: date-time}
+        actor: {type: integer, nullable: true, description: User id; empty for anonymous calls and deleted users}
+        actor_email: {type: string}
+        action: {type: string, example: auth.login}
+        outcome: {type: string, enum: [success, failure, denied]}
+        method: {type: string}
+        path: {type: string}
+        status_code: {type: integer, nullable: true}
+        target_type: {type: string}
+        target_id: {type: string}
+        ip_address: {type: string, nullable: true}
+        user_agent: {type: string}
+        details: {type: object}
+
+    PaginatedAuditEventList:
+      type: object
+      properties:
+        count: {type: integer}
+        next: {type: string, format: uri, nullable: true}
+        previous: {type: string, format: uri, nullable: true}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/AuditEvent'}
 
     # --- Enums ---
     FlowType:
@@ -4268,30 +4606,38 @@ components:
     # --- Social Posts ---
     SocialPostList:
       type: object
+      description: >-
+        A collected social media post (listening/serializers.py SocialPostListSerializer). Returned by /posts/,
+        /posts/recent/, /posts/by-session/, /posts/by-signal/, /sessions/{id}/posts/ and /signals/{id}/posts/.
+        Sentiment is analysed per signal, not per post, so posts carry none.
       properties:
         id:
           type: string
           format: uuid
-        platform:
-          $ref: '#/components/schemas/Platform'
         post_id:
           type: string
-        author_handle:
-          type: string
-          nullable: true
-        author_name:
-          type: string
-          nullable: true
+          description: The platform's id for the post (for API Direct posts, the post's URL).
+        platform:
+          $ref: '#/components/schemas/Platform'
         content:
           type: string
-        posted_at:
+        author_username:
+          type: string
+          description: The author's handle, without "@". Empty when the source gave none.
+        author_display_name:
+          type: string
+          description: >-
+            The author's display name. Empty when the source gave none; for Twitter via API Direct it is the handle.
+        published_at:
           type: string
           format: date-time
           nullable: true
+        post_url:
+          type: string
+          description: Link to the post on its platform. Empty when unknown.
         total_engagement:
           type: integer
-        sentiment:
-          $ref: '#/components/schemas/SentimentType'
+          description: Sum of every engagement count (likes, reposts, replies, quotes, views).
         signal_keyword:
           type: string
           nullable: true
@@ -4300,16 +4646,19 @@ components:
           format: date-time
 
     SocialPostDetail:
+      description: listening/serializers.py SocialPostDetailSerializer (GET /posts/{id}/).
       allOf:
         - $ref: '#/components/schemas/SocialPostList'
         - type: object
           properties:
-            engagement_likes:
-              type: integer
-            engagement_shares:
-              type: integer
-            engagement_comments:
-              type: integer
+            author_id:
+              type: string
+              description: Empty when the source gave none (API Direct gives none).
+            engagement:
+              type: object
+              description: Engagement counts by kind (e.g. likes, retweets, replies, quotes, views).
+              additionalProperties:
+                type: integer
             hashtags:
               type: array
               items:
@@ -4318,10 +4667,11 @@ components:
               type: array
               items:
                 type: string
-            listening_session_id:
+            session_name:
+              type: string
+            listening_session:
               type: string
               format: uuid
-              nullable: true
             signal_id:
               type: string
               format: uuid

@@ -11,6 +11,7 @@ from django.db import transaction
 from common.exceptions import IntegrationError
 from core.enums import SignalSource, AnalysisType
 from integrations.registry import ProviderRegistry
+from integrations.base.ai import model_info
 from signals.models import Signal
 from analysis.models import AnalysisResult
 
@@ -90,7 +91,7 @@ def execute_step(context: "FlowContext") -> "FlowContext":
                     for t in discovery_result.topics
                 ],
                 summary=f"Discovered {len(discovery_result.keywords)} keywords and {len(discovery_result.hashtags)} hashtags",
-                raw_result=discovery_result.to_dict(),
+                raw_result={**discovery_result.to_dict(), "ai": model_info(ai_provider, "discovery")},
                 listening_session=session,
             )
 

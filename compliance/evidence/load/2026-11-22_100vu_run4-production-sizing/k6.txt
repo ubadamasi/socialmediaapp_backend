@@ -1,0 +1,67 @@
+time="2026-11-22T22:26:06Z" level=warning msg="Request Failed" error="Get \"https://sentinel.localhost/api/v1/dashboard/analytics/engagement/\": request timeout"
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=99.95%
+
+    http_req_duration{kind:api}
+    ✗ 'p(95)<1000' p(95)=19.02s
+
+    http_req_duration{kind:console}
+    ✓ 'p(95)<1500' p(95)=154.87ms
+
+    http_req_duration{kind:dashboard}
+    ✗ 'p(95)<2000' p(95)=18.65s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.04%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 4794   16.224004/s
+    checks_succeeded...: 99.95% 4792 out of 4794
+    checks_failed......: 0.04%  2 out of 4794
+
+    ✓ console /dashboard is 200
+    ✓ /api/v1/dashboard/overview/ is 200
+    ✓ /api/v1/dashboard/trending/ is 200
+    ✓ /api/v1/dashboard/sentiment-trends/ is 200
+    ✓ /api/v1/posts/recent/ is 200
+    ✓ /api/v1/news/recent/ is 200
+    ✓ /api/v1/alerts/stats/ is 200
+    ✗ /api/v1/posts/?page=N is 200
+      ↳  99% — ✓ 321 / ✗ 1
+    ✓ /api/v1/sessions/ is 200
+    ✓ /api/v1/signals/ is 200
+    ✓ /api/v1/alerts/?status=new is 200
+    ✓ /api/v1/dashboard/analytics/keywords/ is 200
+    ✓ /api/v1/dashboard/analytics/platforms/ is 200
+    ✗ /api/v1/dashboard/analytics/engagement/ is 200
+      ↳  99% — ✓ 309 / ✗ 1
+    ✓ /api/v1/dashboard/analytics/timeline/ is 200
+
+    HTTP
+    http_req_duration..............: avg=4.41s   min=2.95ms med=1.34s   p(90)=11.2s   p(95)=18.07s   p(99)=45.54s   max=59.97s
+      { expected_response:true }...: avg=4.4s    min=2.95ms med=1.34s   p(90)=11.17s  p(95)=18.03s   p(99)=45.53s   max=57.57s
+      { kind:api }.................: avg=5.12s   min=7.05ms med=2s      p(90)=12.3s   p(95)=19.02s   p(99)=46.54s   max=57.57s
+      { kind:console }.............: avg=39.86ms min=3.19ms med=17.44ms p(90)=98.76ms p(95)=154.87ms p(99)=288.27ms max=394ms 
+      { kind:dashboard }...........: avg=4.33s   min=2.95ms med=1.2s    p(90)=11.37s  p(95)=18.65s   p(99)=45.52s   max=59.97s
+    http_req_failed................: 0.04%  2 out of 4795
+    http_reqs......................: 4795   16.227388/s
+
+    EXECUTION
+    iteration_duration.............: avg=1m16s   min=8.63s  med=1m6s    p(90)=2m23s   p(95)=2m39s    p(99)=3m5s     max=3m39s 
+    iterations.....................: 302    1.022038/s
+    vus............................: 1      min=1         max=100
+    vus_max........................: 100    min=100       max=100
+
+    NETWORK
+    data_received..................: 30 MB  100 kB/s
+    data_sent......................: 544 kB 1.8 kB/s
+
+
+
+time="2026-11-22T22:27:25Z" level=error msg="thresholds on metrics 'http_req_duration{kind:api}, http_req_duration{kind:dashboard}' have been crossed"

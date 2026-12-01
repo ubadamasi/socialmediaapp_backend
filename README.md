@@ -155,13 +155,17 @@ JWT tokens include role information in claims:
 | `GET /api/v1/alerts/watchlists/` | List org-wide keyword/regex watchlists |
 | `POST /api/v1/reports/generate/` | Generate a report |
 
-## Docker
+## Deployment
 
-Build and run with Docker:
+Production (https://sentinel.beesoft.com.ng) runs both this backend and the web console in Docker on one server.
+From this repository, one command builds, uploads and rolls out a new version:
 
 ```bash
-docker-compose up --build
+bash deploy/deploy.sh
 ```
+
+Everything about it (architecture, first install, updates, operations, backups, the front door) is in
+[`deploy/README.md`](deploy/README.md).
 
 ## Project Structure
 

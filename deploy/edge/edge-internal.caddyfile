@@ -1,0 +1,5 @@
+# HTTPS with Caddy's own certificate authority (internal-only access; browsers must trust that authority).
+{$SENTINEL_HOSTNAME} {
+	tls internal
+	reverse_proxy gateway:8080
+}

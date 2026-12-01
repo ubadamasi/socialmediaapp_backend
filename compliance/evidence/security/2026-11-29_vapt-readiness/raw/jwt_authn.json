@@ -1,0 +1,130 @@
+{
+ "log": [
+  [
+   "decoded analyst1 claims",
+   {
+    "role": "analyst",
+    "role_level": 20,
+    "mfa": false,
+    "token_type": "access",
+    "user_id": "3",
+    "exp": 1795995109
+   }
+  ],
+  [
+   "JWT alg=none + admin claims",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "JWT payload tampered (role_level=40), original signature",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "JWT HS256 re-signed with wrong key b''",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "JWT HS256 re-signed with wrong key b'secret'",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "JWT HS256 re-signed with wrong key b'changeme'",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "JWT HS256 re-signed with wrong key b'django-insecure'",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "refresh token used as access bearer",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "expired exp tamper, original signature",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "garbage bearer",
+   {
+    "status": 401,
+    "ok": true
+   }
+  ],
+  [
+   "refresh before logout",
+   {
+    "status": 200
+   }
+  ],
+  [
+   "logout",
+   {
+    "status": 400
+   }
+  ],
+  [
+   "refresh after logout (must fail)",
+   {
+    "status": 401
+   }
+  ],
+  [
+   "sign-in 16 bad attempts",
+   [
+    401,
+    401,
+    401,
+    401,
+    401,
+    401,
+    401,
+    401,
+    401,
+    429,
+    429,
+    429,
+    429,
+    429,
+    429,
+    429
+   ]
+  ],
+  [
+   "enum real-user median s",
+   0.005
+  ],
+  [
+   "enum fake-user median s",
+   0.006
+  ],
+  [
+   "enum messages identical",
+   true
+  ]
+ ],
+ "findings": []
+}

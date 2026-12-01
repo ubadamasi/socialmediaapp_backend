@@ -1,0 +1,24 @@
+{
+ "log": [
+  [
+   "analyst enrich signal (enrichment off)",
+   {
+    "status": 409,
+    "body": "{\"error\": \"Author enrichment is switched off on this platform until the data protection impact assessment approves it.\","
+   }
+  ],
+  [
+   "CORS ACAO for evil origin",
+   null
+  ],
+  [
+   "CORS allow-credentials",
+   null
+  ],
+  [
+   "set-cookie headers",
+   []
+  ]
+ ],
+ "findings": []
+}

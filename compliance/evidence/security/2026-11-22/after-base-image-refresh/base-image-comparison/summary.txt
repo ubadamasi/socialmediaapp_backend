@@ -1,0 +1,5 @@
+Grype 0.122.1 on the published base images (not Sentinel's images), 22 November 2026: Debian 12 (bookworm) against Debian 13 (trixie).
+python:3.13-slim-bookworm    debian 12.15: total 275 critical 3 high 65 medium 114 | critical/high with fix 0
+python:3.13-slim-trixie      debian 13.7: total 243 critical 0 high 84 medium 89 | critical/high with fix 5
+node:22-bookworm-slim        debian 12.15: total 254 critical 2 high 62 medium 105 | critical/high with fix 10
+node:22-trixie-slim          debian 13.7: total 244 critical 0 high 85 medium 91 | critical/high with fix 15

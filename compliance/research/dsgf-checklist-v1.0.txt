@@ -1,0 +1,105 @@
+NATIONAL INFORMATION TECHNOLOGY DEVELOPMENT AGENCYInformation Technology Department | ITSA&G DivisionDSGF COMPLIANCE AND CLOSE-OUT CHECKLISTNITDA Social Media Trends Analytics Platform (AI) Development, Phase I | Shared by the NITDA Desk Officer and the Contractor
+----
+Engagement reference || NITDA/ITD/DSGF-ENG/NSMTAP/2026
+Project || NITDA Social Media Trends Analytics Platform (AI) Development, Phase II (ToR June 2026; six-month agile delivery)
+Product Owner / focal person || Engr. Usman Badamasi (Head, Digital Solutions Management, ITD)
+NITDA Desk Officer || Dr. Adamu Sani, Information Technology Department
+Contractor || [Name of awarded contractor] | Project Manager: [Name, phone, email]
+Contract reference and start date || [Contract no.] | [dd/mm/yyyy]
+DSGF position || Phase 1 Conceptualisation: passed. Phase 2 Pre-Clearance: granted with conditions, to be closed during development. Phase 3 Clearance: due on completion of development and before deployment.
+Checklist version / date || v1.0 | 20 November 2026 | Issued by ITSA&G Division, ITD
+----
+Use this checklist to close the Phase 2 conditions, prepare the Phase 3 Clearance pack, and obtain the DS Clearance Certificate. Each line says what the Contractor does and what the Desk Officer does.
+SECTION 1: HOW THIS CHECKLIST WORKS
+----
+The DSGF (v4) allows no digital solution to be deployed without approval at each mandatory stage. This project has started, so the Phase 2 gaps are closed during development and the Phase 3 evidence is built as work progresses, rather than assembled at the end.
+1.  Single channel: the Contractor submits every document and evidence file to the Desk Officer only, in editable and PDF form, named with the engagement reference, the item Ref (e.g. A-03) and a version number.
+2.  The Desk Officer acknowledges receipt within 1 working day and checks completeness before routing to the ITSA&G reviewers. Incomplete submissions are returned, not queued.
+3.  ITD review times (DSGF v4 SLAs): architecture review 15 working days; Deployment Approval (Go-Live Gate) 10 working days. The clock starts when the Desk Officer confirms the submission is complete.
+4.  Status meaning: Open = not started or not submitted; In progress = submitted or partly done; Verified = evidence seen by the Desk Officer and accepted by the ITSA&G reviewer (initials and date in the tracker). Only Verified items count towards clearance.
+5.  No deployment or go-live without the signed DS Clearance Certificate. No payment without accepted deliverables, and final payment only on the signed certificate.
+6.  Any change to scope, design, hosting, data categories or integrations after Pre-Clearance is notified to the Desk Officer in writing before it is implemented; ITD may re-assess.
+7.  Security or supply-chain incidents affecting the solution are notified to NITDA within 24 hours. Sub-contractors and fourth-party providers are disclosed in advance.
+8.  Escalation: Desk Officer, then the Product Owner, then the Director, ITD. A formal appeal against an ITD decision is lodged in writing within 10 working days (DSGF v4, Appeals).
+SECTION 2: WHO DOES WHAT
+----
+Role || Who || Responsibility under this checklist
+Contractor || [Name], Project Manager [Name] || Delivers the platform and every DSGF artefact in the Contractor column; submits only through the Desk Officer; keeps evidence current; discloses sub-contractors; notifies incidents within 24 hours.
+NITDA Desk Officer || Dr. Adamu Sani, ITD || Single point of contact for the Contractor. Acknowledges, checks completeness, routes to reviewers, tracks every line in this checklist and the DSGF Engagement Database, chases overdue items, records decisions, and prepares the Phase 3 Clearance request.
+Product Owner || Engr. Usman Badamasi || Owns requirements and sign-offs: Charter, PRD, scope decisions, UAT sign-off, acceptance of deliverables, post-deployment ownership and budget.
+ITSA&G reviewers || ITSA&G Division, ITD || Independent technical review: architecture (15 working days), security design, ATSC, Ne-GIF / EA; verifies evidence; recommends decisions to the Director, ITD.
+Data Protection Officer || NITDA DPO || Data classification, DPIA screening and approval under NDPA 2023.
+Procurement and Legal || Procurement Department; Legal Unit || Contract addendum, IP and source-code clauses, Phase I assets position.
+Director, ITD || DSGF Gate Owner || Approves Pre-Clearance and Clearance; signs the DS Clearance Certificate; Deployment Approval within 10 working days.
+----
+STAGE A: MOBILISATION AND INCEPTION (CLOSE THE PHASE 1 AND PHASE 2 CONDITIONS)
+----
+Ref || Action / document required || DSGF ref || Contractor responsibility || Desk Officer responsibility || Due / gate || Target date || Status
+A-01 || ToR clarification and contract addendum: correct Section 1 drafting text and the wording "automation project"; reconcile the social-platform list (Section 1 vs Section 5); add DSGF obligations, IP including Phase I assets, SBOM, VAPT, ATSC, NDPA 2023, ISO/IEC 27001, quantified NFRs and an acceptance matrix || Ph2 D; Ph2 A || Draft the proposed clarification or addendum; sign it once agreed. || Compare against the Phase 2 form conditions; route to Procurement, Legal and the Product Owner; log the signed addendum. || Inception ||  || [  ] Open[  ] In progress[  ] Verified
+A-02 || Inception report: work plan, key personnel and certifications, delivery team, final platform list, risks, dependencies, acceptance matrix || Ph2 D, F || Submit the report; confirm named personnel and certifications. || Check completeness; confirm award and qualification record is on file; route to ITSA&G. || Inception ||  || [  ] Open[  ] In progress[  ] Verified
+A-03 || Project Charter: sponsor, Product Owner, governance, resources, risks, decision rights || Ph2 A || Provide plan, resources and risk inputs. || Obtain the Charter from the Product Owner; track signature. || Inception ||  || [  ] Open[  ] In progress[  ] Verified
+A-04 || Product Requirements Document with user stories and acceptance criteria (use the NITDA PRD template) || Ph2 A || Prepare requirements, user stories and acceptance criteria with the Product Owner. || Confirm Product Owner sign-off; route to ITSA&G for review. || Before development ||  || [  ] Open[  ] In progress[  ] Verified
+A-05 || Phase I assets: current architecture, source code, data, IP position, state of the Phase I vendor, and a gap assessment of what is unfinished (only X and Instagram integrated) || Ph2 B, D || Inventory Phase I deliverables; test what exists; deliver the gap assessment and reuse or rebuild recommendation. || Obtain Phase I records and code from the Product Owner; confirm the IP position with Legal; hold the artefacts in a NITDA repository. || Inception ||  || [  ] Open[  ] In progress[  ] Verified
+A-06 || Itemised BOQ and assumptions (development, platform API and data fees, hosting, licences, security, support) || Ph2 C || Provide the cost breakdown behind the contract price, including recurring fees. || Obtain the NITDA-side BOQ from the Product Owner; reconcile with the contract. || During development ||  || [  ] Open[  ] In progress[  ] Verified
+A-07 || Cost-Benefit Analysis, plus KPIs, baselines and targets mapped to NDEPS and SRAP || Ph1 A, C; Ph2 C || Supply cost and benefit data and effort estimates. || Obtain the CBA and NDEPS mapping from the Product Owner. || During development ||  || [  ] Open[  ] In progress[  ] Verified
+A-08 || Ownership, service levels and recurrent budget for support after deployment || Ph1 C || Propose support model, SLA and warranty terms. || Obtain the Product Owner's confirmation of owner and recurrent budget. || During development ||  || [  ] Open[  ] In progress[  ] Verified
+A-09 || Data classification and DPIA screening: data inventory of sources, fields, volumes and retention (public posts, handles and engagement data may be personal data) || Ph2 B, E || Prepare the data inventory and data-flow diagram; propose classification. || Book the DPO session; record the screening decision; track the DPIA if one is required. || Before data ingestion ||  || [  ] Open[  ] In progress[  ] Verified
+----
+STAGE B: DESIGN AND ARCHITECTURE REVIEW (BEFORE DEVELOPMENT OF AFFECTED MODULES)
+----
+Ref || Action / document required || DSGF ref || Contractor responsibility || Desk Officer responsibility || Due / gate || Target date || Status
+B-01 || High-level and low-level design: C4 diagrams, data flows, integration map, technology stack mapped to the ATSC, API specification (OpenAPI) || Ph2 B || Submit the design pack; declare every component and version. || Confirm completeness; route to ITSA&G; relay the decision (15 working days) and track conditions. || Before development ||  || [  ] Open[  ] In progress[  ] Verified
+B-02 || Hosting decision and data-residency record: Restricted data in Nigeria; classification level; hosting options considered || Ph2 B, E || Provide options paper and proposed architecture. || Obtain the ITD infrastructure decision; file it in the project folder. || Before development ||  || [  ] Open[  ] In progress[  ] Verified
+B-03 || Security design: threat model, RBAC, MFA for administrators, audit logs kept at least 12 months, encryption, secrets management, secure SDLC (OWASP ASVS, NIST SSDF) || Ph2 B, E || Submit the security requirements and threat model. || Route to ITSA&G security reviewer; track findings. || Before development ||  || [  ] Open[  ] In progress[  ] Verified
+B-04 || Social-platform API access: written confirmation per platform (X, Facebook, Instagram, YouTube; TikTok only if scope and API availability are approved), platform terms, rate limits, fees, fallback if access is withdrawn || Ph2 B, D || Provide evidence of API access and fee schedule; state limits and fallbacks. || Confirm the final platform scope with the Product Owner; record any change. || Before integration work ||  || [  ] Open[  ] In progress[  ] Verified
+B-05 || AI governance (DSGF Annex III): model documentation (model cards), training and evaluation data, bias and fairness evaluation, explainability, human oversight of recommendations || DSGF Annex III || Produce model documentation and the evaluation plan. || Route to ITSA&G; confirm the evaluation plan is accepted before models are trained. || Before model training ||  || [  ] Open[  ] In progress[  ] Verified
+B-06 || Software Requirements Specification (NITDA SRS template): quantified NFRs (post volumes ingested, concurrent users, API limits, availability, RTO/RPO) || Ph2 B, D || Complete and baseline the SRS. || Confirm Product Owner approval; keep the baselined version. || Before development ||  || [  ] Open[  ] In progress[  ] Verified
+B-07 || Ne-GIF and Enterprise Architecture compliance, ISO/IEC 27001 baseline reference || Ph2 E || Provide the compliance statement and mapping. || Obtain the ITSA&G review outcome. || Before development ||  || [  ] Open[  ] In progress[  ] Verified
+B-08 || Deliverables, milestones, acceptance and payment matrix agreed || Ph2 D || Propose the matrix with acceptance evidence for each deliverable. || Agree with the Product Owner and Procurement; file with the contract. || Inception ||  || [  ] Open[  ] In progress[  ] Verified
+----
+STAGE C: DEVELOPMENT AND TESTING (EVIDENCE BUILT AS YOU GO)
+----
+Ref || Action / document required || DSGF ref || Contractor responsibility || Desk Officer responsibility || Due / gate || Target date || Status
+C-01 || Monthly progress report against the six-month plan, with risks, issues and decisions needed || Ph3 A || Submit by the agreed date each month. || Log, compare against the plan, escalate slippage to the Product Owner. || Monthly ||  || [  ] Open[  ] In progress[  ] Verified
+C-02 || Change log: every scope, design, hosting, integration or data change, with impact || Ph3 A || Notify the Desk Officer before implementing any change. || Assess with the Product Owner; refer material changes to ITSA&G for re-assessment. || As changes arise ||  || [  ] Open[  ] In progress[  ] Verified
+C-03 || Secure development evidence: code reviews, SAST and DAST results, dependency scans (including the Month 5 security audit) || Ph3 B, C || Submit reports and a record of fixes. || Pass to ITSA&G; track open findings. || Month 5 and each release ||  || [  ] Open[  ] In progress[  ] Verified
+C-04 || Software Bill of Materials (SPDX or CycloneDX) for each release, with licence and vulnerability review || Ph3 D || Deliver an SBOM with every release. || Route to ITSA&G for review and acceptance. || Each release ||  || [  ] Open[  ] In progress[  ] Verified
+C-05 || Functional, integration and performance or load test reports; AI model evaluation (accuracy, bias, drift) || Ph3 B || Execute tests and submit reports with defects and fixes. || Confirm all critical defects are closed before UAT starts. || Before UAT ||  || [  ] Open[  ] In progress[  ] Verified
+C-06 || User acceptance testing: plan, scripts, execution in the target environment, signed UAT report || Ph3 B || Prepare the environment and scripts; support users; fix defects. || Arrange the business users; obtain the Product Owner's signature. || Before Phase 3 ||  || [  ] Open[  ] In progress[  ] Verified
+C-07 || Draft user manual, administrator guide and training material || Ph3 D || Provide drafts for review. || Collect feedback from the Product Owner and users. || Before UAT ||  || [  ] Open[  ] In progress[  ] Verified
+C-08 || Disclosure of sub-contractors and fourth-party providers (including cloud and AI service providers) || DSGF Vendor || Submit the list and keep it current. || File the list; route new entries to ITSA&G. || Inception and on change ||  || [  ] Open[  ] In progress[  ] Verified
+----
+STAGE D: PHASE 3 CLEARANCE PACK (SUBMIT ON COMPLETION OF DEVELOPMENT, BEFORE DEPLOYMENT)
+----
+Ref || Action / document required || DSGF ref || Contractor responsibility || Desk Officer responsibility || Due / gate || Target date || Status
+D-01 || As-built confirmation and a conditions-closure table showing each Phase 2 condition and its evidence; confirmation of no unauthorised scope change || Ph3 A, F || Submit the as-built statement and the closure table. || Check against the Phase 2 form; confirm every condition has evidence; open the Phase 3 request. || Pack day 1 ||  || [  ] Open[  ] In progress[  ] Verified
+D-02 || Independent VAPT report with critical and high findings fixed and re-tested || Ph3 B || Commission a certified tester agreed with ITD; fix findings; provide the re-test report. || Confirm the tester and scope with ITSA&G; verify closure. || Before go-live ||  || [  ] Open[  ] In progress[  ] Verified
+D-03 || Performance and load test report against the SRS targets || Ph3 B || Provide the report and raw results. || Pass to ITSA&G for verification. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-04 || Signed UAT sign-off from the Product Owner / requesting department || Ph3 B || Provide the UAT report and defect log. || Obtain and file the signed sign-off. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-05 || Security and compliance evidence: NDPA 2023 controls, RBAC matrix, MFA for administrators, audit logging with 12-month retention, encryption at rest and in transit || Ph3 C || Provide configuration evidence and screenshots or exports. || Route to ITSA&G; schedule a live walkthrough. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-06 || DPIA completed and filed (where the screening says it is required) || Ph3 C || Provide the data inventory, flows and controls for the DPIA. || Ensure the DPO has approved the DPIA; file it. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-07 || Technical documentation: architecture, API specifications, data flows, deployment manual and runbooks || Ph3 D || Deliver final versions. || Check completeness; send to ITSA&G. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-08 || Source code (Phase I and Phase II), models, data pipelines, build scripts and credentials deposited in a NITDA-controlled repository || Ph3 D || Transfer all assets and confirm a clean build from the NITDA repository. || Verify access and a test build with ITSA&G. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-09 || SBOM (final) accepted by ITD || Ph3 D || Provide the final SBOM and a vulnerability summary. || Obtain ITSA&G acceptance. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-10 || Knowledge-transfer sessions with ITD (attendance record and sign-off) || Ph3 D || Run the sessions and record them. || Arrange attendees; sign off competence with ITSA&G. || Before go-live ||  || [  ] Open[  ] In progress[  ] Verified
+D-11 || User manual, administrator guide and completed user training || Ph3 D || Deliver final manuals and training; provide the attendance report. || Confirm with the Product Owner. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-12 || Operational readiness: deployment plan, rollback plan, RTO and RPO, BC/DR, monitoring, support agreement and SLA (99.5% availability; P1 4 hours, P2 24 hours, P3 5 working days) || Ph3 E || Provide the plans and the support terms; demonstrate a restore test. || Route to ITSA&G; confirm the Product Owner has funded support. || Pack ||  || [  ] Open[  ] In progress[  ] Verified
+D-13 || Phase 3 decision: ITD verification, Clearance form, DS Clearance Certificate (decision within 10 working days of a complete pack) || Ph3 || Respond to queries within 2 working days. || Track the SLA; relay the decision; file the signed certificate. || After pack ||  || [  ] Open[  ] In progress[  ] Verified
+----
+STAGE E: GO-LIVE AND CLOSE-OUT
+----
+Ref || Action / document required || DSGF ref || Contractor responsibility || Desk Officer responsibility || Due / gate || Target date || Status
+E-01 || Deployment Approval (Go-Live Gate) signed by ITD; deployment executed per the approved plan || Ph3; DSGF 5 || Deploy only after approval; submit the deployment record. || Confirm the signed approval before go-live; record the date. || Go-live ||  || [  ] Open[  ] In progress[  ] Verified
+E-02 || Registration in the Central Software Registry (CSR) || Ph3 A || Provide registry details (version, owner, stack, hosting). || Request registration from ITD; confirm the entry. || On clearance ||  || [  ] Open[  ] In progress[  ] Verified
+E-03 || Hypercare and defect fixing under the warranty terms || Ph3 E || Provide hypercare support and weekly status. || Log incidents; escalate against the SLA. || Per contract ||  || [  ] Open[  ] In progress[  ] Verified
+E-04 || Post-implementation review within 90 days of go-live || DSGF 8 || Provide performance data and lessons learnt. || Convene the review with the Product Owner; file the report. || Go-live + 90 days ||  || [  ] Open[  ] In progress[  ] Verified
+E-05 || Annual VAPT re-test and SBOM refresh; changes through Change and Release Management || DSGF 7 || Support re-tests; resubmit the SBOM annually. || Calendar the dates; submit changes to ITD (5 working days). || Annually ||  || [  ] Open[  ] In progress[  ] Verified
+E-06 || Final payment released only on the signed DS Clearance Certificate and accepted handover || Ph3 payment rule || Submit the invoice with the certificate and handover acceptance. || Confirm both documents before routing to Finance. || Close-out ||  || [  ] Open[  ] In progress[  ] Verified
+E-07 || Engagement closed: Engagement Database updated; contract close-out recorded || Governance record || Return NITDA materials and access; confirm no residual access. || Update the Engagement Database; archive the file. || Close-out ||  || [  ] Open[  ] In progress[  ] Verified
+----
+Close-out sign-off || Name || Signature || Date
+Contractor representative || [Name, designation] ||  || 
+NITDA Desk Officer || Dr. Adamu Sani ||  || 
+Product Owner || Engr. Usman Badamasi ||  || 
+Director, ITD (DSGF Gate Owner) || [Name] ||  || 
+----

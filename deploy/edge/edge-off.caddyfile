@@ -1,0 +1,12 @@
+# Plain HTTP behind NITDA's load balancer, which terminates TLS. The balancer's X-Forwarded-Proto/-For are trusted
+# from SENTINEL_TRUSTED_PROXIES (private address ranges by default) so the API knows the request was HTTPS.
+{
+	servers {
+		trusted_proxies static {$SENTINEL_TRUSTED_PROXIES:private_ranges}
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+http://{$SENTINEL_HOSTNAME} {
+	reverse_proxy gateway:8080
+}

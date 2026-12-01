@@ -6,6 +6,7 @@ Performs deep scraping of profiles and threads for additional context.
 import logging
 from typing import TYPE_CHECKING
 
+from django.conf import settings
 from django.db import transaction
 
 from common.exceptions import IntegrationError
@@ -37,6 +38,12 @@ def execute_step(context: "FlowContext") -> "FlowContext":
 
     config = context.config or {}
     enable_enrichment = config.get("enable_enrichment", True)
+
+    # Profiling of individual authors (follower counts, profiles, threads) is high-risk processing under the NDPA: it
+    # stays off platform-wide until the DPIA approves it (ENRICHMENT_ENABLED), whatever a flow's configuration asks.
+    if not getattr(settings, "ENRICHMENT_ENABLED", False):
+        logger.info("Enrichment is switched off platform-wide (ENRICHMENT_ENABLED); step skipped")
+        return context
 
     if not enable_enrichment:
         logger.info("Enrichment disabled in configuration")

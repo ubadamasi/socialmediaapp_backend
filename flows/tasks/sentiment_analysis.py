@@ -17,6 +17,7 @@ from django.db import transaction
 from common.exceptions import IntegrationError
 from core.enums import AnalysisType, FlagType
 from integrations.registry import ProviderRegistry
+from integrations.base.ai import model_info
 from analysis.models import AnalysisResult
 from signals.models import Signal
 
@@ -101,7 +102,12 @@ def _analyze_posts_sentiment(
     emotion_sums = {e: 0.0 for e in EMOTIONS}
     samples_by_emotion = {e: [] for e in EMOTIONS}
 
-    for i, result in enumerate(sentiment_results):
+    for position, result in enumerate(sentiment_results):
+        # The post this result is for: by post_index, never by list position (a skipped post would shift the rest,
+        # attaching one author's flags to another's post). Results without a usable index pair with no post.
+        i = result.post_index if result.post_index is not None else position
+        if not 0 <= i < len(posts_content):
+            i = len(posts_content)
         sentiment = result.sentiment.lower()
         if sentiment in sentiment_counts:
             sentiment_counts[sentiment] += 1
@@ -425,6 +431,7 @@ def execute_step(context: "FlowContext") -> "FlowContext":
             raw_result={
                 "signal_count": len(signal_sentiments),
                 "total_posts": total_analyzed,
+                "ai": model_info(ai_provider, "sentiment"),
             },
             listening_session=session,
         )

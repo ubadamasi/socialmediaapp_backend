@@ -187,7 +187,7 @@ class FlowStateManager:
             logger.warning(f"Marking stale flow execution as failed: {execution.id}")
             execution.fail(
                 f"Execution timed out after {timeout_hours} hours",
-                step=execution.current_step or "unknown"
+                step_name=execution.current_step or "unknown"
             )
             count += 1
 

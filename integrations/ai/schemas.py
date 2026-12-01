@@ -64,6 +64,7 @@ class ContentFlagsSchema(BaseModel):
 
 class SentimentSchema(BaseModel):
     """Schema for sentiment analysis response."""
+    post_number: int = Field(description="The number of the post this result is for, as given in the prompt (Post 1 is 1)")
     sentiment: str = Field(description="Overall sentiment: positive, neutral, or negative")
     confidence: float = Field(description="Confidence score", ge=0, le=1)
     summary: str = Field(description="Brief summary of sentiment reasoning")

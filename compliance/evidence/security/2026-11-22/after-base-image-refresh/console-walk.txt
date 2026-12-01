@@ -1,0 +1,16 @@
+/dashboard → /dashboard CSP violations 0, other errors 2
+    exception: Error: Error creating WebGL context.
+    exception: Error: Error creating WebGL context.
+/sessions → /sessions CSP violations 0, other errors 0
+/flows → /flows CSP violations 0, other errors 0
+/schedules → /schedules CSP violations 0, other errors 0
+/signals → /signals CSP violations 0, other errors 0
+/alerts → /alerts CSP violations 0, other errors 0
+/analytics → /analytics CSP violations 0, other errors 0
+/reports → /reports CSP violations 0, other errors 0
+/deep-trace → /deep-trace CSP violations 0, other errors 0
+/deep-trace/trace-001 → /deep-trace/trace-001 CSP violations 0, other errors 0
+/account → /account CSP violations 0, other errors 1
+    recommendation/verbose: [DOM] Password forms should have (optionally hidden) username fields for accessibility: (More info: https://goo.gl/9p2vKq) %o
+/system → /system CSP violations 0, other errors 0
+/audit → /audit CSP violations 0, other errors 0

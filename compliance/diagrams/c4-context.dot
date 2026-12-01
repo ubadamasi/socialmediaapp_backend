@@ -1,0 +1,32 @@
+// C4 level 1: system context of Project Sentinel (B-01 section 3). Rendered by compliance/build.sh.
+digraph c4_context {
+  rankdir=TB;
+  graph [fontname="Liberation Sans" fontsize=10 nodesep=0.45 ranksep=0.65 pad=0.2];
+  node [shape=box style="rounded,filled" fontname="Liberation Sans" fontsize=10 fillcolor="#F3F4F6" color="#6B7280" margin="0.15,0.08"];
+  edge [fontname="Liberation Sans" fontsize=9 color="#4B5563" fontcolor="#374151"];
+
+  staff [label="NITDA staff\nViewer, Analyst, Operator\n(web browser)"];
+  admins [label="NITDA administrators\nusers, audit, system\n(two-step sign-in)"];
+
+  sentinel [label="Project Sentinel\nNITDA Social Media Trends Analytics Platform\nweb console + REST API + background worker\n(production: NITDA Linux VM in Nigeria)" fillcolor="#E6F0EA" color="#006633" penwidth=2];
+
+  newsdata [label="NewsData.io\nnews API"];
+  apidirect [label="API Direct\nsocial data API\n(public X and Instagram posts)"];
+  gemini [label="Google Gemini\nDeveloper API"];
+  apify [label="Apify\nprofile and thread scraping\n(enrichment: off)" style="rounded,filled,dashed"];
+  resend [label="Resend\nemail API"];
+  recipients [label="Alert recipients\n(email inboxes)"];
+  acme [label="Let's Encrypt\n(TLS mode auto only)" style="rounded,filled,dashed"];
+  nitda [label="NITDA ITD infrastructure\nVM, DNS, network, TLS,\nbackup storage"];
+
+  staff -> sentinel [label="HTTPS"];
+  admins -> sentinel [label="HTTPS"];
+  sentinel -> newsdata [label="search terms,\ncountry ng"];
+  sentinel -> apidirect [label="keywords,\nhashtags"];
+  sentinel -> gemini [label="article extracts,\npost text + platform"];
+  sentinel -> apify [label="handles, post URLs" style=dashed];
+  sentinel -> resend [label="alert metadata"];
+  resend -> recipients [label="email"];
+  sentinel -> acme [label="ACME" style=dashed];
+  nitda -> sentinel [label="hosting, backups" dir=both];
+}

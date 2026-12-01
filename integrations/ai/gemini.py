@@ -5,6 +5,7 @@ Provides AI-powered analysis using Google's Gemini API.
 """
 import json
 import logging
+import re
 import time
 from typing import List, Optional, Callable, TypeVar
 
@@ -38,12 +39,27 @@ class GeminiProvider(AIAnalysisProviderInterface):
     """
 
     provider_name = "gemini"
-    MODEL_ID = "gemini-2.0-flash"
+    # The model when GEMINI_MODEL is empty; GEMINI_{DISCOVERY,SENTIMENT,NARRATIVE}_MODEL override it per task. Google
+    # retires models: change a setting, not the code. Chosen 2026-11-22 with `manage.py evaluate_ai` (results in
+    # compliance/evidence/ai-eval/): gemini-2.5-flash shuts down on 1 Dec 2026 (its requests then go to
+    # gemini-3.5-flash-lite); gemini-3.5-flash-lite matched it on accuracy (98.8% vs 100% on 80 posts), discovery
+    # (8/8 well-formed hashtags per topic) and price, at a quarter of the latency; gemini-3.6-flash was the most
+    # consistent and least sensitive to group names in sentiment, but returned 1 hashtag of 8 with stray tokens, at
+    # five times the price; gemini-2.5-flash-lite is closed to new users. Re-run the evaluation before any change.
+    DEFAULT_MODEL_ID = "gemini-3.5-flash-lite"
+    REQUEST_TIMEOUT_SECONDS = 120
 
     def __init__(self, config: ProviderConfig):
-        """Initialize with configuration."""
+        """Initialize with configuration: config.extra["model"] picks the model, and config.extra["models"] (task →
+        model: "discovery", "sentiment", "narrative") overrides it per task."""
         super().__init__(config)
+        self.MODEL_ID = (config.extra or {}).get("model") or self.DEFAULT_MODEL_ID
+        self.TASK_MODELS = {task: model for task, model in ((config.extra or {}).get("models") or {}).items() if model}
         self._client = None
+
+    def model_for(self, task: str) -> str:
+        """The model a task uses: its own setting if there is one, otherwise the provider's model."""
+        return self.TASK_MODELS.get(task) or self.MODEL_ID
 
     def _validate_config(self) -> None:
         """Validate that API key is provided."""
@@ -53,12 +69,58 @@ class GeminiProvider(AIAnalysisProviderInterface):
                 provider=self.provider_name,
             )
 
+    # A usable search term. Hashtags: one word of 2-40 Latin letters (accented ones too: Yoruba, Igbo, Hausa), digits
+    # or underscores after an optional "#". Keywords: at most 60 characters and 8 words. Anything else is a malformed
+    # generation (a repetition loop such as "#LagosRailRailRail...", or stray tokens in another script such as
+    # "#FuelPriceHike荣耀" from gemini-3.6-flash) and would become a junk signal and a wasted social search.
+    _HASHTAG_RE = re.compile(r"#?[0-9A-Za-z_\u00C0-\u024F\u1E00-\u1EFF\u0300-\u036F]{2,40}")
+    _KEYWORD_MAX_CHARS, _KEYWORD_MAX_WORDS = 60, 8
+
+    @classmethod
+    def _one_term_per_entry(cls, values, hashtags: bool = False) -> List[str]:
+        """
+        One search term per list entry, de-duplicated (case-insensitively), in order, malformed terms dropped. Models
+        may return several terms in one string despite the list schema (gemini-3.8-flash: ["#a;#b;#c"]), which would
+        otherwise become one unsearchable signal. Hashtags never contain spaces, so they are also split on whitespace
+        and commas; keywords ("Lagos Blue Line") only on semicolons and line breaks.
+        """
+        pattern = r"[;,\s]+" if hashtags else r"[;\n]+"
+        seen, terms, dropped = set(), [], 0
+        for value in values or []:
+            parts = [part.strip() for part in re.split(pattern, str(value)) if part.strip()]
+            for term in parts:
+                if term.lower() in seen:
+                    continue
+                if hashtags:
+                    # In an entry holding several tokens ("#ASUUStrike KanoProtests in the requested format"), plain
+                    # lowercase words are prose, not hashtags: keep tokens with a "#", a capital letter or a digit.
+                    looks_like_tag = term.startswith("#") or any(ch.isupper() or ch.isdigit() for ch in term)
+                    usable = cls._HASHTAG_RE.fullmatch(term) is not None and (len(parts) == 1 or looks_like_tag)
+                else:
+                    usable = len(term) <= cls._KEYWORD_MAX_CHARS and len(term.split()) <= cls._KEYWORD_MAX_WORDS
+                if not usable:
+                    dropped += 1
+                    continue
+                seen.add(term.lower())
+                terms.append(term)
+        if dropped:
+            logger.warning(
+                "Dropped %d malformed %s from the model's answer", dropped, "hashtag(s)" if hashtags else "keyword(s)"
+            )
+        return terms
+
     def _get_client(self):
         """Lazy initialization of the Gemini client."""
         if self._client is None:
             try:
                 from google import genai
-                self._client = genai.Client(api_key=self.config.api_key)
+                from google.genai import types
+                # A bounded wait per request: a generation that loops (seen with gemini-3.8-flash) must fail the
+                # call, which the flow steps handle, instead of holding a flow step for many minutes.
+                self._client = genai.Client(
+                    api_key=self.config.api_key,
+                    http_options=types.HttpOptions(timeout=self.REQUEST_TIMEOUT_SECONDS * 1000),
+                )
             except ImportError:
                 raise IntegrationError(
                     "google-genai package is not installed",
@@ -139,7 +201,14 @@ class GeminiProvider(AIAnalysisProviderInterface):
                 "GEMINI_API_KEY not configured in settings",
                 provider="gemini",
             )
-        config = ProviderConfig(api_key=api_key)
+        config = ProviderConfig(api_key=api_key, extra={
+            "model": getattr(settings, "GEMINI_MODEL", ""),
+            "models": {
+                "discovery": getattr(settings, "GEMINI_DISCOVERY_MODEL", ""),
+                "sentiment": getattr(settings, "GEMINI_SENTIMENT_MODEL", ""),
+                "narrative": getattr(settings, "GEMINI_NARRATIVE_MODEL", ""),
+            },
+        })
         return cls(config)
 
     def discover_signals(
@@ -166,7 +235,7 @@ class GeminiProvider(AIAnalysisProviderInterface):
 
             def _call_api():
                 return client.models.generate_content(
-                    model=self.MODEL_ID,
+                    model=self.model_for("discovery"),
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
@@ -197,8 +266,8 @@ class GeminiProvider(AIAnalysisProviderInterface):
             }
 
             return SignalDiscoveryResult(
-                keywords=result_data.get("keywords", [])[:max_keywords],
-                hashtags=result_data.get("hashtags", [])[:max_hashtags],
+                keywords=self._one_term_per_entry(result_data.get("keywords"))[:max_keywords],
+                hashtags=self._one_term_per_entry(result_data.get("hashtags"), hashtags=True)[:max_hashtags],
                 topics=topics,
                 confidence_scores=confidence_scores,
             )
@@ -237,7 +306,7 @@ class GeminiProvider(AIAnalysisProviderInterface):
 
                 def _call_api():
                     return client.models.generate_content(
-                        model=self.MODEL_ID,
+                        model=self.model_for("sentiment"),
                         contents=prompt,
                         config=types.GenerateContentConfig(
                             response_mime_type="application/json",
@@ -247,9 +316,9 @@ class GeminiProvider(AIAnalysisProviderInterface):
 
                 response = self._with_retry(_call_api)
 
-                batch_results = json.loads(response.text)
+                batch_results = self._match_to_posts(json.loads(response.text), len(batch))
 
-                for result_data in batch_results:
+                for position, result_data in batch_results:
                     aspects = []
                     if include_aspects:
                         aspects = [
@@ -283,6 +352,7 @@ class GeminiProvider(AIAnalysisProviderInterface):
                         aspects=aspects,
                         emotions=emotions,
                         flags=flags,
+                        post_index=i + position,
                     ))
 
             return results
@@ -318,7 +388,7 @@ class GeminiProvider(AIAnalysisProviderInterface):
 
             def _call_api():
                 return client.models.generate_content(
-                    model=self.MODEL_ID,
+                    model=self.model_for("narrative"),
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
@@ -366,6 +436,32 @@ class GeminiProvider(AIAnalysisProviderInterface):
                 original_error=e,
             )
 
+    @staticmethod
+    def _match_to_posts(answers, batch_size: int) -> List[tuple]:
+        """
+        (position in the batch, answer) for each post the model answered for, in post order. Answers are matched by
+        their post_number ("Post 1" is position 0); an answer with a missing, out-of-range or repeated number is
+        dropped, so a skipped or merged post never shifts the others onto the wrong post. Without any post numbers
+        (an older answer shape), answers are positional only when there is exactly one per post.
+        """
+        answers = [a for a in (answers if isinstance(answers, list) else []) if isinstance(a, dict)]
+        numbered = {}
+        for answer in answers:
+            number = answer.get("post_number")
+            if isinstance(number, int) and not isinstance(number, bool) and 1 <= number <= batch_size \
+                    and number not in numbered:
+                numbered[number] = answer
+        if not numbered and len(answers) == batch_size:
+            matched = list(enumerate(answers))
+        else:
+            matched = [(number - 1, numbered[number]) for number in sorted(numbered)]
+        if len(matched) != batch_size or len(answers) != batch_size:
+            logger.warning(
+                "Sentiment answer covered %d of %d posts (%d answers); unmatched posts have no result",
+                len(matched), batch_size, len(answers),
+            )
+        return matched
+
     def _format_articles(self, articles: List[dict]) -> str:
         """Format articles for prompt."""
         formatted = []
@@ -379,11 +475,13 @@ class GeminiProvider(AIAnalysisProviderInterface):
         return "\n".join(formatted)
 
     def _format_posts(self, posts: List[dict]) -> str:
-        """Format social posts for prompt."""
+        """
+        Format social posts for prompt: number, platform and text only. The author's handle is never sent (data
+        minimisation, NDPA 2023): the analysis does not need to know who wrote a post.
+        """
         formatted = []
         for i, post in enumerate(posts, 1):
             content = post.get("content", "")
-            author = post.get("author_username", "unknown")
             platform = post.get("platform", "unknown")
-            formatted.append(f"Post {i} (@{author} on {platform}):\n{content}\n")
+            formatted.append(f"Post {i} (on {platform}):\n{content}\n")
         return "\n".join(formatted)
