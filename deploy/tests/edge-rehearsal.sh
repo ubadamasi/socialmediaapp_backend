@@ -4,7 +4,8 @@
 # Caddy container on an internal Docker network (no outside traffic; certificates from Caddy's own authority, never
 # ACME) stands in for EFMS's Caddy. Only EFMS's compose wrapper and the lookup of the container on port 443 are stubbed:
 # the vetting, the staging, both validations (throwaway containers, --network none), the reload, the rollback, the
-# stamp and the clean-up of handed-over files are the kit's own code, run with errexit as a deploy runs them.
+# retry without refused hand-overs, the reload-only mode (--no-hook-repair), the stamp and the clean-up of handed-over
+# files are the kit's own code, run with errexit as a deploy runs them.
 #   bash deploy/tests/edge-rehearsal.sh [site file ...]
 # Each site file given is also vetted against the kit's real allowlist (deploy.env), e.g. one the BeeSoft Social API
 # kit rendered. Needs Docker (caddy:2.11.9-alpine, the front door's version) and python3. Exit status 0: all passed.
@@ -62,10 +63,15 @@ cp "$EFMS_CADDYFILE" "$T/efms-caddyfile.before"
 
 # --- Stubs: the stand-in front door instead of the host's, EFMS's compose wrapper, and a count of reloads -----------
 edge_container() { echo "$CID"; }
+COMPOSE_HOOKED=1   # 0: EFMS's compose files as an EFMS update leaves them (no sites.d mount, no edge network)
 efms_dc() {
   if [ "$*" = "config --format json" ]; then
     printf '{"services":{"caddy":{"image":"%s","environment":{"EFMS_HOSTNAME":"efms.rehearsal.test"},' "$IMAGE"
-    printf '"volumes":[{"target":"/etc/caddy/sites.d"}],"networks":{"%s":null}}}}\n' "$NET"
+    if [ "$COMPOSE_HOOKED" = 1 ]; then
+      printf '"volumes":[{"target":"/etc/caddy/sites.d"}],"networks":{"%s":null}}}}\n' "$NET"
+    else
+      printf '"volumes":[],"networks":{"default":null}}}}\n'
+    fi
   else
     echo "efms_dc $*" >> "$T/efms_dc.log"
   fi
@@ -83,11 +89,13 @@ logged()  { grep -q -- "$2" "$T/$1.log"; }
 stamp_matches() { [ "$(cat "$EDGE_STAMP")" = "$(edge_sites digest "$EDGE_SITES")" ]; }
 efms_untouched() { cmp -s "$EFMS_CADDYFILE" "$T/efms-caddyfile.before"; }
 # ensure_edge as a deploy runs it (errexit on), in a subshell of its own; its status in RC, its output in $T/<name>.log
-run_edge() {
+run_edge() {   # run_edge <name> [--no-hook-repair]
+  local name="$1"; shift
   RC=0
-  ( ensure_edge ) > "$T/$1.log" 2>&1 &
+  ( ensure_edge "$@" ) > "$T/$name.log" 2>&1 &
   wait $! || RC=$?
 }
+compose_calls() { { grep '^efms_dc up' "$T/efms_dc.log" 2>/dev/null || true; } | wc -l | tr -d ' '; }
 
 bsa_site() {   # bsa_site <host> <max_size>: the shape of the BeeSoft Social API kit's site file
   cat <<EOF
@@ -159,6 +167,14 @@ printf '(common) {\n\treverse_proxy beesoft-social-api:8080\n}\n' | vet_case ref
 bsa_site social-api.rehearsal.test 2MB | awk '{ printf "%s\r\n", $0 }' | vet_case refuse "CRLF line endings"
 bsa_site social-api.rehearsal.test 2MB | sed "s/max_size 2MB/max_size 2$(printf '\320\234')B/" | vet_case refuse "non-ASCII text"
 bsa_site social-api.rehearsal.test 2XB | vet_case refuse "a malformed size"
+# Control characters: Python's str.split() takes 0x0b, 0x0c and 0x1c-0x1f for spaces, Caddy does not; only TAB and LF pass.
+for byte in 001 010 013 014 034 035 036 037 177; do
+  bsa_site social-api.rehearsal.test 2MB | sed "s/max_size 2MB/max_size$(printf '%b' "\\0$byte")2MB/" \
+    | vet_case refuse "control character \\$byte (octal) between a directive and its value"
+done
+bsa_site social-api.rehearsal.test 2MB | sed "s/^social-api.rehearsal.test {/social-api.rehearsal.test$(printf '\034'){/" \
+  | vet_case refuse "control character 0x1c before the site block's brace"
+{ bsa_site social-api.rehearsal.test 2MB; printf '\0'; } | vet_case refuse "a NUL byte"
 
 section "2. The kit's real allowlist (deploy.env: $REAL_EXTRA_SITES)"
 saved="$EDGE_EXTRA_SITES"
@@ -273,27 +289,75 @@ run_edge f
 check "f: succeeds with a reload" sh -c "[ '$RC' = 0 ] && [ \$(wc -l < '$T/reloads') -eq 4 ]"
 check "f: the stamp is recorded again" stamp_matches
 
-echo "  g. the front door fails after the reload: rolled back"
+echo "  g. the front door fails after the reload with a handed-over file: rolled back, the file refused, tried again"
 before="$(edge_sites digest "$EDGE_SITES")" stamp_before="$(cat "$EDGE_STAMP")"
 printf 'other.rehearsal.test {\n\treverse_proxy other-service:9000\n}\n' > "$T/other.caddy"
 handover other.caddy < "$T/other.caddy"
 efms_answers() { return 1; }
 run_edge g
 efms_answers() { caddy_up "$1"; }
-check "g: ensure_edge fails and says it rolled back" sh -c "[ '$RC' != 0 ] && grep -q 'rolled back' '$T/g.log'"
+check_rc g "g: ensure_edge still succeeds (Sentinel's deploy is not blocked by the hand-over)"
+check "g: it rolled back, refused the file and tried again without it" sh -c "grep -q 'Rolling the front door back' '$T/g.log' \
+  && grep -q 'REFUSED .*other.caddy: the front door did not run steadily with it' '$T/g.log' && grep -q 'Trying the front door again' '$T/g.log'"
+check "g: the file is moved to rejected/" sh -c "ls '$EDGE_REJECTED'/other.caddy.* >/dev/null 2>&1 && [ ! -e '$EDGE_PENDING/other.caddy' ]"
 check "g: sites.d is exactly as before" test "$(edge_sites digest "$EDGE_SITES")" = "$before"
 check "g: the stamp is unchanged" test "$(cat "$EDGE_STAMP")" = "$stamp_before"
-check "g: the handed-over file is kept for the next run" cmp -s "$EDGE_PENDING/other.caddy" "$T/other.caddy"
-check "g: the front door was reloaded back (2 reloads)" test "$(reloads)" = 6
+check "g: the front door was reloaded back (2 reloads; the second try had nothing to change)" test "$(reloads)" = 6
 check "g: and no longer serves the new host" sh -c "! docker exec '$CID' wget -q -O - http://127.0.0.1:2019/config/ | grep -q other.rehearsal.test"
+check "g: EFMS's Caddy was not recreated by the rollback (no compose call: a reload sufficed)" test "$(compose_calls)" = 0
+handover other.caddy < "$T/other.caddy"
 run_edge g2
-check "g: the next run applies it" sh -c "[ '$RC' = 0 ] && cmp -s '$EDGE_SITES/other.caddy' '$T/other.caddy' && [ ! -e '$EDGE_PENDING/other.caddy' ]"
+check "g: handed over again, the next run applies it" sh -c "[ '$RC' = 0 ] && cmp -s '$EDGE_SITES/other.caddy' '$T/other.caddy' && [ ! -e '$EDGE_PENDING/other.caddy' ]"
 check "g: served" served other.rehearsal.test
 
+echo "  g3. the front door fails after a reload of Sentinel's own change (no hand-over): rolled back, the run stops"
+echo "edited-by-hand" > "$EDGE_STAMP"
+before="$(edge_sites digest "$EDGE_SITES")"
+efms_answers() { return 1; }
+run_edge g3
+efms_answers() { caddy_up "$1"; }
+check "g3: ensure_edge fails and says it rolled back" sh -c "[ '$RC' != 0 ] && grep -q 'rolled back' '$T/g3.log' && ! grep -q 'Trying the front door again' '$T/g3.log'"
+check "g3: sites.d is exactly as before, the stamp untouched" \
+  sh -c "[ '$(edge_sites digest "$EDGE_SITES")' = '$before' ] && [ \"\$(cat '$EDGE_STAMP')\" = edited-by-hand ]"
+run_edge g4
+check "g3: the next run succeeds and records the stamp" sh -c "[ '$RC' = 0 ] && [ \"\$(cat '$EDGE_STAMP')\" = '$before' ]"
+
+echo "  i. reload-only mode (--no-hook-repair, as another service's kit runs dc.sh edge)"
+reloads_before="$(reloads)"
+bsa_site social-api.rehearsal.test 5MB > "$T/v5.caddy"
+handover beesoft-social-api.caddy < "$T/v5.caddy"
+run_edge i1 --no-hook-repair
+check_rc i1 "i1: the hook in place: applied with a reload"
+check "i1: the file is live and no longer pending" \
+  sh -c "cmp -s '$EDGE_SITES/beesoft-social-api.caddy' '$T/v5.caddy' && [ ! -e '$EDGE_PENDING/beesoft-social-api.caddy' ]"
+check "i1: one reload" test "$(reloads)" = $((reloads_before + 1))
+cp "$EFMS_CADDYFILE" "$T/caddyfile.hooked"
+grep -v -e 'import /etc/caddy/sites.d' -e 'sentinel-edge-hook' "$T/caddyfile.hooked" > "$T/caddyfile.unhooked"
+cat "$T/caddyfile.unhooked" > "$EFMS_CADDYFILE"   # in place, as an EFMS update leaves it (the stand-in keeps its config)
+bsa_site social-api.rehearsal.test 6MB > "$T/v6.caddy"
+handover beesoft-social-api.caddy < "$T/v6.caddy"
+before="$(edge_sites digest "$EDGE_SITES")"
+run_edge i2 --no-hook-repair
+check "i2: the hook missing from EFMS's Caddyfile: the run stops, saying so" \
+  sh -c "[ '$RC' != 0 ] && grep -q \"hook is missing\" '$T/i2.log'"
+check "i2: EFMS's Caddyfile is left as it was (no hook added)" cmp -s "$EFMS_CADDYFILE" "$T/caddyfile.unhooked"
+check "i2: sites.d unchanged, no reload, the hand-over still pending" \
+  sh -c "[ '$(edge_sites digest "$EDGE_SITES")' = '$before' ] && [ '$(reloads)' = $((reloads_before + 1)) ] && cmp -s '$EDGE_PENDING/beesoft-social-api.caddy' '$T/v6.caddy'"
+cat "$T/caddyfile.hooked" > "$EFMS_CADDYFILE"
+COMPOSE_HOOKED=0
+run_edge i3 --no-hook-repair
+COMPOSE_HOOKED=1
+check "i3: the hook missing from EFMS's compose files: the run stops too, nothing changed" \
+  sh -c "[ '$RC' != 0 ] && grep -q \"hook is missing\" '$T/i3.log' && [ '$(edge_sites digest "$EDGE_SITES")' = '$before' ] && [ '$(reloads)' = $((reloads_before + 1)) ]"
+run_edge i4 --no-hook-repair
+check "i4: the hook back: the pending file is applied" \
+  sh -c "[ '$RC' = 0 ] && cmp -s '$EDGE_SITES/beesoft-social-api.caddy' '$T/v6.caddy' && [ ! -e '$EDGE_PENDING/beesoft-social-api.caddy' ]"
+run_edge i5 --bogus
+check "i5: an unknown option is refused" test "$RC" != 0
+
 echo "  h. throughout"
-check "h: EFMS's Caddyfile was never changed" efms_untouched
-check "h: EFMS's Caddy was never recreated (one compose call: the rollback's)" \
-  test "$({ grep '^efms_dc up' "$T/efms_dc.log" 2>/dev/null || true; } | wc -l | tr -d ' ')" = 1
+check "h: EFMS's Caddyfile was never changed by the kit" efms_untouched
+check "h: EFMS's Caddy was never recreated (no compose call at all)" test "$(compose_calls)" = 0
 check "h: the stand-in front door still runs" caddy_up "$CID"
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"

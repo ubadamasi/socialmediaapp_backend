@@ -1,0 +1,16 @@
+# Staging only, and only with SENTINEL_BEESOFT_SOCIAL_API_INTERNAL=1 in sentinel.env (lib.sh dc() then layers it on
+# compose.yaml): the fallback for a host whose containers cannot reach the BeeSoft Social API's public address through
+# the host's own public address (the "hairpin"; deploy/README.md, Troubleshooting). The API and the worker join the
+# shared "edge" network and call the service by its alias there, in plain HTTP that never leaves the host (production
+# settings accept http:// only for such a single-label Docker alias). Production always uses the public HTTPS address.
+# Mind: on "edge" they are inside the subnet whose X-Forwarded-For the service trusts (the front door's network), so
+# they could claim any client address; the service's per-client allowed_ips is then no control against them.
+services:
+  api:
+    environment:
+      BEESOFT_SOCIAL_API_URL: http://beesoft-social-api:8080
+    networks: [default, edge]
+  worker:
+    environment:
+      BEESOFT_SOCIAL_API_URL: http://beesoft-social-api:8080
+    networks: [default, edge]

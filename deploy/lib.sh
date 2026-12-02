@@ -60,13 +60,20 @@ envval() {
 # compose would otherwise prefer, even when empty) is removed first.
 # The front door: "efms" (staging: the host's existing Caddy, through the hook below) or "standalone" (production on
 # NITDA's own VM: the stack's edge service, compose.standalone.yaml).
+# On staging only, SENTINEL_BEESOFT_SOCIAL_API_INTERNAL=1 layers compose.efms.yaml: the API and the worker join the
+# "edge" network and call the BeeSoft Social API by its alias there (the fallback when the host's containers cannot
+# reach its public address; deploy/README.md, Troubleshooting). Production always uses the public address.
 front_door() { local f; f="$(envval SENTINEL_FRONT_DOOR)"; echo "${f:-efms}"; }
 is_standalone() { [ "$(front_door)" = standalone ]; }
 
 dc() {
   local k unset_args=() files=(-f "$KIT/compose.yaml")
   for k in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$ENV_FILE" 2>/dev/null); do unset_args+=(-u "$k"); done
-  if is_standalone; then files+=(-f "$KIT/compose.standalone.yaml"); fi
+  if is_standalone; then
+    files+=(-f "$KIT/compose.standalone.yaml")
+  elif [ "$(envval SENTINEL_BEESOFT_SOCIAL_API_INTERNAL)" = 1 ]; then
+    files+=(-f "$KIT/compose.efms.yaml")
+  fi
   env "${unset_args[@]}" docker compose -p "$PROJECT" --project-directory "$KIT" --env-file "$ENV_FILE" \
     "${files[@]}" "$@"
 }
@@ -86,7 +93,9 @@ secret() { python3 -c "import secrets; print(secrets.token_urlsafe($1))"; }
 # Merge settings into sentinel.env: the current file, then every KEY=value line of the files given (later wins; a value
 # may be quoted and followed by a # comment). Values are stored in single quotes, the file root-only. Refuses values
 # compose cannot carry. First removed from the current file, and named in the output: the settings named in
-# MERGE_DROP_NAMES, and those whose name's sha256 (hex) is in MERGE_DROP_DIGESTS (both space-separated).
+# MERGE_DROP_NAMES, and those whose name's sha256 (hex) is in MERGE_DROP_DIGESTS. With MERGE_ONLY_NAMES, only those
+# names are taken from the files (any other is ignored, and named); a file that sets a name in MERGE_REFUSE_NAMES is
+# refused, and nothing changes. All four are space-separated lists.
 merge_env() {
   ( umask 077; touch "$ENV_FILE" )
   python3 - "$ENV_FILE" "$@" <<'PY'
@@ -94,6 +103,8 @@ import hashlib, os, re, sys
 target, sources = sys.argv[1], sys.argv[2:]
 drop_names = set(os.environ.get("MERGE_DROP_NAMES", "").split())
 drop_digests = set(os.environ.get("MERGE_DROP_DIGESTS", "").split())
+only_names = set(os.environ.get("MERGE_ONLY_NAMES", "").split())
+refuse_names = set(os.environ.get("MERGE_REFUSE_NAMES", "").split())
 line_re = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
 quoted_re = re.compile(r"""^(['"])(.*?)\1\s*(?:#.*)?$""")
 def read(path):
@@ -114,13 +125,24 @@ def read(path):
             out[key] = value
     return out
 values = read(target)
+incoming = {}
+for src in sources:
+    incoming.update(read(src))
+claimed = sorted(k for k in incoming if k in refuse_names)
+if claimed:
+    sys.exit(f"ERROR: {', '.join(os.path.basename(s) for s in sources)} sets {' '.join(claimed)}, which this server "
+             "owns (edit sentinel.env for those); nothing merged")
+if only_names:
+    ignored = sorted(k for k in incoming if k not in only_names)
+    incoming = {k: v for k, v in incoming.items() if k in only_names}
+    if ignored:
+        print(f"ignored (not named in its sentinel-keys line): {' '.join(ignored)}")
 removed = [k for k in sorted(values) if k in drop_names or hashlib.sha256(k.encode()).hexdigest() in drop_digests]
 for key in removed:
     del values[key]
 if removed:
     print(f"removed from {os.path.basename(target)}: {' '.join(removed)}")
-for src in sources:
-    values.update(read(src))
+values.update(incoming)
 for key, value in values.items():
     if "'" in value or "\n" in value:
         sys.exit(f"{key}: values may not contain single quotes or line breaks")
@@ -153,14 +175,18 @@ ensure_generated_secrets() {
 }
 
 # The keys deploy.sh sends (--keys, and the first install): its upload begins with "# sentinel-keys: NAME ...", the
-# names it is authoritative for (deploy.sh KEY_NAMES). Each of those the upload lacks is removed from sentinel.env, so
-# a key deleted from the keys file on the Mac is deleted here too; the others are merged. A file without that line
-# (one made by hand) is merged as it is. The settings this server generates or setup.sh owns can never be removed so.
+# names it is authoritative for (deploy.sh KEY_NAMES). Only those names are taken from it (any other line is ignored,
+# and named); each of them the upload lacks is removed from sentinel.env, so a key deleted from the keys file on the
+# Mac is deleted here too. A file without that line (one made by hand) is merged as it is. Either way, an upload that
+# names or sets a setting this server generates or setup.sh owns is refused whole: those can never be claimed so.
 SERVER_OWNED_KEYS="DJANGO_SECRET_KEY POSTGRES_PASSWORD FIELD_ENCRYPTION_KEY SENTINEL_HOSTNAME SENTINEL_ADMIN_EMAIL
   SENTINEL_FRONT_DOOR SENTINEL_TLS SENTINEL_VERSION SENTINEL_BACKUP_PATH SENTINEL_BACKUP_AGE_RECIPIENT SENTINEL_EDGE_NETWORK"
 merge_keys() {   # merge_keys <keys file>
   local file="$1" names n owned absent=""
   names="$(sed -n '1s/^# sentinel-keys:[[:space:]]*//p' "$file")"
+  if head -n 1 "$file" | grep -q '^# sentinel-keys:' && [ -z "$names" ]; then
+    die "$file: its sentinel-keys line names no setting; nothing merged"
+  fi
   for n in $names; do
     [[ "$n" =~ ^[A-Z][A-Z0-9_]*$ ]] || die "$file: '$n' in its sentinel-keys line is not a setting name; nothing merged"
     for owned in $SERVER_OWNED_KEYS; do
@@ -168,23 +194,43 @@ merge_keys() {   # merge_keys <keys file>
     done
     grep -q "^$n=" "$file" || absent="$absent $n"
   done
-  MERGE_DROP_NAMES="$absent" merge_env "$file"
+  MERGE_DROP_NAMES="$absent" MERGE_ONLY_NAMES="$names" MERGE_REFUSE_NAMES="$SERVER_OWNED_KEYS" merge_env "$file"
 }
 
 # Settings no release reads any more (retired with the move to the BeeSoft Social API, C-02), removed from sentinel.env
-# by update.sh: idempotent, and the output names what it removed. They are listed by the sha256 of their names, so
-# that this kit itself names no provider (an identification, not a secret: the names are in older releases).
-RETIRED_KEY_DIGESTS="
-  94ff79ffc764c8f8fb9af199b05992dad5c05096e82e2a4a937fb31e31d7fd70
-  b50dfdac64bbd2d2445be174d3110eb72d49e2ad1b508f3fcc63bb6c7ac36a61
-  005ffd75c2faf18a9a2c8ec654c99e1d7bea6f13162953832729bd51580808de
-  ee468853c853c95a43a320201e91a71cc6c2948954b152c7d57d4b1a0f6a43c5
-  28a0dcb8978121f1930065e82eaebad323767c14f552076be6f10a3babac0592
-  1fb34fa95a5b1d589715bdb336ec05ffd0f68a16ee4798aa138f8d26ef251938
-  06bca1e6bb896d1807b2ddf044905c35de6b462a0475206eb28a2b6d7ef552ac
-  1bd386f99391d32e942fedb1400713639ee788f3980003aaa2cb6adcf85d9cff"
+# by update.sh once the new version answers (and by dc.sh retired-keys): idempotent, and the output names what it
+# removed. They are listed by the sha256 of their names, so that this kit itself names no provider: an identification,
+# not a secret (the names are in older releases), hence "gitleaks:allow" for the secret scanner on each line.
+RETIRED_KEY_DIGESTS=""
+RETIRED_KEY_DIGESTS+=" 94ff79ffc764c8f8fb9af199b05992dad5c05096e82e2a4a937fb31e31d7fd70"   # gitleaks:allow
+RETIRED_KEY_DIGESTS+=" b50dfdac64bbd2d2445be174d3110eb72d49e2ad1b508f3fcc63bb6c7ac36a61"   # gitleaks:allow
+RETIRED_KEY_DIGESTS+=" 005ffd75c2faf18a9a2c8ec654c99e1d7bea6f13162953832729bd51580808de"   # gitleaks:allow
+RETIRED_KEY_DIGESTS+=" ee468853c853c95a43a320201e91a71cc6c2948954b152c7d57d4b1a0f6a43c5"   # gitleaks:allow
+RETIRED_KEY_DIGESTS+=" 28a0dcb8978121f1930065e82eaebad323767c14f552076be6f10a3babac0592"   # gitleaks:allow
+RETIRED_KEY_DIGESTS+=" 1fb34fa95a5b1d589715bdb336ec05ffd0f68a16ee4798aa138f8d26ef251938"   # gitleaks:allow
+RETIRED_KEY_DIGESTS+=" 06bca1e6bb896d1807b2ddf044905c35de6b462a0475206eb28a2b6d7ef552ac"   # gitleaks:allow
+RETIRED_KEY_DIGESTS+=" 1bd386f99391d32e942fedb1400713639ee788f3980003aaa2cb6adcf85d9cff"   # gitleaks:allow
 drop_env_keys() {
   MERGE_DROP_DIGESTS="$RETIRED_KEY_DIGESTS" merge_env
+}
+
+# The retired settings set in the files given (sentinel.env when none): their names, space-separated, on one line.
+retired_keys_in() {
+  [ $# -gt 0 ] || set -- "$ENV_FILE"
+  python3 - "$RETIRED_KEY_DIGESTS" "$@" <<'PY'
+import hashlib, re, sys
+retired, found = set(sys.argv[1].split()), set()
+for path in sys.argv[2:]:
+    try:
+        with open(path) as f:
+            for line in f:
+                m = re.match(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=", line)
+                if m and hashlib.sha256(m.group(1).encode()).hexdigest() in retired:
+                    found.add(m.group(1))
+    except FileNotFoundError:
+        pass
+print(" ".join(sorted(found)))
+PY
 }
 
 # What the flows and the alert emails need from the keys file: a warning, not a stop (deploy.sh --keys sends them).
@@ -418,9 +464,11 @@ ensure_admin() {
 # Other BeeSoft services on the host (the BeeSoft Social API) never write sites.d: their kits hand a site file over in
 # /opt/edge/sites.pending, and ensure_edge, under Sentinel's deploy lock, is the only writer of sites.d. A handed-over
 # file is applied only if edge_sites accepts it (one site block for a host on EDGE_EXTRA_SITES, nothing but a proxy to
-# that host's own upstream) and the complete configuration loads with it; otherwise it is moved to /opt/edge/rejected
-# and the run goes on without it. The front door is reloaded only when the site files differ from the digest recorded
-# at its last successful load (sites.applied). Nothing runs unattended: a Sentinel deploy, or dc.sh edge, applies them.
+# that host's own upstream) and the complete configuration loads with it, and the front door runs steadily with it;
+# otherwise it is moved to /opt/edge/rejected and the run goes on without it. The front door is reloaded only when the
+# site files differ from the digest recorded at its last successful load (sites.applied). Nothing runs unattended: a
+# Sentinel deploy, or dc.sh edge, applies them. The other service's kit runs `dc.sh edge --no-wait --no-hook-repair`:
+# at most a reload of EFMS's Caddy; a missing hook stops that run (putting it back is Sentinel's operator's call).
 # ---------------------------------------------------------------------------------------------------------------------
 
 edge_network() { local n; n="$(envval SENTINEL_EDGE_NETWORK)"; echo "${n:-edge}"; }
@@ -527,8 +575,12 @@ def vet(data, sites):
         text = data.decode("ascii")
     except UnicodeDecodeError:
         return "not plain ASCII text"
-    if "\r" in text or "\0" in text:
-        return "carriage returns or NUL bytes"
+    # Only tabs and line feeds: str.split() below would take some other control characters (0x0b, 0x0c, 0x1c-0x1f)
+    # for spaces, and Caddy's own reading of them differs.
+    control = re.search(r"[\x00-\x08\x0b-\x1f\x7f]", text)
+    if control:
+        return f"line {text.count(chr(10), 0, control.start()) + 1}: control character 0x{ord(control.group()):02x} " \
+               "(only tabs and line feeds are allowed; no carriage returns)"
     state, host, seen = "top", None, set()
     for no, raw in enumerate(text.split("\n"), 1):
         line = raw.strip(" \t")
@@ -718,6 +770,17 @@ edge_reject_pending() {   # <name> <sha256 as read> <reason>
   edge_sites reject "$EDGE_PENDING" "$EDGE_REJECTED" "$1" "$2" >&2
 }
 
+# After a rollback of a run that carried handed-over files: they are refused, and ensure_edge tries once more without
+# them (if the fault was EFMS's own, that run says so; their kit hands them over again once it is fixed).
+edge_refuse_after_rollback() {   # <accepted "name:sha256 ...">
+  local n
+  echo "The front door did not run steadily with this run's handed-over site file(s): refusing them" >&2
+  for n in $1; do
+    edge_reject_pending "${n%%:*}" "${n#*:}" "the front door did not run steadily with it (rolled back; see above)"
+  done
+  EDGE_RETRY=1
+}
+
 # The candidate in <stage>: sites.d (the live site files except ours, the accepted handed-over ones over them, and
 # Sentinel's own freshly rendered) and EFMS's Caddyfile with the import. <accepted>: "name:sha256 ..." whose copies,
 # as read, are in <stage>/pending.
@@ -770,11 +833,13 @@ wait_edge_steady() {
   return 1
 }
 
-EDGE_RUN_BACKUP_CADDYFILE="" EDGE_RUN_BACKUP_COMPOSE="" EDGE_RUN_PREV_SITES="" EDGE_REJECTED_COUNT=0
+EDGE_RUN_BACKUP_CADDYFILE="" EDGE_RUN_BACKUP_COMPOSE="" EDGE_RUN_PREV_SITES="" EDGE_REJECTED_COUNT=0 EDGE_RETRY=0
 
 # Put back what this run changed: EFMS's two files (the Caddyfile in place, as it is bind-mounted), the site files
-# (sites.d exactly as this run found it), then EFMS's Caddy as compose now describes it. The stamp is left alone.
+# (sites.d exactly as this run found it), then EFMS's Caddy: brought back as compose now describes it only when this
+# run changed EFMS's files or it is not running, else just reloaded. The stamp is left alone.
 edge_rollback() {
+  local c
   echo "Rolling the front door back to how this run found it" >&2
   if [ -n "$EDGE_RUN_BACKUP_CADDYFILE" ]; then cat "$EDGE_RUN_BACKUP_CADDYFILE" > "$EFMS_CADDYFILE"; fi
   if [ -n "$EDGE_RUN_BACKUP_COMPOSE" ]; then cp -p "$EDGE_RUN_BACKUP_COMPOSE" "$EFMS_COMPOSE"; fi
@@ -782,9 +847,15 @@ edge_rollback() {
     find "$EDGE_SITES" -maxdepth 1 -name '*.caddy' -exec rm -f {} +
     find "$EDGE_RUN_PREV_SITES" -maxdepth 1 -name '*.caddy' -exec cp -p {} "$EDGE_SITES/" \;
   fi
-  efms_dc up -d --no-deps caddy >&2 || true
-  local c
+  if [ -n "$EDGE_RUN_BACKUP_CADDYFILE$EDGE_RUN_BACKUP_COMPOSE" ] || ! edge_container >/dev/null; then
+    efms_dc up -d --no-deps caddy >&2 || true
+  fi
   if c="$(edge_container)"; then docker exec "$c" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true; fi
+}
+
+# The hook in EFMS's own files (read only): the import in its Caddyfile, and the mount and network in its compose files.
+efms_files_hooked() {
+  grep -Eq "$IMPORT_RE" "$EFMS_CADDYFILE" && efms_caddy_resolved --check "$(edge_network)"
 }
 
 patch_efms_caddyfile() {
@@ -841,16 +912,34 @@ PY
   echo "EFMS compose.demo.yaml: caddy mounts $EDGE_SITES and joins the $net network"
 }
 
+# ensure_edge [--no-hook-repair]
+# --no-hook-repair: the reload-only mode, for a run on another BeeSoft service's behalf (its kit's hand-over runs dc.sh
+# edge with it). Nothing of EFMS's is changed and its Caddy is never recreated: when the hook is missing from EFMS's
+# files or its running Caddy, the run stops before step 4 and leaves the handed-over files pending.
+# If loading the new configuration fails (step 5) while it carries handed-over files, the run rolls back, refuses them
+# (moved to rejected/, each only if unchanged since it was read) and tries once more without them, so a bad hand-over
+# never blocks a Sentinel deploy.
 ensure_edge() {
-  local c stage running_image resolved verdict name digest reason accepted="" n f staged
-  say "Front door: $(app_url) through the host's Caddy"
+  local mode="${1:-}"
+  case "$mode" in ""|--no-hook-repair) ;; *) die "ensure_edge: unknown option $mode" ;; esac
+  EDGE_REJECTED_COUNT=0 EDGE_RETRY=0
+  edge_run "$mode"
+  if [ "$EDGE_RETRY" = 1 ]; then
+    EDGE_RETRY=2
+    echo "Trying the front door again without the refused handed-over site file(s)" >&2
+    edge_run "$mode"
+  fi
+}
+
+edge_run() {
+  local mode="$1" c stage running_image resolved verdict name digest reason accepted="" n f staged
+  say "Front door: $(app_url) through the host's Caddy${mode:+ ($mode: a reload at most)}"
   [ -f "$EFMS_CADDYFILE" ] && [ -f "$EFMS_COMPOSE" ] && [ -f "$EFMS_DC" ] \
     || die "the EFMS front door is not where this kit expects it ($EFMS_DEPLOY); see deploy/README.md, 'The front door'"
   ensure_edge_network
   install -d -m 755 "$EDGE_SITES" "$EDGE_PENDING"
   install -d -m 700 "$EDGE_DIR/backups"
   c="$(edge_container)" || die "no single container publishes port 443"
-  EDGE_REJECTED_COUNT=0
   stage="$(mktemp -d)"
   mkdir -p "$stage/pending"
 
@@ -900,6 +989,12 @@ ensure_edge() {
     echo "front door already serves $(app_url) and the other site files (unchanged)"
     return 0
   fi
+  if [ "$mode" = --no-hook-repair ] && ! { edge_container_hooked "$c" && efms_files_hooked; }; then
+    rm -rf "$stage"
+    die "the front door's hook is missing (an EFMS update?): nothing changed, the handed-over files stay pending. \
+Putting the hook back is a change to EFMS's files (and may recreate its Caddy): Project Sentinel's operator runs \
+bash $KIT/dc.sh edge"
+  fi
 
   # 4. Apply: the site files (sites.d copied first, for the rollback), then the hook in EFMS's files where missing.
   EDGE_RUN_BACKUP_CADDYFILE="" EDGE_RUN_BACKUP_COMPOSE=""
@@ -912,10 +1007,13 @@ ensure_edge() {
   patch_efms_caddyfile
   patch_efms_compose
 
-  # 5. Load it: a graceful reload when the container already has the mount and the network, else one recreate.
+  # 5. Load it: a graceful reload when the container already has the mount and the network, else one recreate. On
+  #    failure everything is rolled back; handed-over files in this run are then refused and the run tried once more
+  #    without them (ensure_edge).
   if edge_container_hooked "$c"; then
     if ! docker exec "$c" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || ! efms_answers "$c"; then
       edge_rollback
+      if [ -n "$accepted" ] && [ "$EDGE_RETRY" = 0 ]; then edge_refuse_after_rollback "$accepted"; return 0; fi
       die "the front door did not take the new configuration; rolled back (docker logs $c)"
     fi
     echo "front door reloaded"
@@ -923,6 +1021,7 @@ ensure_edge() {
     echo "Recreating EFMS's Caddy once with the hook (EFMS is unreachable for a few seconds; its certificates are kept)"
     if ! efms_dc up -d --no-deps caddy || ! c="$(wait_edge_steady)" || ! efms_answers "$c"; then
       edge_rollback
+      if [ -n "$accepted" ] && [ "$EDGE_RETRY" = 0 ]; then edge_refuse_after_rollback "$accepted"; return 0; fi
       die "EFMS's Caddy did not come back healthy with the hook; rolled back to its previous configuration"
     fi
     echo "front door recreated with the hook"

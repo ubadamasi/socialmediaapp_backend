@@ -81,7 +81,10 @@ redelivered forever and missed schedules are skipped rather than replayed.
    SENTINEL_AI_DISCOVERY_MODEL SENTINEL_AI_SENTIMENT_MODEL SENTINEL_AI_NARRATIVE_MODEL EMAIL_BACKEND RESEND_API_KEY
    DEFAULT_FROM_EMAIL ALERT_NOTIFICATION_EMAILS`) straight into a root-only file. The keys file is **authoritative**
    for those names: one it lacks is removed from the server's `sentinel.env` (`merge_keys`; `deploy.sh` lists them),
-   so keep the email keys in it too. `BEESOFT_SOCIAL_API_URL` is not sent. The first install also
+   so keep the email keys in it too; the server takes nothing else from the upload and refuses one that would set a
+   setting it owns. `deploy.sh` refuses a keys file that is not owner-only (`chmod 600`), and refuses `--keys` when
+   the file has no `BEESOFT_SOCIAL_API_KEY` (that would remove the server's and stop every flow) unless
+   `--remove-missing` says so on purpose. `BEESOFT_SOCIAL_API_URL` is not sent. The first install also
    passes the environment's front door, TLS mode and backup public key (`SENTINEL_BACKUP_AGE_RECIPIENT`, so even the
    first backup is encrypted) to `setup.sh`. It then starts the server-side step detached (a dropped connection does not stop it; `deploy.sh --follow
    <log>` watches it again) and streams its log.
@@ -126,6 +129,8 @@ bash dc.sh exec backup sentinel-backup now # a database dump now
 bash dc.sh admin-reset                     # a new administrator password (printed once, saved in state/)
 bash dc.sh edge [--no-wait]                # staging: check/repair the front door hook (after an EFMS update) and
                                            # apply vetted site files handed over by other BeeSoft services
+bash dc.sh retired-keys --check            # retired settings still in sentinel.env (0 expected; without --check:
+                                           # removes them, as every update does)
 bash dc.sh restore-test --key /root/age.key  # restore the newest backup into a scratch database and check it
 bash dc.sh sbom                            # CycloneDX SBOMs of the running images (state/releases/<version>/sbom/)
 bash dc.sh manage reset_mfa --email someone@example.org   # lost authenticator and recovery codes
@@ -142,8 +147,9 @@ into the keys file without showing it); the old one is revoked on the BeeSoft So
 **Retired settings.** `update.sh` removes from `sentinel.env`, once the new version answers, the settings no release
 reads any more (those of the direct provider integrations that the BeeSoft Social API replaced; C-02). The kit lists
 them by the SHA-256 of their names (`RETIRED_KEY_DIGESTS` in [`lib.sh`](lib.sh)), so that it names no provider itself;
-that is an identification, not a secret. It is idempotent, and its output names what it removed. Both this and the
-authoritative keys are tested by `bash deploy/tests/keys-test.sh` (on the Mac; no server, made-up values).
+that is an identification, not a secret (marked `gitleaks:allow` for the secret scan). It is idempotent, and its output
+names what it removed; `bash dc.sh retired-keys --check` names any left (none after a successful update). Both this
+and the authoritative keys are tested by `bash deploy/tests/keys-test.sh` (on the Mac; no server, made-up values).
 
 **Administrator.** `SENTINEL_ADMIN_EMAIL` (staging: `admin@beesoft.com.ng`), created on the first install with a
 generated password, shown once on the terminal that ran `deploy.sh` (never written to a log) and kept in
@@ -196,6 +202,15 @@ bash dc.sh up -d && bash dc.sh ps          # drop sentinel_before_restore once a
 **Rolling back** to the previous version: `bash deploy/deploy.sh` from an older checkout, or on the server
 `bash /opt/sentinel/backend/deploy/update.sh /opt/sentinel/bundles/<older bundle>`. Migrations are not reversed.
 
+**Rolling back across the move to the BeeSoft Social API** (to a release before it, such as the kit-only release
+below) needs that release's provider keys, and the server no longer has them: every update since the cut-over removed
+them from `sentinel.env` (retired settings, above). Roll back with `bash deploy/deploy.sh staging --keys` **from that
+release's checkout**, whose `environments/staging.env` takes the keys from `.env`: in a worktree, put a copy of the
+Mac's `.env` there first (`install -m 600 <backend repository>/.env .env`). The plain `update.sh <older bundle>` would
+start it without them (it warns: "predates the BeeSoft Social API and needs the provider keys"), and its flows would
+fail. This works only while the provider keys are still in the Mac's `.env`: they are deleted from it only after
+staging has run on the BeeSoft Social API (step 5 below).
+
 ## The front door
 
 **Production** (`SENTINEL_FRONT_DOOR=standalone`): Sentinel's own `edge` service ([`edge/Dockerfile`](edge/Dockerfile))
@@ -238,16 +253,26 @@ under Sentinel's deploy lock, is the only writer of `sites.d`. Every deploy, and
 5. EFMS's Caddy gets a graceful reload, or, only when its container lacks the mount or the network, one recreate (a
    few seconds of downtime for EFMS; its certificates are kept). If it does not run steadily with the hook, or EFMS's
    own site stops answering, everything this run changed (EFMS's files and `sites.d`) is put back and EFMS's Caddy is
-   brought back as it was; handed-over files stay where they are for the next run.
+   brought back as it was (a reload when this run did not change EFMS's files). If the run carried handed-over files,
+   they are refused (moved to `/opt/edge/rejected/`, each only if unchanged since it was read) and the run is tried
+   once more without them, so a bad hand-over never blocks a Sentinel deploy; their kit hands them over again once
+   the cause is found (the refusal names it). Without handed-over files, the run stops.
 6. On success the digest of `sites.d` is recorded in `/opt/edge/sites.applied`, and each handed-over file that was
    applied is removed, but only if it is still byte for byte what was applied: one handed over again meanwhile stays
    for the next run.
 
 Nothing runs unattended (no timer): a handed-over file is applied by the next Sentinel deploy, or at once by
-`bash /opt/sentinel/backend/deploy/dc.sh edge --no-wait`, which the other service's kit runs after taking Sentinel's
-lock (`--no-wait` skips the wait for Sentinel's own address). `dc.sh edge` fails when it refused a handed-over file;
-a Sentinel deploy only reports it. To stop serving another service's site: move its file from `sites.d` to
-`/opt/edge/backups/`, then `bash dc.sh edge --no-wait` (a validated reload).
+`bash /opt/sentinel/backend/deploy/dc.sh edge --no-wait --no-hook-repair`, which the other service's kit runs when it
+hands a file over (`--no-wait` skips the wait for Sentinel's own address). `--no-hook-repair` is the **reload-only
+mode**: such a run changes nothing of EFMS's and never recreates its Caddy; when the hook is missing (after an EFMS
+update) it stops before step 4, says so and leaves the handed-over files pending, and Sentinel's operator puts the
+hook back with `bash dc.sh edge` (a change to EFMS's files, and possibly one recreate of its Caddy). Even so, the other
+service's deploy may **reload** EFMS's Caddy: whenever its site file changed, and always on the first run after this
+kit's upgrade (no `sites.applied` stamp yet). Sentinel's kit-only release (below) predates the reload-only mode: with
+it on the host, the other kit's run is a plain `dc.sh edge --no-wait`, which also puts a missing hook back.
+`dc.sh edge` fails when it refused a handed-over file; a Sentinel deploy only reports it. To stop serving another
+service's site: move its file from `sites.d` to `/opt/edge/backups/`, then `bash dc.sh edge --no-wait` (a validated
+reload).
 
 **After an EFMS update** (`/opt/efms` is replaced by its bundle) the hook is gone and Sentinel is unreachable until
 `bash /opt/sentinel/backend/deploy/dc.sh edge` (or the next Sentinel deploy) puts it back. [`edge/efms-hook.patch`](edge/efms-hook.patch)
@@ -258,6 +283,49 @@ front door (a throwaway `caddy:2.11.9-alpine` container on an internal Docker ne
 `/opt/edge` and `/opt/efms`, a dummy EFMS Caddyfile): vetting, refusals, the fallback, the stamp, the rollback and a
 file handed over again mid-run. No real host is involved. Each site file given is also vetted against the real
 allowlist. Run it after any change to `ensure_edge`.
+
+## Moving staging to the BeeSoft Social API (runbook)
+
+Every step on the server needs explicit approval when it is reached, after the gates: the notice to NITDA's Desk
+Officer has been sent (G0), `social-api.beesoft.com.ng` resolves to the host (DNS), and the read-only host checks are
+done (G1). The service's side is in its own repository's `deploy/README.md`.
+
+1. **Sentinel's kit-only release:** the generalised `ensure_edge` (commit `cf7c9419`) on the code before the move
+   (backend `12c1f115`, console `cbbc1017`), so that the front door can take the service's site before Sentinel
+   depends on it. Never from the working trees (they hold the move itself): from two worktrees, laid out under a
+   folder of their own as the two repositories are, so that `deploy.env`'s `SENTINEL_WEB_REPO`
+   (`../../../react_project/project-sentinel-web`) finds the console's without an edit:
+
+   ```bash
+   # in the backend repository
+   R="$HOME/Code/release/kit-only"   # any new folder
+   B="$R/python_project/project_sentinel/project_sentinel" W="$R/react_project/project-sentinel-web"
+   git worktree add -b release/kit-only "$B" 12c1f115 && git -C "$B" cherry-pick cf7c9419
+   git -C ../../../react_project/project-sentinel-web worktree add --detach "$W" cbbc1017   # SENTINEL_WEB_REPO
+   cd "$B" && bash deploy/make_bundle.sh | tail -n 1   # sentinel-<backend>-cbbc1017.tar.gz: stop if it ends in -dirty
+   bash deploy/deploy.sh staging                       # no --keys: the server keeps the provider keys it reads
+   ```
+
+   This release reads the provider keys, which staging still holds; it takes no keys file (staging is installed).
+   It carries `cf7c9419` only: the later kit fixes (among them the reload-only mode of `dc.sh edge`) come with step 4.
+   Its SBOMs land in the worktree's `compliance/evidence/releases/<version>/`: copy them into this repository's. Keep
+   both worktrees until step 5 is done: they are the rollback (above), then `git worktree remove` them.
+2. **The BeeSoft Social API**, from its repository: `bash deploy/clients.sh issue sentinel-staging --into
+   <this repository>/.env.staging`, then its `deploy.sh`. Its hand-over runs this kit's `dc.sh edge`; with the
+   kit-only release on the host that is a plain `dc.sh edge --no-wait` (no reload-only mode), so run it soon after
+   step 1, while the hook is known to be in place. Pass: `curl -fsS https://social-api.beesoft.com.ng/healthz`.
+3. **Staging's keys file**, `.env.staging` (`chmod 600`): the email keys (`EMAIL_BACKEND`, `RESEND_API_KEY`,
+   `DEFAULT_FROM_EMAIL`, `ALERT_NOTIFICATION_EMAILS`, copied from `.env`) and the client key from step 2. A per-task
+   model choice in the server's `sentinel.env` (read its names only: `sed -n 's/=.*//p' state/sentinel.env`)
+   becomes a `SENTINEL_AI_*` pin here.
+4. **The integration release**, from this repository with everything committed (the bundle's version must not end in
+   `-dirty`): pause the flow schedules due within 30 minutes, then `bash deploy/deploy.sh staging --keys`. Pass: the
+   front door serves both sites (one reload at most); the update ends with the retired settings removed.
+5. **Checks.** On the server: the reachability check of Troubleshooting prints 200 (else the hairpin fallback there);
+   `bash dc.sh retired-keys --check` reports 0; the console's system status shows the service healthy; EFMS's own
+   site answers. Then one directed and one autonomous flow: results stored, `raw_result.ai.model` an alias
+   (`bsa-ai-…`), "News: BeeSoft Social API" in the console, and none of the flow's search terms in the service's log.
+   Only then delete the provider keys from the Mac's `.env`: the rollback across the move needs them until here.
 
 ## Troubleshooting
 
@@ -277,10 +345,13 @@ allowlist. Run it after any change to `ensure_edge`.
   `bash dc.sh exec api python -c "import urllib.request as u; print(u.urlopen('https://social-api.beesoft.com.ng/healthz', timeout=10).status)"`.
 - **Staging cannot reach `https://social-api.beesoft.com.ng` from its own containers** (the hairpin through the
   host's public address fails; the check above times out while it works from outside): set
-  `BEESOFT_SOCIAL_API_URL='http://beesoft-social-api:8080'` in `state/sentinel.env` (the service's alias on the `edge`
-  network; production settings accept plain `http://` only for such a single-label Docker alias or localhost) and
-  put the `api` and `worker` containers on the `edge` network too (a compose overlay; not part of this kit today),
-  then `bash update.sh`. Production always uses the public HTTPS address.
+  `SENTINEL_BEESOFT_SOCIAL_API_INTERNAL='1'` in `state/sentinel.env`, then `bash update.sh`. `dc.sh` then layers
+  [`compose.efms.yaml`](compose.efms.yaml): the `api` and `worker` containers join the `edge` network and call the
+  service by its alias there, `http://beesoft-social-api:8080` (plain HTTP that never leaves the host; production
+  settings accept `http://` only for such a single-label Docker alias or localhost). Remove the line (and
+  `bash update.sh`) to go back. On `edge` they sit in the subnet whose `X-Forwarded-For` the service trusts, so they
+  could claim any client address there: the service's per-client `allowed_ips` is no control against them while this
+  is on. Production always uses the public HTTPS address (the setting is ignored with `SENTINEL_FRONT_DOOR=standalone`).
 - **AI steps fail with "The requested model alias is not known"** (or another model error): the alias pinned with
   `SENTINEL_AI_MODEL` or `SENTINEL_AI_{DISCOVERY,SENTIMENT,NARRATIVE}_MODEL` is not offered (any more). Remove the pin
   from the keys file to use the service's default for this deployment, or pin a current alias after evaluating it

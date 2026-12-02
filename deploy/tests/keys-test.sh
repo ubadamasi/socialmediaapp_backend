@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests of how the kit carries keys and settings (lib.sh merge_keys, drop_env_keys, warn_missing_keys; deploy.sh
-# KEY_NAMES; compose.yaml's environment), against a temporary sentinel.env. No server, no secrets: every value is made
-# up. Needs python3; the compose check also needs Docker Compose (skipped without it).
+# Tests of how the kit carries keys and settings (lib.sh merge_keys, drop_env_keys, retired_keys_in, warn_missing_keys,
+# dc(); deploy.sh KEY_NAMES and check_keys_file; compose.yaml's environment, and compose.efms.yaml), against a temporary
+# sentinel.env. No server, no secrets: every value is made up. Needs python3; the compose checks also need Docker
+# Compose (skipped without it).
 #   bash deploy/tests/keys-test.sh
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
@@ -105,6 +106,24 @@ printf "# sentinel-keys: BEESOFT_SOCIAL_API_KEY bad-name\nBEESOFT_SOCIAL_API_KEY
 run badname merge_keys "$T/badname"
 check "an upload with a malformed name is refused, nothing merged" sh -c "[ '$RC' != 0 ] && cmp -s '$ENV_FILE' '$T/before'"
 
+fresh_env
+cp "$ENV_FILE" "$T/before"
+printf "# sentinel-keys: %s\nBEESOFT_SOCIAL_API_KEY='bsa_x'\nDJANGO_SECRET_KEY='overwritten'\n" "$KEY_NAMES" > "$T/body-owned"
+run bodyowned merge_keys "$T/body-owned"
+check "a body line setting a server-owned setting is refused, nothing merged" \
+  sh -c "[ '$RC' != 0 ] && grep -q 'DJANGO_SECRET_KEY, which this server owns' '$T/bodyowned.out' && cmp -s '$ENV_FILE' '$T/before'"
+printf "BEESOFT_SOCIAL_API_KEY='bsa_x'\nSENTINEL_HOSTNAME='elsewhere.example.test'\n" > "$T/byhand-owned"
+run byhandowned merge_keys "$T/byhand-owned"
+check "... also in a file made by hand (no sentinel-keys line)" sh -c "[ '$RC' != 0 ] && cmp -s '$ENV_FILE' '$T/before'"
+printf "# sentinel-keys:\nBEESOFT_SOCIAL_API_KEY='bsa_x'\n" > "$T/nonames"
+run nonames merge_keys "$T/nonames"
+check "a sentinel-keys line naming nothing is refused, nothing merged" sh -c "[ '$RC' != 0 ] && cmp -s '$ENV_FILE' '$T/before'"
+printf "# sentinel-keys: BEESOFT_SOCIAL_API_KEY\nBEESOFT_SOCIAL_API_KEY='bsa_new'\nUNRELATED_SETTING='changed'\nSMUGGLED='x'\n" > "$T/body-extra"
+run bodyextra merge_keys "$T/body-extra"
+check "only the names of the sentinel-keys line are taken" \
+  sh -c "[ '$RC' = 0 ] && grep -q \"^BEESOFT_SOCIAL_API_KEY='bsa_new'\" '$ENV_FILE' && grep -q \"^UNRELATED_SETTING='kept'\" '$ENV_FILE' && ! grep -q '^SMUGGLED=' '$ENV_FILE'"
+check "... and the others are named as ignored" grep -q 'ignored (not named in its sentinel-keys line): SMUGGLED UNRELATED_SETTING' "$T/bodyextra.out"
+
 section "3. drop_env_keys: retired settings, identified by the sha256 of their names"
 count=0 malformed=0
 for d in $RETIRED_KEY_DIGESTS; do count=$((count + 1)); [[ "$d" =~ ^[0-9a-f]{64}$ ]] || malformed=$((malformed + 1)); done
@@ -130,7 +149,13 @@ check "sentinel.env stays mode 0600" mode600
 cp "$ENV_FILE" "$T/after-drop"
 run drop2 drop_env_keys
 check "a second run changes nothing and says nothing (idempotent)" sh -c "[ '$RC' = 0 ] && cmp -s '$ENV_FILE' '$T/after-drop' && [ ! -s '$T/drop2.out' ]"
+check "retired_keys_in: none left in sentinel.env" test -z "$(retired_keys_in)"
+printf "export OLD_TWO_MODEL=x\nOLD_ONE_KEY=''\nOTHER=1\n" > "$T/upload-old"
+check "retired_keys_in: names them in the files given (dc.sh retired-keys, update.sh's rollback warning)" \
+  test "$(retired_keys_in "$ENV_FILE" "$T/upload-old" "$T/no-such-file")" = "OLD_ONE_KEY OLD_TWO_MODEL"
 RETIRED_KEY_DIGESTS="$real_digests"
+check "the digests are on lines marked for the secret scanner (gitleaks:allow), one each" \
+  test "$(grep -c '^RETIRED_KEY_DIGESTS+=" [0-9a-f]\{64\}" *# gitleaks:allow$' "$KIT_DIR/lib.sh")" = 8
 
 section "4. warn_missing_keys"
 fresh_env
@@ -142,7 +167,42 @@ check "warns about a missing client key, by name" grep -q 'WARNING: BEESOFT_SOCI
 check "warns about a missing email key" grep -q 'WARNING: RESEND_API_KEY is not set' "$T/warn2.out"
 check "a warning, not a stop" test "$RC" = 0
 
-section "5. compose.yaml: the environment the API and the worker get"
+section "5. deploy.sh check_keys_file: the keys file before --keys sends it"
+eval "$(sed -n '/^check_keys_file() {/,/^}/p' "$KIT_DIR/deploy.sh")"
+check "check_keys_file read from deploy.sh" sh -c "$(declare -f check_keys_file) >/dev/null"
+keysfile() {   # keysfile <mode> [line...]: a keys file on the Mac
+  rm -f "$T/keys.mac"; printf '%s\n' "${@:2}" > "$T/keys.mac"; chmod "$1" "$T/keys.mac"
+}
+keysfile 600 "BEESOFT_SOCIAL_API_KEY='bsa_made_up'" "EMAIL_BACKEND=x"
+run kf1 check_keys_file "$T/keys.mac" 0 0
+check "owner-only, with the client key: accepted, silently" sh -c "[ '$RC' = 0 ] && [ ! -s '$T/kf1.out' ]"
+keysfile 644 "BEESOFT_SOCIAL_API_KEY='bsa_made_up'"
+run kf2 check_keys_file "$T/keys.mac" 0 0
+check "readable by others (0644): refused" sh -c "[ '$RC' != 0 ] && grep -q 'not owner-only' '$T/kf2.out'"
+keysfile 640 "BEESOFT_SOCIAL_API_KEY='bsa_made_up'"
+run kf3 check_keys_file "$T/keys.mac" 0 0
+check "readable by the group (0640): refused" test "$RC" != 0
+keysfile 600 "EMAIL_BACKEND=x"
+run kf4 check_keys_file "$T/keys.mac" 0 0
+check "no client key: --keys refused (it would remove the server's)" sh -c "[ '$RC' != 0 ] && grep -q -- '--remove-missing' '$T/kf4.out'"
+keysfile 600 "BEESOFT_SOCIAL_API_KEY=''"
+run kf5 check_keys_file "$T/keys.mac" 0 0
+check "an empty client key: refused too" test "$RC" != 0
+keysfile 600 "EMAIL_BACKEND=x"
+run kf6 check_keys_file "$T/keys.mac" 0 1
+check "no client key with --remove-missing: allowed, with a warning" sh -c "[ '$RC' = 0 ] && grep -q 'WARNING' '$T/kf6.out'"
+run kf7 check_keys_file "$T/keys.mac" 1 0
+check "no client key on the first install: allowed, with a warning" sh -c "[ '$RC' = 0 ] && grep -q 'WARNING' '$T/kf7.out'"
+run kf8 check_keys_file "$T/no-such-keys-file" 0 0
+check "no keys file: refused" test "$RC" != 0
+check "deploy.sh checks the keys file before the bundle and the upload" python3 - "$KIT_DIR/deploy.sh" <<'PY'
+import sys
+text = open(sys.argv[1]).read()
+main = text[text.index("main() {"):]
+assert main.index("check_keys_file \"$KEYS_FILE\"") < main.index("make_bundle.sh") < main.index('"${SCP[@]}"')
+PY
+
+section "6. compose.yaml: the environment the API and the worker get"
 if docker compose version >/dev/null 2>&1; then
   printf "SENTINEL_HOSTNAME='sentinel.example.test'\nDJANGO_SECRET_KEY='x'\nFIELD_ENCRYPTION_KEY='x'\nPOSTGRES_PASSWORD='x'\nBEESOFT_SOCIAL_API_KEY='bsa_made_up'\nSENTINEL_AI_SENTIMENT_MODEL='bsa-ai-2'\n" > "$T/compose.env"
   # As dc() runs it, sentinel.env authoritative: here with no variable of this shell at all
@@ -165,9 +225,41 @@ if docker compose version >/dev/null 2>&1; then
   printf "BEESOFT_SOCIAL_API_URL='http://beesoft-social-api:8080'\n" >> "$T/compose.env"
   compose_config > "$T/config.json" 2>/dev/null
   check "a BEESOFT_SOCIAL_API_URL in sentinel.env overrides the default" test "$(envof api BEESOFT_SOCIAL_API_URL)" = http://beesoft-social-api:8080
+  netsof() {   # netsof <service>: its networks, space-separated
+    python3 -c 'import json, sys; print(" ".join(sorted(json.load(open(sys.argv[1]))["services"][sys.argv[2]].get("networks") or {})))' \
+      "$T/config.json" "$1" 2>/dev/null || echo "<no config>"
+  }
+  check "without the overlay, the API and the worker stay off the edge network" \
+    sh -c "[ '$(netsof api)' = default ] && [ '$(netsof worker)' = default ]"
+
+  section "7. compose.efms.yaml: the hairpin fallback (SENTINEL_BEESOFT_SOCIAL_API_INTERNAL=1)"
+  sed -i.bak '/^BEESOFT_SOCIAL_API_URL=/d' "$T/compose.env" && rm -f "$T/compose.env.bak"
+  env -i HOME="$HOME" PATH="$PATH" docker compose -p keys-test --project-directory "$KIT_DIR" --env-file "$T/compose.env" \
+    -f "$KIT_DIR/compose.yaml" -f "$KIT_DIR/compose.efms.yaml" config --format json > "$T/config.json" 2> "$T/config.err" \
+    || { bad "docker compose config with compose.efms.yaml failed"; cat "$T/config.err"; }
+  for svc in api worker; do
+    check "$svc: on the default and edge networks" test "$(netsof "$svc")" = "default edge"
+    check "$svc: calls the service by its edge alias" test "$(envof "$svc" BEESOFT_SOCIAL_API_URL)" = http://beesoft-social-api:8080
+    check "$svc: keeps its client key" test "$(envof "$svc" BEESOFT_SOCIAL_API_KEY)" = bsa_made_up
+  done
+  check "migrate, web, db and backup stay off the edge network" \
+    sh -c "[ '$(netsof migrate)' = default ] && [ '$(netsof web)' = default ] && [ '$(netsof db)' = default ] && [ '$(netsof backup)' = default ]"
 else
   echo "  (skipped: no Docker Compose)"
 fi
+
+section "8. dc(): which compose files it layers"
+mkdir -p "$T/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' > "$T/bin/docker" && chmod +x "$T/bin/docker"   # prints its arguments
+dc_files() {   # the -f files dc() passes to docker compose, for the sentinel.env given on stdin
+  cat > "$ENV_FILE"
+  ( PATH="$T/bin:$PATH"; dc config ) | grep -A1 -x -- -f | grep -v -x -e -f -e -- | xargs -n1 basename | tr '\n' ' '
+}
+check "staging: compose.yaml only" test "$(printf "SENTINEL_FRONT_DOOR='efms'\n" | dc_files)" = "compose.yaml "
+check "staging with SENTINEL_BEESOFT_SOCIAL_API_INTERNAL=1: and compose.efms.yaml" \
+  test "$(printf "SENTINEL_FRONT_DOOR='efms'\nSENTINEL_BEESOFT_SOCIAL_API_INTERNAL='1'\n" | dc_files)" = "compose.yaml compose.efms.yaml "
+check "production (standalone): compose.standalone.yaml, never compose.efms.yaml" \
+  test "$(printf "SENTINEL_FRONT_DOOR='standalone'\nSENTINEL_BEESOFT_SOCIAL_API_INTERNAL='1'\n" | dc_files)" = "compose.yaml compose.standalone.yaml "
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]
