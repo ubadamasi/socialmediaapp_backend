@@ -16,7 +16,9 @@ IMAGE=caddy:2.11.9-alpine
 T="$(mktemp -d "${TMPDIR:-/tmp}/edge-rehearsal.XXXXXX")"
 T="$(cd "$T" && pwd -P)"   # Docker Desktop mounts the real path
 NET="sentinel-edge-rehearsal-$$"
-CID="" PASS=0 FAIL=0 RC=0
+CID="" RC=0
+TALLY="$T/tally"   # one line per result: many cases run at the end of a pipeline (a subshell), so counters would be lost
+: > "$TALLY"
 
 cleanup() {
   if [ -n "$CID" ]; then command docker rm -f "$CID" >/dev/null 2>&1 || true; fi
@@ -25,8 +27,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-ok()    { PASS=$((PASS + 1)); printf '  \033[32mok\033[0m    %s\n' "$1"; }
-bad()   { FAIL=$((FAIL + 1)); printf '  \033[31mFAIL\033[0m  %s\n' "$1"; }
+ok()    { echo ok >> "$TALLY"; printf '  \033[32mok\033[0m    %s\n' "$1"; }
+bad()   { echo FAIL >> "$TALLY"; printf '  \033[31mFAIL\033[0m  %s\n' "$1"; }
 check() { local what="$1"; shift; if "$@"; then ok "$what"; else bad "$what"; fi; }
 section() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 check_rc() {   # check_rc <run> <what>: the run succeeded (else its log is shown)
@@ -360,5 +362,7 @@ check "h: EFMS's Caddyfile was never changed by the kit" efms_untouched
 check "h: EFMS's Caddy was never recreated (no compose call at all)" test "$(compose_calls)" = 0
 check "h: the stand-in front door still runs" caddy_up "$CID"
 
+PASS="$(grep -c '^ok$' "$TALLY" || true)"
+FAIL="$(grep -c '^FAIL$' "$TALLY" || true)"
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
-[ "$FAIL" = 0 ]
+[ "$FAIL" = 0 ] && [ "$PASS" -gt 0 ]
