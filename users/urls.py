@@ -4,7 +4,7 @@ URL configuration for the users app.
 Provides authentication, user management, and role management endpoints.
 """
 from django.urls import path, include
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
@@ -15,7 +15,8 @@ from .views import (
     UserRoleViewSet,
 )
 
-router = DefaultRouter()
+# SimpleRouter, as in every other app: no browsable API root at /api/v1/ and no format-suffix routes.
+router = SimpleRouter()
 router.register(r"users", AdminUserViewSet, basename="user")
 router.register(r"roles", RoleViewSet, basename="role")
 router.register(r"user-roles", UserRoleViewSet, basename="user-role")

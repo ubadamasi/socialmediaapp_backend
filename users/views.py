@@ -187,12 +187,14 @@ class UserRoleViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing user role assignments.
 
-    Administrators can assign and revoke roles.
+    Administrators can assign and revoke roles. Assignments are changed only through create, assign_role, revoke and
+    set_primary: no PUT, PATCH or DELETE, which would bypass revoke's guard for the last active Administrator.
     """
 
     queryset = UserRole.objects.select_related("user", "role", "assigned_by")
     serializer_class = UserRoleSerializer
     permission_classes = [IsAuthenticated, IsAdministrator]
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
         """Optionally filter by user."""

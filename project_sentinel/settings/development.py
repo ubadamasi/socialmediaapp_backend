@@ -29,3 +29,12 @@ LOGGING['loggers']['sentinel']['level'] = 'DEBUG'
 
 # Django-Q2 - Synchronous execution for easier debugging
 Q_CLUSTER['sync'] = config('Q_CLUSTER_SYNC', default=False, cast=bool)
+
+# `manage.py test`: the tests provoke failures on purpose (refused keys, unreadable AI answers); keep their log lines out
+# of the test output, so that only the result shows (assertLogs still sees them).
+import sys  # noqa: E402
+
+if len(sys.argv) > 1 and sys.argv[1] == 'test':
+    LOGGING['root']['level'] = 'CRITICAL'
+    for _logger in LOGGING['loggers'].values():
+        _logger['level'] = 'CRITICAL'
