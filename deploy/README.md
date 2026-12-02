@@ -298,7 +298,7 @@ done (G1). The service's side is in its own repository's `deploy/README.md`.
 
 1. **Sentinel's kit-only release:** the generalised `ensure_edge` on the code before the move (console `cbbc1017`),
    so that the front door can take the service's site before Sentinel depends on it. It is built from the local
-   branch `release/kit-only` (never pushed; at `74596a2`): backend `12c1f115`, `cf7c9419` cherry-picked, and one
+   branch `release/kit-only` (never pushed; at `63ef092`): backend `74d8d555`, `7fb7a20b` cherry-picked, and one
    commit, "Deploy kit: edge hand-over fixes for the kit-only release", with the front-door parts of the later kit
    fixes: the vetting of control characters and of comment lines (the same characters as directives), the rollback
    of a failed reload or recreate that refuses the handed-over files and tries once more without them, the

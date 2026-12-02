@@ -39,7 +39,7 @@ C-03, and the acceptance testing plan in C-06.
 | Backend | Python 3.13, Django 6.0.10, Django REST Framework 3.18.3, Django-Q2 1.9.0, PostgreSQL 16 |
 | Web console | Next.js 16.4.6, React 19.2.3 |
 | Deploy kit | `deploy/` of 22 November 2026, production configuration (standalone front door) |
-| Back end and deploy kit, issue 1.1 | Branch `refactor/beesoft-social-api`: integration commit `673642d`, deploy kit up to `dc47c73` |
+| Back end and deploy kit, issue 1.1 | Branch `refactor/beesoft-social-api`: integration commit `017464c`, deploy kit up to `5d43434` |
 | Web console, issue 1.1 | Commit `e8c4f55` (news attribution, news categories) |
 | BeeSoft Social API (BeeSoft's service) | Release 1.0.0, commit `754c39c`: Python 3.13, FastAPI 0.165.0 |
 
@@ -199,8 +199,8 @@ No critical (P1) defect is open in the tested functions. Open before UAT:
 
 Evidence: `compliance/evidence/verification/2026-12-02_beesoft-social-api.md`. What was verified: Sentinel calling the
 BeeSoft Social API for news, social data and AI analysis instead of calling the providers itself (C-02 CL-42 to
-CL-50). Code: back end branch `refactor/beesoft-social-api` (integration commit `673642d`, deploy kit up to
-`dc47c73`), web console `e8c4f55`, BeeSoft Social API `754c39c` (release 1.0.0). Everything ran on a developer machine:
+CL-50). Code: back end branch `refactor/beesoft-social-api` (integration commit `017464c`, deploy kit up to
+`5d43434`), web console `e8c4f55`, BeeSoft Social API `754c39c` (release 1.0.0). Everything ran on a developer machine:
 no server was contacted and nothing was deployed. The service's calls went to the providers behind it (C-08, P1 to
 P3) on BeeSoft's accounts. Staging still runs the earlier release, which calls the providers directly, until the
 integration release is deployed (section 8).

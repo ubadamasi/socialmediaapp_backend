@@ -55,7 +55,7 @@ submission_01() {
   done
 
   # the API specification as submitted on 23 November 2026 (the file changed with CL-48)
-  git -C "$C/.." show 12c1f11:docs/openapi.yaml > "$DEST/Evidence/${ENG}_B-01_openapi_v1.0.yaml"
+  git -C "$C/.." show 74d8d55:docs/openapi.yaml > "$DEST/Evidence/${ENG}_B-01_openapi_v1.0.yaml"
   E="$E3"
   cp "$SCANS"/{bandit,semgrep-backend,semgrep-web,pip-audit,npm-audit,gitleaks}.json "$E/"
   cp "$FINAL"/grype-sentinel-*.json "$FINAL"/zap-baseline.{json,html} "$FINAL"/zap-api.{json,html} "$FINAL"/dast-server-errors.md "$E/"

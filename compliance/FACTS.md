@@ -491,7 +491,7 @@ re-evaluation before any model, alias or prompt change.
 ### Verification of the move to the BeeSoft Social API (1 to 2 December 2026)
 
 Record: `compliance/evidence/verification/2026-12-02_beesoft-social-api.md`. Code: back end branch
-`refactor/beesoft-social-api` (integration commit `673642d`, deploy kit up to `dc47c73`), console `e8c4f55`, BeeSoft
+`refactor/beesoft-social-api` (integration commit `017464c`, deploy kit up to `5d43434`), console `e8c4f55`, BeeSoft
 Social API `754c39c` (release 1.0.0). Everything ran on a developer machine: no server was contacted and nothing was
 deployed. The calls behind the service went to the providers on BeeSoft's accounts (P1 to P3).
 
@@ -538,7 +538,7 @@ deployed. The calls behind the service went to the providers on BeeSoft's accoun
   anywhere; applying it needs a backup first and a separate decision (no C-02 entry for it).
 - **Not yet done** (each step needs BeeSoft's explicit go-ahead): notice N-01 to the Desk Officer; DNS for
   `social-api.beesoft.com.ng`; read-only checks on the host; then (1) a kit-only staging release (built from the local
-  branch `release/kit-only`, not pushed, at `74596a2`: backend `12c1f115`, `cf7c9419` cherry-picked, and the
+  branch `release/kit-only`, not pushed, at `63ef092`: backend `74d8d555`, `7fb7a20b` cherry-picked, and the
   front-door fixes of the later kit, among them the vetting rules, the private stage and the reload-only mode
   `dc.sh edge --no-hook-repair`; its rehearsal 133 passed, 0 failed), (2) the BeeSoft Social API deploy (its hand-over
   runs `dc.sh edge --no-wait --no-hook-repair`), (3) Sentinel's integration release to staging. Production after NITDA's decisions (§12) and the

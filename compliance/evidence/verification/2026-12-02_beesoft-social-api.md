@@ -2,7 +2,7 @@
 
 What was verified: Project Sentinel calling the BeeSoft Social API for news, social data and AI analysis, instead of
 calling the providers itself (C-02, CL-42 onward). Code: back end branch `refactor/beesoft-social-api` (integration
-commit `673642d`, deploy kit up to `dc47c73`), web console `e8c4f55`, BeeSoft Social API `754c39c` (version 1.0.0).
+commit `017464c`, deploy kit up to `5d43434`), web console `e8c4f55`, BeeSoft Social API `754c39c` (version 1.0.0).
 Everything ran on a developer machine. No server was contacted and nothing was deployed. The calls behind the service
 went to the providers on BeeSoft's accounts (C-08, P1 to P3).
 
@@ -93,8 +93,8 @@ not been applied anywhere. Applying it needs a backup first and a separate decis
 
 A code review of the move (Sentinel's back end and deploy kit, the BeeSoft Social API and its kit) found 11 defects.
 A second reviewer confirmed each one with a reproduction. All 11 are fixed, each with a regression test that fails on
-the earlier code. The fixes are in the working trees (Sentinel `ad8eb34`, the BeeSoft Social API `be4ea22`, plus
-uncommitted changes); a local branch `release/kit-only` (`74596a2`, not pushed) carries the deploy-kit fixes for the
+the earlier code. The fixes are in the working trees (Sentinel `5d8ed7b`, the BeeSoft Social API `be4ea22`, plus
+uncommitted changes); a local branch `release/kit-only` (`63ef092`, not pushed) carries the deploy-kit fixes for the
 kit-only staging release. No server was contacted and nothing was deployed.
 
 | # | Finding | Fix |
