@@ -113,7 +113,7 @@ BeeSoft recovers from NITDA for production's use, on this basis:
 | Line | Service through the BeeSoft Social API | Unit cost: list price passed through (read 22 November 2026) | Base quantity a month (production) | Indicative cost a month | Source of the price |
 |---|---|---|---|---|---|
 | B1 | Social search pages: X and Instagram post search (social data provider, C-08 P2) | US$0.006 per page on each platform; only answered requests count | 6,600 pages | US$39.60 | The provider's published price list (C-08 P2) |
-| B2 | News plan: news articles (news provider, C-08 P3), shared by staging and production | US$199.99 a month for 20,000 credits; yearly billing saves 20% (US$1,919.90 a year, US$159.99 a month) | Up to 600 credits | Up to US$199.99 (production's share of the plan) | The provider's published price list (C-08 P3) |
+| B2 | News plan: news articles (news provider, C-08 P3), shared by staging and production | US$199.99 a month for 20,000 credits; yearly billing saves 20% (US$1,919.90 a year, US$159.99 a month) | 120 credits | Up to US$199.99 (production's share of the plan) | The provider's published price list (C-08 P3) |
 | C1 | AI tokens at model alias `bsa-ai-1` (AI provider, C-08 P1, paid tier): signal discovery, sentiment and narrative; `bsa-ai-1` is the default for every task | Input US$0.30 and output US$2.50 per 1 million tokens (output includes "thinking" tokens) | 15.16 million input and 14.77 million output tokens | US$41.48 (base); US$78.41 (upper case) | The provider's published price list (C-08 P1); section 12 |
 | C2 | AI evaluation runs at `bsa-ai-1` (A-08: monthly, and before any model change) | Same prices; about US$0.21 a run | 2 runs | US$1.00 (allowance) | Section 12 |
 | B7 | Enrichment: author profiles and threads (enrichment provider, C-08 P4) | Not offered: the BeeSoft Social API refuses enrichment for every client key, and enrichment is off in the platform | 0 | US$0 | — |
@@ -130,7 +130,7 @@ Notes:
   holds; section 11 assumes 20. The provider's terms make its customer, BeeSoft as account holder, responsible for
   complying with the platforms' terms, and do not state the source of its data (C-08 P2; B-04).
 - **B2.** The news provider's free plan is meant for testing and personal projects and its data is delayed by 12 hours,
-  so it does not suit production. Production's base use (up to 600 credits a month) is far below the plan's allowance:
+  so it does not suit production. Production's base use (120 credits a month) is far below the plan's allowance:
   the plan is needed for timeliness and licence, not volume. BeeSoft holds the news licence and is responsible for the
   attribution its plan requires; the console's dashboard shows "News: BeeSoft Social API" (C-02 CL-47; BeeSoft to
   confirm that its plan permits this wording).
@@ -238,7 +238,7 @@ proposals for the Product Owner to confirm or replace with the planning figures 
 | U7 | Social search pages per search | 1 | From the code; B-06 (NFR-03) plans further pages up to the per-flow setting |
 | U8 | Posts per social search page | 20 | Assumption: the social data provider does not publish it; to be measured in Month 1 |
 | U9 | Posts analysed by AI per flow | At most 500 per flow and 50 per signal | From the code (sentiment step) |
-| U10 | News requests per autonomous flow | 1 request for up to 50 articles: up to 5 news credits | From the code: a flow makes one news request per news category or keyword (one for the latest Nigerian news when it has neither), and the flow's article limit (50 by default) is shared among them. The BeeSoft Social API pages the news provider 10 articles at a time, up to that limit, and each page uses one credit. Before the move to the BeeSoft Social API (C-02 CL-42), one request returned at most 10 articles. Base: one request; see the note to step 1 |
+| U10 | News requests per autonomous flow | 1 request for up to 10 articles: 1 news credit | From the code: a flow makes one news request per news category or keyword (one for the latest Nigerian news when it has neither), and the flow's article limit (50 by default) is shared among them, but each request asks for at most 10 articles: one page of the news provider, one credit, as before the move to the BeeSoft Social API (C-02 CL-42). The service counts each page against the client's limits. Base: one request; see the note to step 1 |
 | U11 | Post length | 300 characters on average, about 85 tokens with its label | Assumption (about 4 characters per token for English; Pidgin and code-mixed text may use more) |
 | U12 | AI output per post | About 150 tokens (sentiment, confidence, aspects, emotions, flags, short reason) | Estimate from the response schema |
 | U13 | "Thinking" tokens | Base: none counted. Upper case: equal to the visible output. | Neither the platform nor the BeeSoft Social API sets a thinking budget; to be measured after the first month of operation |
@@ -248,9 +248,9 @@ proposals for the Product Owner to confirm or replace with the planning figures 
 Table: Usage assumptions
 
 Derived base figures: 120 autonomous and 180 directed flows a month; 6,600 social search pages; about 132,000 posts
-returned (4,400 a day); 96,000 posts analysed by AI (3,200 a day); 10,020 AI requests (about 334 a day); up to 600
+returned (4,400 a day); 96,000 posts analysed by AI (3,200 a day); 10,020 AI requests (about 334 a day); 120
 news credits. These volumes are far within the production client's limits in the BeeSoft Social API (per hour: 240
-news, 1,200 social and 1,200 AI requests; per day: 12,000 requests and 120 million characters of AI prompts) and the
+news, 1,200 social and 1,200 AI requests; per day: 12,000 requests and 120 million characters of AI prompts and response schemas) and the
 social data provider's published limits behind it (C-08 P2).
 
 # 12. Indicative monthly AI cost: the arithmetic
@@ -266,8 +266,8 @@ social data provider's published limits behind it (C-08 P2).
 Table: Tokens per request
 
 Signal discovery reads up to 20 of the flow's news articles, and narrative analysis up to 20 news items. The arithmetic
-keeps the issue 1.0 base of 10 articles. Since one news request can now return up to the flow's article limit (U10), a
-flow will usually reach 20, which adds about 2,900 input tokens a flow, about US$0.10 a month at the base volume:
+keeps the issue 1.0 base of 10 articles: one news request returns at most 10 (U10). A flow with two or more
+categories or keywords can reach 20, which adds about 2,900 input tokens a flow, about US$0.10 a month at the base volume:
 within the accuracy of these estimates. The BeeSoft Social API passes the prompts to the AI provider unchanged, so the
 token counts do not depend on the route.
 
@@ -354,8 +354,8 @@ Table: Provider cost at the B-06 planning volume
 
 Reaching that volume needs more posts per search than today's one page per term and platform; B-06 (NFR-03) plans
 paging up to the per-flow setting. With every post analysed, the AI alone would make about 10,000 requests a day, most
-of the production client's daily quota of 12,000 requests (all capabilities together) in the BeeSoft Social API:
-BeeSoft would review the client's limits before that volume. At that volume about 1,500,000 X posts a month would pass
+of the production client's daily quota of 12,000 requests (all capabilities together, social and news counted in
+provider pages) in the BeeSoft Social API, and the social search pages about 5,000 more a day: BeeSoft would review the client's limits before that volume. At that volume about 1,500,000 X posts a month would pass
 through the platform; on X's own pay-per-use tier that would cost about US$7,500 a month, a tier that does not fit
 NITDA's use (note B3).
 

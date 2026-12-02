@@ -16,7 +16,8 @@ history:
 This report gives the results of the tests run on the release candidate of 22 November 2026 (backend and web console
 working trees of that date), with the defects found and fixed (checklist C-05). Issue 1.1 adds the verification of 1 to
 2 December 2026 of the move to the BeeSoft Social API (C-02 CL-42 to CL-50; section 9), with the back-end test run of
-2 December 2026 (section 3) and the AI evaluation through the service (section 6). The move is implemented and verified
+2 December 2026 (section 3), the AI evaluation through the service (section 6) and the fixes of the code review of
+2 December 2026 (section 9.9). The move is implemented and verified
 locally, on a developer machine; it is not yet deployed to staging or production. Each release adds a new version.
 Detailed performance results are in D-03, the AI evaluation's governance context in B-05, the security testing in
 C-03, and the acceptance testing plan in C-06.
@@ -55,7 +56,8 @@ service into a copy of the development database (section 9.3).
 
 # 3. Functional tests (automated)
 
-`python manage.py test` on 2 December 2026 (branch `refactor/beesoft-social-api`): **322 tests, all passed** (26 s).
+`python manage.py test` on 2 December 2026 (branch `refactor/beesoft-social-api`), after the fixes of the code review
+(section 9.9): **331 tests, all passed** (30 s); the verification run of the same day, before them, had 322 (section 9.1).
 The release candidate of 22 November 2026 had 179 tests, all passed (23 November 2026, 17 s). The test settings leave
 the BeeSoft Social API's address and client key empty and the tests that need the service use a stub, so the suite
 needs no network and no test can reach a real service. Contract tests check Sentinel's requests, and its reading of
@@ -69,7 +71,7 @@ the answers, against the service's published examples (copied into `integrations
 | core | 13 | Enumerations (statuses, flow types, platforms) |
 | common | 34 | Utility functions (dates, JSON, hashing, keyword handling, chunking); malformed query and path parameters, and NUL characters, answered with 400 on every endpoint the DAST scan found answering 500; well-formed values unchanged; production settings accept only an `https://` address for the BeeSoft Social API (plain HTTP only for a local host or a Docker network alias) |
 | flows | 43 | Flow engine (context, steps, dependencies, start/complete/fail/cancel), flow validation, enrichment switched off platform-wide (flow step and queued signal enrichment), suppressed authors kept out of later steps, stale-flow clean-up; AI provenance (service, task, model alias and build) recorded with results, including a step answered by two models; no author handle or post ID in sentiment and narrative requests; articles without full text (empty text stored, the description used by discovery and narrative); news settings of flows and schedules (neutral categories, older values mapped, country lower-case with `ng` as default) |
-| integrations | 128 | The BeeSoft Social API client (requests, time limits per capability, error mapping to neutral messages, retries, the key and bodies never in logs or messages, settings); the news, social data and scraping services (requests and mapping, neutral categories, country); contract tests against the service's published examples; AI analysis (requests carrying no author or post ID, the "@author" title line dropped, answer clean-up, model choice by alias, provenance); sentiment results paired with posts by number (reordered, skipped, merged answers; across batches), flags reaching the right post, hashtag validation; evaluation metrics and runner; the clean-up command for stored records (`scrub_integration_history`: dry run, apply, audit event) |
+| integrations | 137 | The BeeSoft Social API client (requests, time limits per capability, error mapping to neutral messages, retries, including the service's short refusals `busy` and `client_quota` and the refusals never retried, the key and bodies never in logs or messages, settings); the news, social data and scraping services (requests and mapping, neutral categories, country, at most 10 articles a request); contract tests against the service's published examples; AI analysis (requests carrying no author or post ID, the "@author" title line dropped, answer clean-up, model choice by alias, provenance); sentiment results paired with posts by number (reordered, skipped, merged answers; across batches), flags reaching the right post, hashtag validation; evaluation metrics and runner; the clean-up command for stored records (`scrub_integration_history`: dry run, apply, the audit events before the first write and at the end, an interrupted run audited, a rolled-back batch not counted, failure summaries redacted with their error) |
 | listening | 3 | Retention purge, author erasure and suppression |
 | alerts | 17 | Severity, alert bucketing, keyword watchlists (an "@handle" entry matches the post's author), email gating |
 | reporting | 12 | Dashboard aggregates; engagement summed in the database with the same rules as before; aggregate caching; session list with a constant number of queries; top-engaged ranking; PDF reports escape markup in collected text |
@@ -204,7 +206,7 @@ integration release is deployed (section 8).
 
 | Suite | Result |
 |---|---|
-| Back end (`python manage.py test`), including the contract tests against the service's published examples | 322 passed (per app: section 3) |
+| Back end (`python manage.py test`), including the contract tests against the service's published examples | 322 passed (331 after the fixes of section 9.9; per app: section 3) |
 | BeeSoft Social API (`pytest`; `ruff check`) | 1,197 passed; lint clean |
 | Deploy kit, key transport (`deploy/tests/keys-test.sh`) | 80 passed, 0 failed |
 | Deploy kit, front-door hand-over rehearsal (`deploy/tests/edge-rehearsal.sh`; throwaway Caddy container) | 113 passed, 0 failed |
@@ -286,6 +288,39 @@ anywhere. Applying it needs a backup first and a separate decision.
 The scans of 2 December 2026 covered three repositories: Sentinel's back end, the web console and the BeeSoft Social
 API (for the service, counts only; its raw results stay in its own repository). Results: C-03 and
 `compliance/evidence/security/2026-12-02/summary.md`.
+
+## 9.9 After the code review (2 December 2026)
+
+Evidence: the same verification record, section 8. A code review of the move (Sentinel's back end and deploy kit, the
+BeeSoft Social API and its kit) found 11 defects, each confirmed by a second reviewer with a reproduction. All are
+fixed, each with a regression test that fails on the earlier code; nothing was deployed and no server was contacted.
+
+| # | Defect | Fix |
+|---|---|---|
+| 27 | The clean-up command left a failed analysis's summary, cut at 200 characters, with the former service's error text | The summary is redacted together with its error |
+| 28 | An interrupted `--apply` of the clean-up command left committed batches and no audit event | An audit event before the first write (the run refuses to start without it) and a final one, FAILURE on any error or Ctrl-C |
+| 29 | The clean-up command's FAILURE event counted a batch that was rolled back | Counts of a rolled-back batch are taken back |
+| 30 | The service: an AI response body that could not be decoded gave HTTP 500 and was not recorded in its status | HTTP 502 `bad_response`, recorded |
+| 31 | The service: one client key could exhaust the single worker's memory with slow request bodies | At most 16 requests in flight per client (429 `client_quota`) and 40 for all clients together (503 `busy`), the whole body within 30 s (408 `body_timeout`) |
+| 32 | The service: a deeply nested `default` or `example` value in a response schema gave HTTP 500 and a log line of up to 2.5 MB | 422 `unsupported_schema` above 20 levels |
+| 33 | The service: response-schema text reached the AI provider outside the client's prompt-character quota | The quota counts the prompt plus the schema |
+| 34 | The deploy kit's site-file vetting skipped comment lines, where the front door still expands a `{$VAR}` placeholder | Comment lines held to the same characters as directives |
+| 35 | The deploy kit made the validation stage, with copies of the front door's environment, readable by every local user | The stage stays private (0700; the copies 0600) |
+| 36 | A news request of up to 100 articles cost up to 10 provider pages while the service counted one request | Sentinel asks for at most 10 articles; the service counts provider pages |
+| 37 | The service's own short refusals (`busy`, `client_quota`) were not retried, so a signal's sentiment was lost | Retried after 5 s, then 10 s, when `Retry-After` is 30 s or less; never `daily_quota` or `upstream_rate_limited` |
+
+| Suite (after the fixes) | Result |
+|---|---|
+| Back end (`python manage.py test`) | 331 passed (integrations 137; section 3) |
+| BeeSoft Social API (`pytest`; `ruff check`) | 1,234 passed; lint clean |
+| Deploy kit, key transport (`deploy/tests/keys-test.sh`) | 80 passed, 0 failed |
+| Deploy kit, front-door hand-over rehearsal (`deploy/tests/edge-rehearsal.sh`) | 133 passed, 0 failed |
+| BeeSoft Social API kit (`deploy/test_kit.sh`) | 103 passed, 0 failed |
+
+Each defect's reproduction was run again and no longer shows it (for example, 220 slow-body connections against a
+container with the service's production memory limit: peak 124.7 MiB, no worker stopped). The service was rebuilt and
+run with its kit: `smoke --live` 10 of 10 checks passed (news, social and AI 200; AI alias `bsa-ai-1`, build
+`526886573e99`; scraping 403 `capability_disabled`), and Sentinel's own check reported "healthy".
 
 # Inputs needed from NITDA
 

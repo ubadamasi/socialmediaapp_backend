@@ -498,7 +498,7 @@ page (verified locally with the service stopped, 2 December 2026). The checks an
 | The news provider behind the service (C-08 P3) | Autonomous flows log the news-ingestion error and continue with no articles (and so few or no discovered signals). Directed flows (analyst keywords) are not affected. | Run directed flows; re-run autonomous flows when news returns |
 | One social platform (X or Instagram) through the social data provider behind the service (C-08 P2) | The social-listening step logs the failure for that platform and continues with the other platform's posts | Tell analysts their sessions are partial; re-run the affected flows later. What can be collected later depends on the provider's search window. |
 | The social data provider entirely | Flows complete with no posts | Pause schedules if the outage is long; re-run flows later |
-| The production client's limits in the service used up (error code `rate_limited`, reason `client_quota` or `daily_quota`) | Flows complete with partial or no data until the limit allows again (daily quotas start again each UTC day) | Lower the load (fewer keywords per flow, fewer schedules at the same time) or ask BeeSoft to review the client's limits (D-07 R-08) |
+| The production client's limits in the service used up (error code `rate_limited`, reason `client_quota` or `daily_quota`) | A `client_quota` refusal that asks for a wait of 30 s or less is retried twice (after 5 s, then 10 s, or the longer wait asked); otherwise flows complete with partial or no data until the limit allows again (daily quotas start again each UTC day) | Lower the load (fewer keywords per flow, fewer schedules at the same time) or ask BeeSoft to review the client's limits (D-07 R-08) |
 | A problem with BeeSoft's account at a provider (credit used up, plan limit) | The service answers with an upstream error for that capability; flows complete with no data from it | BeeSoft, as account holder, restores the account |
 | Resend (email) | Alerts are still created and shown on the Alerts page; their emails fail and are not re-sent | Analysts watch the Alerts page during the outage |
 
@@ -866,12 +866,16 @@ News, social data and AI come through the BeeSoft Social API, whose limits for t
 settings in the service (C-08). As configured in the service's kit on 2 December 2026 (not yet deployed):
 
 - Rate limits per hour: news 240, social 1,200 and AI 1,200 requests; daily quotas, per UTC day: 12,000 requests and
-  120 million characters of AI prompts. Over a limit the service refuses the call (HTTP 429, `rate_limited`) and the
-  flow gets no data from it. The limits are kept in the service's memory and start again at zero when it restarts.
+  120 million characters of AI prompts (each prompt with its response schema). News and social calls count one request
+  per provider page; each of the platform's calls uses one. Over a limit the service refuses the call (HTTP 429,
+  `rate_limited`) and the flow gets no data from it, after two retries when the service asks for a wait of 30 s or less
+  (reason `client_quota`). The limits are kept in the service's memory and start again at zero when it restarts.
 - Time budgets per request: news 45 s, social 35 s, AI 300 s; past its budget a request ends with an error. The
   platform waits 30 s longer (75 s for news and social, 330 s for AI).
 - One instance with one worker serves staging and production; it runs at most 4 AI generations at a time for all its
-  clients together.
+  clients together (a request that finds every slot taken gets `busy`, which the platform retries twice), takes at most
+  16 requests in flight from one client and 40 from all clients together (`busy`, also retried), and refuses a request body that takes longer than
+  30 s to arrive.
 - The providers' own limits behind the service are BeeSoft's concern, as account holder (C-08). BeeSoft bills their use
   monthly, with a usage statement per client key (A-06).
 - Resend: 10 requests per second per team; the free plan allows 100 emails a day (paid plans have no daily limit).

@@ -107,7 +107,7 @@ Data subjects:
 
 | ID | Volume | Retention: as configured; proposed | Stored; processed abroad | Lawful basis |
 |:----|:----------------------------------|:--------------------------------|:-------------------------------------|:-----------------|
-| D1 | Up to 50 articles per run as configured by default (500 at most); the BeeSoft Social API fetches them from the news provider 10 at a time, up to 100 per request; signal discovery reads up to 20 of them | Kept until the DPO sets a period; 180 days | Nigeria; received from NewsData.io, and titles and excerpts sent to Gemini, both via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |
+| D1 | Up to 50 articles per run as configured by default (500 at most), at most 10 per request (one page of the news provider); signal discovery reads up to 20 of them | Kept until the DPO sets a period; 180 days | Nigeria; received from NewsData.io, and titles and excerpts sent to Gemini, both via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |
 | D2 | **100,000 posts a day sustained (planning figure, B-06)** | Kept; 180 days | Nigeria; received from API Direct, and text and platform sent to Gemini (no handle since CL-45: section 6, F3), both via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |
 | D3 | Up to 20 per autonomous run, plus analysts' signals | With its session; 180 days | Nigeria | To be decided by NITDA Legal |
 | D4 | Three per run | With its session; 180 days | Nigeria; produced by Gemini, via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |

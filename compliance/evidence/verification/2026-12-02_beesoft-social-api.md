@@ -88,3 +88,66 @@ counts only; its raw results stay in its own repository).
 `python manage.py scrub_integration_history` was run as a dry run on a copy of the development database. It reported
 23,822 stored values to change: error texts, AI provenance, raw provider payloads and older category values. It has
 not been applied anywhere. Applying it needs a backup first and a separate decision.
+
+## 8. After the code review (2 December 2026)
+
+A code review of the move (Sentinel's back end and deploy kit, the BeeSoft Social API and its kit) found 11 defects.
+A second reviewer confirmed each one with a reproduction. All 11 are fixed, each with a regression test that fails on
+the earlier code. The fixes are in the working trees (Sentinel `ad8eb34`, the BeeSoft Social API `be4ea22`, plus
+uncommitted changes); a local branch `release/kit-only` (`74596a2`, not pushed) carries the deploy-kit fixes for the
+kit-only staging release. No server was contacted and nothing was deployed.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Clean-up command: a failed narrative analysis's summary, cut at 200 characters, kept the former service's error text when the term came after the cut | The summary of a failed analysis is redacted together with its error; a second run changes nothing |
+| 2 | Clean-up command: an `--apply` run interrupted (Ctrl-C, or the process ended) left committed batches and no audit event | An audit event `data.integration_history_scrub.started` is recorded before the first write (the run refuses to start without it); the final event (SUCCESS, or FAILURE on any error or Ctrl-C) links to it |
+| 3 | Clean-up command: the FAILURE event counted rows of a batch that was rolled back | The counts are taken back when a batch rolls back |
+| 4 | The service: an AI response body that could not be decoded gave 500 `internal_error` and was not recorded in `/v1/status` | 502 `upstream_error`/`bad_response`, recorded in the status |
+| 5 | The service: one client key could exhaust the single worker's memory with slow request bodies, and nothing limited requests in flight | At most 16 requests in flight per client (429 `rate_limited`/`client_quota`, `Retry-After` 2); at most 40 requests in flight for all clients together (503 `upstream_unavailable`/`busy`, `Retry-After` 2; requests are counted, not idle connections); the whole body within 30 s (408 `invalid_request`/`body_timeout`) |
+| 6 | The service: a `default` or `example` value nested hundreds of levels deep in a response schema gave 500 and a log line of up to 2.5 MB | 422 `unsupported_schema` above 20 levels, before the value is copied |
+| 7 | The service: the text of a response schema reached the AI provider outside the client's daily quota of prompt characters | The quota counts the prompt plus the schema as sent |
+| 8 | Sentinel's deploy kit: the site-file vetting skipped comment lines, where the front door still expands a `{$VAR}` placeholder, so a handed-over file could route an allowed host to another upstream | Comment lines are held to the same characters as directives (no `$`, quotes, backslashes, `<`, `>`, `|`, `;`) |
+| 9 | Sentinel's deploy kit: the validation stage, holding copies of the front door's environment, was made readable by every local user | The stage stays private (0700; the copies 0600); only its Caddyfile and site files are made readable |
+| 10 | Sentinel and the service: a news request of up to 100 articles cost up to 10 provider pages, while the service's limits counted one request | Sentinel asks for at most 10 articles per request (one provider page); the service counts rate limits and the daily request quota in provider pages (news `ceil(limit / 10)`, social its `pages`) and never fetches more pages than it counted |
+| 11 | Sentinel: the service's own short refusals (503 `upstream_unavailable`/`busy`, 429 `rate_limited`/`client_quota`) were never retried, so a whole signal's sentiment was dropped | Retried after 5 s, then 10 s (or the longer `Retry-After`) when `Retry-After` is 30 s or less; never `daily_quota` or `upstream_rate_limited` |
+
+Note on finding 11: the service admits an AI request (rate token, daily request, prompt characters) before it waits
+for an AI slot, so a retried `busy` is counted again: at most two extra admissions per call, with no extra provider
+call.
+
+### Tests after the fixes
+
+| Suite | Result |
+|---|---|
+| Back end (`python manage.py test`) | 331 passed (integrations 137; the other apps unchanged); `manage.py check`: no issues |
+| BeeSoft Social API (`pytest`; `ruff check`; `ruff format --check`) | 1,234 passed; lint clean; 75 files formatted |
+| The service's contract export and schema fixtures (`--check`) | Up to date (6 fixtures) |
+| Contract examples: Sentinel's copies against the service's | Identical (28 files) |
+| Deploy kit, key transport (`deploy/tests/keys-test.sh`) | 80 passed, 0 failed |
+| Deploy kit, front-door hand-over rehearsal (`deploy/tests/edge-rehearsal.sh`) | 133 passed, 0 failed (working tree, and the `release/kit-only` branch) |
+| BeeSoft Social API kit (`deploy/test_kit.sh`) | 103 passed, 0 failed |
+| shellcheck (`-S warning`) | Clean: Sentinel's 8 kit scripts, the service's 8, the `release/kit-only` branch's 7 |
+| Provider names in the three repositories (the service's `ops/legacy-terms.txt`, outside `compliance/` and databases) | None found |
+
+### Each finding's reproduction, run again
+
+| # | Before | After |
+|---|---|---|
+| 1 | Summary kept the error text; dry run counted 0 summaries | Summary redacted; dry run counts 1 summary and 1 error; the session export no longer holds the text |
+| 2 | Ctrl-C during payloads: 0 audit events | 1 started event and 1 FAILURE event |
+| 3 | Write failing: FAILURE event counted 3 sessions (and 1 task result) | 0 counted; all 3 rows unchanged |
+| 4 | 500 `internal_error`; AI status `unknown` | 502 `bad_response`; AI status `degraded`, failure recorded |
+| 5 | 220 slow-body connections on a local container with the kit's limits (384 MB): worker killed for lack of memory at about 310 MiB | Peak 124.7 MiB, no worker killed, 0 restarts; 16 requests ended with 408 after 30 s, 23 got 429 `client_quota`, 181 the plain 503; afterwards `/v1/status` answered 200 every time, also after 16 requests reset mid-body |
+| 6 | Depths 500 to 9,000: 500, with log lines of 146 KB to 2.5 MB | Depths 300 to 9,000: 422 `unsupported_schema`, log line 453 bytes; 12,000 and more: 400 `malformed_json`; no upstream call |
+| 7 | Quota of 10 prompt characters: 6 requests answered, 240,192 schema characters sent upstream each | 429 `daily_quota` for all 6, no upstream call |
+| 8 | Probe files accepted by the vetting; the front door loaded a host with no handler, or routed it to another upstream | All refused ("not even in a comment"); the service's rendered site file still accepted |
+| 9 | Stage `drwxr-xr-x`, environment copies `-rw-r--r--` | Stage `drwx------`, copies `-rw-------` |
+| 10 | One news call with limit 100: 10 upstream calls, 1 request counted | 10 requests and 10 rate tokens counted; Sentinel sends at most 10 |
+| 11 | Batch 2 of 3 refused: the call failed after 2 requests | 30 of 30 results for both `busy` and `client_quota` |
+
+### The service rebuilt and run with its kit
+
+`deploy/local.sh up` rebuilt the image and started it, healthy, on a local port. `deploy/local.sh smoke --live`: 10 of
+10 checks passed, live calls included: news 200 (1 item), social 200 (23 items), AI 200 (alias `bsa-ai-1`, build
+`526886573e99`), scraping 403 `capability_disabled`. Sentinel's own check (`check_beesoft_social_api`) reported
+`healthy`: "ai ok; news ok; scraping disabled; social ok".

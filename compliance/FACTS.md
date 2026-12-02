@@ -59,6 +59,10 @@ which calls the providers directly, until the integration release is deployed af
     values are mapped (business → economy; crime → security; science → technology; health, education, environment,
     lifestyle, food, tourism → social; top, world, domestic → other). Country: lower-case ISO alpha-2; empty means
     `ng`. Articles without full text use the description (CL-49).
+  - News volume: one news request per category and per keyword (one for the latest news when a flow has neither),
+    each asking for `max_news_articles` (default 50) divided among them, **but never more than 10 articles**
+    (`MAX_ARTICLES_PER_REQUEST`, since the code review of 2 Dec 2026: one page of the news provider, as before the
+    move). A default run with neither categories nor keywords ingests at most 10 articles, not 50.
 - **Integration** (`integrations/`): the client of the BeeSoft Social API (§4, §6.1); the AI prompts, response schemas
   and the clean-up of answers. Flow errors and the system status name the BeeSoft Social API, never a provider
   (fixed neutral wording; the service's own text goes only to the log).
@@ -129,8 +133,11 @@ API: REST/JSON under `/api/v1/` (OpenAPI 3.1: `docs/openapi.yaml`, **94 paths**,
 
 **Sentinel's side of the BeeSoft Social API** (since CL-42): `integrations/client.py` (`SocialApiClient`, httpx) sends
 POST JSON requests with the client key as a bearer token and an `X-Request-ID`; it maps the service's error envelope
-to neutral errors, never logs bodies or the key, and retries only connect errors and 502/503/504 without the service's
-error envelope (after 5 s, then 10 s). Settings: `BEESOFT_SOCIAL_API_URL` (compose default
+to neutral errors, never logs bodies or the key, and retries (after 5 s, then 10 s; three attempts in all) connect
+errors, 502/503/504 without the service's error envelope and, since the code review of 2 Dec 2026, the service's own
+short refusals given before it calls any provider, 503 `upstream_unavailable`/`busy` (every AI slot taken) and 429
+`rate_limited`/`client_quota`, when their `Retry-After` is 30 s or less (waiting the longer of the two); never
+`daily_quota`, `upstream_rate_limited` or any other answer with the envelope. Settings: `BEESOFT_SOCIAL_API_URL` (compose default
 `https://social-api.beesoft.com.ng`; production settings refuse anything but `https://`, except localhost or a Docker
 network alias), `BEESOFT_SOCIAL_API_KEY`, and timeouts of the service's budget plus 30 s: 75 s for news and social
 (`BEESOFT_SOCIAL_API_TIMEOUT`), 330 s for AI, 210 s for scraping. The bounded budgets replace provider waits of up to
@@ -149,7 +156,15 @@ every build), uid/gid 10010, port 8080, not published: on the server the front d
 130 s (graceful shutdown 120 s), json-file logs 5 × 20 MB, the image's health check (`/healthz` every 30 s). One
 instance with one worker, because rate limits, daily quotas and AI concurrency (4 generations at a time across all
 clients) live in that process's memory. Time budgets per request: news 45 s, social 35 s, AI 300 s (retries included),
-scraping 180 s; past its budget a request ends with 504 `budget_exceeded`. To be deployed (not yet) with its own
+scraping 180 s; past its budget a request ends with 504 `budget_exceeded`. Memory and connection bounds (since the
+code review of 2 Dec 2026): at most 16 requests in flight per client (`BSA_CLIENT_CONCURRENCY`; one more gets 429
+`rate_limited`/`client_quota`, `Retry-After` 2, before its body is read); at most 40 requests in flight for all clients
+together (`BSA_TOTAL_CONCURRENCY`; one more gets 503 `upstream_unavailable`/`busy`, `Retry-After` 2, which Sentinel
+retries); requests are counted, not connections, so idle keep-alive connections never block anyone; uvicorn's own
+connection limit (256, idle connections included; past it a plain-text 503 without the envelope) is only a backstop;
+the whole body within 30 s of the request's start (else 408 `invalid_request`/`body_timeout`); body at most 2 MiB
+(unchanged). Measured on a local container with the deploy kit's limits: 220 slow-body connections peaked at
+124.7 MiB, no worker killed (before the fix the worker was killed for lack of memory). To be deployed (not yet) with its own
 kit (`deploy/deploy.sh` from BeeSoft's machine, each server step with explicit approval; nothing scheduled on the server);
 its site file is handed to the shared front door through Sentinel's kit (§11).
 
@@ -218,7 +233,7 @@ P4 Apify; P5 Resend; P6 Hetzner Online; P7 Let's Encrypt; P8 to P10 as in C-08 v
 | Logs | JSON lines on stdout, metadata only: time, level, logger, request ID, client ID, method, path, status, duration, capability, upstream call count, upstream duration, upstream status, item count, error code and error reason, plus start-up configuration counts. Never request or response bodies, search terms, prompts, post text, usernames, post URLs, query strings, headers or keys (a redaction filter on every log handler; exceptions logged without their message). Docker json-file rotation 20 MB × 5 files. The front door's site for the service writes no access log; EFMS's global Caddy options are checked before the first deploy (read-only host checks). Verified locally (§10) |
 | Who can see data in transit | BeeSoft staff with root access to that server: TLS ends in the front door on the same host, and the front door reaches the service over plain HTTP on the host's Docker `edge` network |
 | Client keys | One key per client (`bsa_` + 43 URL-safe characters), issued by BeeSoft (`deploy/clients.sh issue`) straight into the client's settings file and never displayed; the service holds only its SHA-256 and compares in constant time. Each client has its own capabilities, rate limits, daily quotas, allowed addresses and AI model defaults (`deploy/clients.conf`, git-reviewed; table below). Only the `local` development client has a key so far: `sentinel-staging` is issued at the staging deploy, `sentinel-production` only at the production gate. `allowed_ips` is not a strong control on the shared host (any container on the `edge` network can claim any client address) |
-| Limits | Rate limits per capability (token buckets; over them 429 `rate_limited`, reason `client_quota`) and daily quotas of requests and AI prompt characters per UTC day (reason `daily_quota`). In memory: they restart at zero with the service. Daily quotas share BeeSoft's provider budgets, with `local` and `sentinel-staging` together held to 4,500 requests and 45 million prompt characters a day against production's 12,000 and 120 million (about three-eighths of production's quotas; about a quarter of all three together) |
+| Limits | Rate limits per capability (token buckets; over them 429 `rate_limited`, reason `client_quota`) and daily quotas of requests and AI prompt characters per UTC day (reason `daily_quota`). Since the code review of 2 Dec 2026: rate limits and the daily request quota count provider pages (a news call `ceil(limit / 10)`, 1 to 10, and never fetches more, so it may return fewer items with `truncated` true; a social call its `pages`; AI and scraping one each; Sentinel's news and social calls cost one each); `prompt_chars` counts the prompt plus the response schema as sent (compact JSON, references inlined; Sentinel's schemas add 1,416, 2,543 and 1,591 characters for discovery, sentiment and narrative); at most 16 requests in flight per client (429 `client_quota`, `Retry-After` 2). An AI request is admitted (rate token, daily request, prompt characters) before it waits for an AI slot, so when Sentinel retries a 503 `busy` the retry is counted again (at most two extra admissions per call, no extra provider call). In memory: they restart at zero with the service. Daily quotas share BeeSoft's provider budgets, with `local` and `sentinel-staging` together held to 4,500 requests and 45 million prompt characters a day against production's 12,000 and 120 million (about three-eighths of production's quotas; about a quarter of all three together) |
 | Change control | Advance notice (C-08 §6.1) before a change of which provider serves a capability or of where the service runs. A change of alias (in Sentinel, or of a client's default in the service) is a model change: evaluated (`evaluate_ai --model`), notified (C-08 §6.1), logged (C-02) |
 | Status | Implemented and verified locally (§10). Not deployed: DNS for `social-api.beesoft.com.ng`, the staging rollout and the production gates are pending (§10, §12) |
 
@@ -232,7 +247,7 @@ Capabilities and the providers behind them (BeeSoft's accounts):
 
 | Capability | C-08 | Provider | What the service calls | What it sends | Where (per provider docs; references.md §7) | State |
 |---|---|---|---|---|---|---|
-| news | P3 | NewsData.io | REST API `/latest` (10 items a page, at most 10 pages, up to the requested limit) | Keywords or query, country, category filter | Provider's infrastructure (location not published) | On |
+| news | P3 | NewsData.io | REST API `/latest` (10 items a page, at most `ceil(limit / 10)` pages, the pages the call is charged; Sentinel asks for at most 10 items, so one page) | Keywords or query, country, category filter | Provider's infrastructure (location not published) | On |
 | social | P2 | API Direct | X and Instagram post search (one request per call, no retry) | Query, platform, sort, page count | Provider's infrastructure (location not published) | On |
 | ai | P1 | Google, Gemini Developer API (`generativelanguage.googleapis.com`, through google-genai 1.56.0) | Structured generation | The prompt and the response schema (Sentinel's three schemas reach the provider unchanged) | Google global infrastructure; no residency commitment for the Developer API (paid tier: data not used to improve products; BeeSoft to confirm its account's tier, §12) | On |
 | scraping (enrichment) | P4 | Apify | Actors `apidojo/twitter-user-scraper`, `apidojo/twitter-scraper`, `apify/instagram-profile-scraper`, `apify/instagram-post-scraper` (cost cap 0.50 USD per run) | Username or post URL | Apify (EU/US) | **Refused for every client**: `BSA_SCRAPING_ENABLED` false and granted to no client key (403 `capability_disabled`), on top of Sentinel's `ENRICHMENT_ENABLED` off |
@@ -302,7 +317,7 @@ terms: written platform confirmations are checklist B-04.
 | Object-level access | Sessions, flow runs, schedules and reports filtered by owner below Administrator; report generation checks session ownership | tests |
 | Backups and restore | Nightly dump, integrity-checked, 14 days, age-encrypted (in production from the first backup: the custodian's public key is given at installation); `dc.sh restore-test` restores into a scratch database, prints the live and restored row counts of 7 key tables side by side for the operator to compare, fails if a table is missing, and logs the run (verified, 1 s on test data) | §10 |
 | Supply chain | Pinned direct dependencies (`requirements.txt`) and a frozen lock (`constraints.txt`); CycloneDX SBOM per image per release (Syft 1.57.2, offline); dependency and image scans | `compliance/evidence/` |
-| Secure SDLC | Automated tests (see §10), SAST (Bandit, Semgrep), dependency scans (pip-audit, npm audit), image scans (Grype), secrets scan (Gitleaks) of the shipped bundle, DAST (OWASP ZAP baseline + authenticated API scan), all scripted; since 2 Dec 2026 the script also scans the BeeSoft Social API's repository and image (counts in the pack, raw results in its repository; §10). **Not yet in place**: Phase I and the 22 Nov 2026 compliance changes were developed on the main branch, and the move to the BeeSoft Social API on the branch `refactor/beesoft-social-api` (back end and console) and on the BeeSoft Social API's main branch, without recorded pull-request review; none of the three repositories has CI (the console's and the BeeSoft Social API's repositories have no remote yet); from Phase II every change goes through a reviewed pull request with branch protection and CI running the tests and scans (planned, Month 2; D-08) | `compliance/tools/security-scan.sh` |
+| Secure SDLC | Automated tests (see §10), SAST (Bandit, Semgrep), dependency scans (pip-audit, npm audit), image scans (Grype), secrets scan (Gitleaks) of the shipped bundle, DAST (OWASP ZAP baseline + authenticated API scan), all scripted; since 2 Dec 2026 the script also scans the BeeSoft Social API's repository and image (counts in the pack, raw results in its repository; §10). **Not yet in place**: Phase I and the 22 Nov 2026 compliance changes were developed on the main branch, and the move to the BeeSoft Social API on the branch `refactor/beesoft-social-api` (back end and console) and on the BeeSoft Social API's main branch, without recorded pull-request review (a code review of the move on 2 Dec 2026 found 11 defects, all fixed: §10); none of the three repositories has CI (the console's and the BeeSoft Social API's repositories have no remote yet); from Phase II every change goes through a reviewed pull request with branch protection and CI running the tests and scans (planned, Month 2; D-08) | `compliance/tools/security-scan.sh` |
 
 Role matrix (from the database; module: actions):
 
@@ -349,7 +364,11 @@ Role matrix (from the database; module: actions):
 - **Known gaps** (D-06): the provider's full raw record stored with each post (follower counts, an Instagram location
   tag) is **closed for new records** (CL-45: only the service name and the request ID are stored); records stored
   earlier keep it until `manage.py scrub_integration_history` is applied (dry run on a copy of the development
-  database: 23,822 stored values to change; **not applied** anywhere; `--apply` only on request, after a backup), and
+  database: 23,822 stored values to change; **not applied** anywhere; `--apply` only on request, after a backup; since
+  the code review of 2 Dec 2026 `--apply` records an audit event `data.integration_history_scrub.started` before its
+  first write and refuses to start if it cannot, then `data.integration_history_scrub` at the end, SUCCESS or FAILURE
+  on any error or Ctrl-C, with the counts of committed batches only; a failed analysis's summary is redacted with its
+  error), and
   posts stored earlier keep the "@author on X" line in their text (the clean-up does not change post text). Every role
   with view permission can search posts by author and see the top-authors analytics, and reads are not audited: a
   Product Owner/DPO decision (A-04).
@@ -363,7 +382,7 @@ Role matrix (from the database; module: actions):
 
 | Model use | Input | Output | Used for |
 |---|---|---|---|
-| Signal discovery | Up to 20 news articles from the session (title + the first 500 characters; the BeeSoft Social API pages the news provider 10 articles at a time, up to the requested limit) | keywords, hashtags, topics with relevance | Search terms for social listening |
+| Signal discovery | Up to 20 news articles from the session (title + the first 500 characters; each news request asks for at most 10 articles, one page of the news provider, §3) | keywords, hashtags, topics with relevance | Search terms for social listening |
 | Sentiment, emotion, content flags | Posts in requests of 10 (text, platform) | per post: sentiment (pos/neu/neg) + confidence, aspects, emotion vector (anger/joy/sadness/surprise), flag probabilities (hate speech, harassment, incitement), short reason | Signal/session sentiment; flags ≥ 0.5 become content flags → alerts for human review |
 | Narrative | Posts + context | dominant narratives, themes, entities, summary | Analyst reading |
 
@@ -514,9 +533,43 @@ deployed. The calls behind the service went to the providers on BeeSoft's accoun
   stored values to change (error texts, AI provenance, raw provider payloads, older category values). **Not applied**
   anywhere; applying it needs a backup first and a separate decision (no C-02 entry for it).
 - **Not yet done** (each step needs BeeSoft's explicit go-ahead): notice N-01 to the Desk Officer; DNS for
-  `social-api.beesoft.com.ng`; read-only checks on the host; then (1) a kit-only staging release, (2) the BeeSoft
-  Social API deploy, (3) Sentinel's integration release to staging. Production after NITDA's decisions (§12) and the
+  `social-api.beesoft.com.ng`; read-only checks on the host; then (1) a kit-only staging release (built from the local
+  branch `release/kit-only`, not pushed, at `74596a2`: backend `12c1f115`, `cf7c9419` cherry-picked, and the
+  front-door fixes of the later kit, among them the vetting rules, the private stage and the reload-only mode
+  `dc.sh edge --no-hook-repair`; its rehearsal 133 passed, 0 failed), (2) the BeeSoft Social API deploy (its hand-over
+  runs `dc.sh edge --no-wait --no-hook-repair`), (3) Sentinel's integration release to staging. Production after NITDA's decisions (§12) and the
   `sentinel-production` client key. The change is implemented and verified locally, not in staging or production.
+
+### After the code review (2 December 2026)
+
+Record: the same file, section 8. A code review of the move (Sentinel's back end and deploy kit, the BeeSoft Social
+API and its kit) found 11 defects, each confirmed by a second reviewer; all are fixed, each with a regression test, in
+the working trees (not committed; nothing deployed; no server contacted):
+
+- Sentinel: the clean-up command (a failed analysis's summary cut at 200 characters kept the former error text; an
+  interrupted `--apply` left no audit event; a FAILURE event counted a batch that was rolled back: §8); the client did
+  not retry the service's own short refusals `busy` and `client_quota` (§4); news requests of up to 100 articles cost up
+  to 10 provider pages while the service counted one request (now at most 10 articles, §3, and the service counts
+  pages, §6.1); the front door's site-file vetting skipped comment lines, where Caddy still expands a `{$VAR}`
+  placeholder, so a handed-over file could route an allowed host to another upstream (comment lines are now held to the
+  same characters: no `$`, quotes, backslashes, `<>|;`); `edge_stage` made the stage folder, with copies of EFMS's Caddy
+  environment, readable by every local user (the stage now stays 0700, the copies 0600).
+- The BeeSoft Social API: one client key could exhaust the single worker's memory with slow request bodies (now the
+  per-client and total in-flight caps (16 and 40 requests) and the 30 s body deadline, §4); a deeply nested `default` or
+  `example` value in a response schema caused an internal error with a very large log line (now 422
+  `unsupported_schema` above 20 levels); schema text reached the AI provider outside the `prompt_chars` quota (now
+  counted, §6.1); an undecodable AI response body gave 500 and was not recorded in the status (now 502 `bad_response`,
+  recorded).
+- **Tests after the fixes (2 Dec 2026)**: back end 331 passed (integrations 137, other apps unchanged); BeeSoft Social
+  API 1,234 passed, `ruff check` and `ruff format --check` clean, contract export and schema fixtures up to date;
+  Sentinel's kit: key transport 80 passed, front-door rehearsal 133 passed; the service's kit 103 passed; 0 failed in
+  each; shellcheck clean on both kits and on the `release/kit-only` branch. Contract examples in Sentinel identical to
+  the service's (28 files).
+- **Re-run of each finding's reproduction**: all 11 fixed (for example 220 slow-body connections: peak 124.7 MiB, no
+  worker killed; a news call with limit 100 now counts 10 requests; nested schemas at depths 300 to 9,000 give 422).
+- **Service rebuilt and run with its kit** (`deploy/local.sh up`, then `smoke --live`): 10 of 10 checks passed (news
+  200, 1 item; social 200, 23 items; AI 200, alias `bsa-ai-1`, build `526886573e99`; scraping 403
+  `capability_disabled`); Sentinel's check reported `healthy` ("ai ok; news ok; scraping disabled; social ok").
 
 ## 11. Operations
 
@@ -526,8 +579,11 @@ authoritative for its key names (one missing from the keys file is removed from 
 settings the code no longer reads are removed from the server's settings file after a healthy start, and a missing
 client or email key is warned about. These kit changes reach the server with the staging rollout (§10, not yet
 deployed). On staging, the front-door hook then also accepts vetted site files of other BeeSoft services from
-`/opt/edge/sites.pending/` (exactly one site block for an allow-listed host bound to one upstream; anything else is refused into `/opt/edge/rejected/`): this is how the BeeSoft
-Social API's site reaches the shared Caddy (CL-43). Monitoring: container health checks (every
+`/opt/edge/sites.pending/` (exactly one site block for an allow-listed host bound to one upstream; no placeholders,
+quotes, backslashes or control characters, comment lines included, since Caddy expands a `{$VAR}` placeholder even in a
+comment; anything else is refused into `/opt/edge/rejected/`): this is how the BeeSoft
+Social API's site reaches the shared Caddy (CL-43). The configuration is validated from a private stage (0700): only
+its Caddyfile and site files are made readable to the validation container. Monitoring: container health checks (every
 service), `/health/` (process liveness), `/api/v1/system/health/` (database check; use it for availability probes),
 `/api/v1/system/status/` (admin; reports the database, the cache, the task queue and one entry `beesoft_social_api`:
 unconfigured, unhealthy (key refused), unavailable (not reachable), healthy or degraded, from one request to the

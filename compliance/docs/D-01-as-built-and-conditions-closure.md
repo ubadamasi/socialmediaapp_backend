@@ -129,7 +129,9 @@ examples; the service's own 1,197 tests passed; the deploy kits' tests passed (S
 line; each post's stored raw data holds only the service name and the request ID; every AI result records the service,
 the task, alias `bsa-ai-1` and its build); the service's log held metadata only; the AI evaluation through the service
 gave the same label as the 22 November 2026 baseline for 80 of 80 seed posts (the proposed fairness targets are still
-not met for ethnicity, state and party: B-05); the three repositories were scanned (C-03). Record:
+not met for ethnicity, state and party: B-05); the three repositories were scanned (C-03). A code review on 2 December 2026 then found 11 defects, all fixed (C-05
+§9.9); after the fixes 331 backend tests, the service's 1,234 tests and the deploy kits' tests (Sentinel's: 80 and
+133; the service's: 103) passed. Record:
 `compliance/evidence/verification/2026-12-02_beesoft-social-api.md`.
 
 \newpage

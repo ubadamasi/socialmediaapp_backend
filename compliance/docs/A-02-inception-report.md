@@ -261,7 +261,7 @@ staging). Nothing is deployed yet: staging still runs the earlier release.
   and social now filter (CL-48); bounded time budgets replace provider waits of up to 30 minutes, and articles without
   full text use their description (CL-49); deployment kit and scan changes (CL-50).
 - **Verification (1 and 2 December 2026, on a developer machine).** 322 back-end tests and 1,197 tests of the service
-  pass; directed and autonomous flows ran end to end through the service with live providers: 427 posts, none
+  pass (331 and 1,234 after the fixes of a code review on 2 December, C-05 §9.9); directed and autonomous flows ran end to end through the service with live providers: 427 posts, none
   beginning with an author line; the service's logs held metadata only; the AI evaluation gave the same label as the
   22 November baseline for all 80 seed posts (section 3.4); security scans covered three repositories (C-03). Record:
   `compliance/evidence/verification/2026-12-02_beesoft-social-api.md`.

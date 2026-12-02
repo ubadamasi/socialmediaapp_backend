@@ -7,7 +7,7 @@ date: 2026-12-02
 status: Draft for Desk Officer review
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "AI changes by model alias (in the platform, or of the production client's default in the BeeSoft Social API); changes to the service's providers or location need advance notice; release checklist with 322 back-end tests and scans of three repositories; access review and provider-terms review for the service; AI re-run monthly (B-05); open values stated as proposals or by owner instead of placeholders; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "AI changes by model alias (in the platform, or of the production client's default in the BeeSoft Social API); changes to the service's providers or location need advance notice; release checklist with 331 back-end tests and scans of three repositories; access review and provider-terms review for the service; AI re-run monthly (B-05); open values stated as proposals or by owner instead of placeholders; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # Purpose and scope
@@ -82,7 +82,7 @@ with dates.
 |:--|:--------------------------------------------------|:------------------------------------------------|:--------------------------|
 | 1 | Version fixed | Committed in both repositories and tagged `release-<version>` (D-08 §4); the bundle must not end in `-dirty` | Bundle name |
 | 2 | Release notes | Changes with their C-02 and change-request references; migrations; settings; known issues | Release notes |
-| 3 | Automated tests pass | `python manage.py test` (322 back-end tests at 2 December 2026, including the contract tests against the BeeSoft Social API's examples; C-05); the console's TypeScript check and production build | Test output (C-05 Test Report) |
+| 3 | Automated tests pass | `python manage.py test` (331 back-end tests at 2 December 2026, including the contract tests against the BeeSoft Social API's examples; C-05); the console's TypeScript check and production build | Test output (C-05 Test Report) |
 | 4 | Security scans | `bash compliance/tools/security-scan.sh` with the release's SBOMs and a DAST target: SAST (Bandit, Semgrep), dependency audits (pip-audit, npm audit), image scans (Grype), secrets scan (Gitleaks over the bundle), DAST (OWASP ZAP baseline and signed-in API scan) on a release-candidate stack, never on production. Since 2 December 2026 the script also scans the BeeSoft Social API's repository and image; the pack keeps its counts only (C-03) | `compliance/evidence/security/<date>/` (C-03 Secure Development Evidence) |
 | 5 | No open critical or high finding | Fixed. A scan finding with no fix available yet (typically a base-system package awaiting its distribution's patch) is assessed and accepted in writing by ITSA&G, with the date to check again (C-04 Software Bill of Materials Report); any other exception needs the Product Owner's written acceptance with a date. Critical and high findings from a VAPT cannot be accepted | Scan summary |
 | 6 | Migrations reviewed | Each release marked "rollback-safe" (only additions) or "needs restore" (D-12, *Rollback plan*) | Release notes |

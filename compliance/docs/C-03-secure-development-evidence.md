@@ -66,7 +66,10 @@ line-by-line review of the drafts against the code (the review found the defects
 14 in section 5; item 9 was found by code review during the AI evaluation, item 10 by the load test and item 13 by
 Gitleaks). The move to the BeeSoft Social API was checked by the scans of section 4.8 and by its local verification
 of 1 to 2 December 2026 (`compliance/evidence/verification/2026-12-02_beesoft-social-api.md`: 322 back-end tests,
-1,197 tests of the BeeSoft Social API, the deploy kits' tests, flows end to end, the service's logs). **From Month 2**:
+1,197 tests of the BeeSoft Social API, the deploy kits' tests, flows end to end, the service's logs), and by a code
+review of the move on 2 December 2026, which found 11 defects, five of them security-relevant (memory exhaustion of the
+service by one client key, unbounded schema nesting, unmetered schema text, the front door's site-file vetting, a
+readable validation stage); all are fixed and tested (C-05 §9.9; 331 back-end and 1,234 service tests pass after them). **From Month 2**:
 pull-request review by a second engineer for every change (security-relevant changes by a named security reviewer),
 branch protection in the NITDA-controlled repository and CI running the tests and these scans (B-03 P12). Reviews will
 be listed in this report from then on.

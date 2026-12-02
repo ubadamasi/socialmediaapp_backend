@@ -156,7 +156,7 @@ reaches 18.
   in writing to include it, with rules of its own: it serves Sentinel staging as well as NITDA production, and shares
   its server with other BeeSoft systems. The platform's use of it is in scope (row 9). BeeSoft provides the evidence for
   the service under C-03: its security scans of 2 December 2026 (counts in the pack; the raw results stay in its
-  repository and are available on request) and its automated tests (1,197 passed).
+  repository and are available on request) and its automated tests (1,234 passed).
 - **Third-party provider platforms**: the providers behind the BeeSoft Social API (C-08, P1 to P4), Resend, X,
   Instagram, Let's Encrypt, DiceBear, and the registries used at build time. Nothing is tested on their systems beyond
   the platform's normal calls. Testing them would breach their terms.
@@ -338,14 +338,14 @@ Social API (C-02 CL-42 to CL-50) was implemented and verified locally on 1-2 Dec
 | SAST: Bandit, Semgrep | C-03; `compliance/evidence/security/2026-11-22/`, `compliance/evidence/security/2026-12-02/` | Run on 22 November and 2 December 2026; findings and their review: see C-03 |
 | Dependency scans: pip-audit, npm audit | C-03 | The first scans found advisories against Django 6.0, Django REST framework 3.16.1 and the console's packages (see C-03). Fixed on 22 November 2026 by upgrading to Django 6.0.10, Django REST framework 3.18.3, Next.js 16.4.6, axios, zod and dependent packages. On 2 December 2026: pip-audit found no known vulnerability in the back end's 38 packages; npm audit found 1 critical in a transitive dependency of the console (`cross-spawn`), with a fix available, not yet applied. Re-scan of the release candidate: readiness item 2. |
 | Image scans (Grype over the SBOMs), secrets scan (Gitleaks), DAST (OWASP ZAP baseline and signed-in API scan) | C-03 | See C-03. On 2 December 2026 the api image was scanned again (no critical or high match in it has a fix) and Gitleaks found nothing in the shipped bundle; DAST and the other images were not re-run |
-| Automated tests | C-05 Test Report | 322 backend tests pass (2 December 2026); the console's TypeScript check was clean (22 November 2026) |
+| Automated tests | C-05 Test Report | 331 backend tests pass (2 December 2026); the console's TypeScript check was clean (22 November 2026) |
 | Two-step sign-in end to end, through the front door | D-05 | 17 of 17 checks passed |
 | Audit trail: database refuses update, delete and truncate | D-05 | Implemented and verified |
 | Audit trail hash chain | D-05 | Implemented: seals every 10 minutes, `verify_audit_chain` |
 | Backup encryption and restore test | D-12 | Implemented and verified: restore passed with the key, refused without it |
 | SBOMs (CycloneDX, six images) | C-04; D-09 Final SBOM | Produced by every deploy |
 | Performance and load | D-03 | See D-03 |
-| BeeSoft Social API (out of the tester's scope unless BeeSoft agrees) | C-03 (counts only); the service's own repository | Scanned on 2 December 2026 (SAST, dependency, image and secrets scans; SBOM); 1,197 automated tests pass; raw results available from BeeSoft on request |
+| BeeSoft Social API (out of the tester's scope unless BeeSoft agrees) | C-03 (counts only); the service's own repository | Scanned on 2 December 2026 (SAST, dependency, image and secrets scans; SBOM); 1,234 automated tests pass; raw results available from BeeSoft on request |
 
 # Readiness
 
@@ -359,7 +359,7 @@ item 11 is done except for the Deep Trace preview (KD-01), on which BeeSoft and 
 |:--|:--------------------------------------------------------------------|:--------------|:-------------------|
 | 1 | Release candidate fixed: committed in both repositories; bundle without `-dirty`; its version recorded | Open | BeeSoft |
 | 2 | Security scans re-run on the release candidate (C-03) with no open critical or high finding, or each accepted in writing | Open. The scans of 2 December 2026 found 1 critical in a transitive dependency of the console (`cross-spawn`), with a fix available, not yet applied; none critical or high from the back end's code, dependency and secrets scans; the image findings without a fix await ITSA&G's written acceptance (C-04); DAST last run on 22-23 November 2026. Repeat on the candidate | BeeSoft, ITSA&G |
-| 3 | Automated tests pass on the release candidate | Done for the current code (322 tests, 2 December 2026); repeat on the candidate | BeeSoft |
+| 3 | Automated tests pass on the release candidate | Done for the current code (331 tests, 2 December 2026); repeat on the candidate | BeeSoft |
 | 4 | Class, scope and tester agreed by ITSA&G | Open | Desk Officer, ITSA&G |
 | 5 | Authorisation signed | Open | NITDA, BeeSoft |
 | 6 | Environment ready: release candidate installed by the kit; TLS mode set; backups encrypted | Open | NITDA ITD, BeeSoft |
