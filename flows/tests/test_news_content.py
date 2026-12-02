@@ -53,7 +53,7 @@ class NullContentTests(TestCase):
         context = self.run_step(news_ingestion, self.context(config={"news_categories": ["politics"],
                                                                      "country": "NG"}))
         self.assertEqual(self.fake.bodies, [("/v1/news/latest", {"country": "ng", "category": "politics",
-                                                                 "limit": 50})])
+                                                                 "limit": 10})])  # one provider page
         self.assertEqual(context.news_articles[0]["content"], "")
         self.assertEqual(context.news_articles[0]["description"], DESCRIPTION)
         self.assertEqual(NewsArticle.objects.get().content, "")

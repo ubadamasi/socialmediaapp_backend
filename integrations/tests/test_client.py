@@ -1,4 +1,7 @@
-"""The BeeSoft Social API client: headers, error mapping, edge-only retries, timeouts, and no leaks of key or text."""
+"""
+The BeeSoft Social API client: headers, error mapping, retries (front door and the service's short refusals only),
+timeouts, and no leaks of key or text.
+"""
 import os
 import re
 from unittest import mock
@@ -19,7 +22,8 @@ from integrations.exceptions import (
     ServiceTimeoutError,
     ServiceUnavailableError,
 )
-from integrations.testing import TEST_SETTINGS, contract_example, fake_social_api, json_response, sent_json
+from integrations.testing import TEST_SETTINGS, contract_example, error_response, fake_social_api, json_response, \
+    sent_json
 
 KEY = TEST_SETTINGS.api_key
 # The exception each contract error code becomes.
@@ -142,9 +146,13 @@ class ErrorMappingTests(SimpleTestCase):
                 self.assertIn(meta["code"], str(error))
                 self.assertIn(error.request_id, str(error))
                 self.assertTrue(str(error).startswith("BeeSoft Social API"))
-                # An answer carrying the envelope is never retried.
-                self.assertEqual(len(rec.requests), 1)
-                self.assertEqual(rec.sleeps, [])
+                # An answer carrying the envelope is not retried, unless it is one of the service's short refusals.
+                if (meta["code"], example["error"]["reason"]) in social_api.SHORT_REFUSALS:
+                    self.assertEqual(len(rec.requests), 3)
+                    self.assertEqual(rec.sleeps, [7.0, 10.0])
+                else:
+                    self.assertEqual(len(rec.requests), 1)
+                    self.assertEqual(rec.sleeps, [])
                 if isinstance(error, RateLimitError):
                     self.assertEqual(error.retry_after, 7)
 
@@ -271,7 +279,10 @@ class RetryTests(SimpleTestCase):
         self.assertEqual(rec.sleeps, [5.0])
 
     def test_a_status_check_is_not_retried(self):
-        for answer in (httpx.ConnectError("refused"), edge_page(502)):
+        def busy(request):
+            return error_response("upstream_unavailable", 503, request, reason="busy", retry_after=5)
+
+        for answer in (httpx.ConnectError("refused"), edge_page(502), busy):
             with self.subTest(answer):
                 rec = Recorder(answer, {"ok": True})
                 with self.assertRaises(ServiceUnavailableError):
@@ -302,6 +313,71 @@ class RetryTests(SimpleTestCase):
             rec.client().post("/v1/social/search", {}, capability="social")
         self.assertEqual(len(rec.requests), 1)
         self.assertEqual(rec.sleeps, [])
+
+    def test_the_services_short_refusals_are_retried(self):
+        # Every AI slot taken (busy), or this client over its rate (client_quota): the service refused before calling
+        # any upstream and asks to come back shortly, so the call waits max(Retry-After, the delay) and is sent again.
+        for code, status, reason, retry_after in (("upstream_unavailable", 503, "busy", 5),
+                                                  ("rate_limited", 429, "client_quota", 6)):
+            with self.subTest(reason):
+                rec = Recorder(lambda request, c=code, s=status, r=reason, a=retry_after: error_response(
+                    c, s, request, reason=r, retry_after=a), {"ok": True})
+                with self.assertLogs("sentinel.integrations.social_api", "WARNING") as logs:
+                    result = rec.client().post("/v1/ai/generate", {"task": "sentiment"}, capability="ai")
+                self.assertEqual(result.data, {"ok": True})
+                self.assertEqual(rec.sleeps, [float(max(retry_after, 5))])
+                self.assertEqual(len(rec.requests), 2)
+                self.assertEqual(rec.requests[0].headers["X-Request-ID"], rec.requests[1].headers["X-Request-ID"])
+                self.assertEqual(rec.requests[0].content, rec.requests[1].content)
+                self.assertIn(f"{code}/{reason}", "\n".join(logs.output))
+
+    def test_short_refusals_give_up_after_three_attempts(self):
+        # The wait is the larger of the service's Retry-After (header first, then the envelope) and the usual delay.
+        cases = [
+            ("upstream_unavailable", 503, "busy", 5, {}, ServiceUnavailableError, [5.0, 10.0]),
+            ("rate_limited", 429, "client_quota", 12, {}, RateLimitError, [12.0, 12.0]),
+            ("rate_limited", 429, "client_quota", None, {"Retry-After": "3"}, RateLimitError, [5.0, 10.0]),
+            ("rate_limited", 429, "client_quota", 2, {"Retry-After": "30"}, RateLimitError, [30.0, 30.0]),
+            ("upstream_unavailable", 503, "busy", 0, {}, ServiceUnavailableError, [5.0, 10.0]),
+        ]
+        for code, status, reason, retry_after, headers, expected, sleeps in cases:
+            with self.subTest(reason=reason, retry_after=retry_after, headers=headers):
+                def refuse(request, c=code, s=status, r=reason, a=retry_after, h=headers):
+                    answer = error_response(c, s, request, reason=r, retry_after=a)
+                    answer.headers.update(h)
+                    return answer
+                rec = Recorder(refuse)
+                with self.assertRaises(expected) as caught:
+                    rec.client().post("/v1/ai/generate", {"task": "sentiment"}, capability="ai")
+                self.assertEqual(rec.sleeps, sleeps)
+                self.assertEqual(len(rec.requests), 3)
+                self.assertEqual((caught.exception.code, caught.exception.reason), (code, reason))
+
+    def test_other_refusals_and_long_waits_are_not_retried(self):
+        cases = [
+            ("rate_limited", 429, "daily_quota", 5),  # today's quota: never, however short the wait
+            ("upstream_rate_limited", 429, "quota_exhausted", 5),  # the provider's own limit
+            ("upstream_rate_limited", 429, "client_quota", 5),  # a known reason under another code
+            ("upstream_unavailable", 503, "unreachable", 5),
+            ("upstream_unavailable", 503, "not_configured", 5),
+            ("rate_limited", 429, None, 5),
+            ("upstream_unavailable", 503, "busy", 31),  # longer than MAX_REFUSAL_WAIT
+            ("rate_limited", 429, "client_quota", 120),
+            ("upstream_unavailable", 503, "busy", None),  # no Retry-After at all
+        ]
+        for code, status, reason, retry_after in cases:
+            with self.subTest(code=code, reason=reason, retry_after=retry_after):
+                rec = Recorder(lambda request, c=code, s=status, r=reason, a=retry_after: error_response(
+                    c, s, request, reason=r, retry_after=a), {"ok": True})
+                with self.assertRaises(IntegrationError):
+                    rec.client().post("/v1/ai/generate", {"task": "sentiment"}, capability="ai")
+                self.assertEqual((len(rec.requests), rec.sleeps), (1, []))
+        # An unhashable reason is not one of them either.
+        body = {"error": {"code": "rate_limited", "reason": ["client_quota"], "retry_after": 5, "message": "x"}}
+        rec = Recorder(lambda request: json_response(body, 429, request), {"ok": True})
+        with self.assertRaises(RateLimitError):
+            rec.client().post("/v1/ai/generate", {"task": "sentiment"}, capability="ai")
+        self.assertEqual((len(rec.requests), rec.sleeps), (1, []))
 
     def test_a_front_door_500_is_not_retried(self):
         rec = Recorder(edge_page(500))

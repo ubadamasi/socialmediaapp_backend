@@ -29,7 +29,11 @@ LEGACY_CATEGORIES = {
     "science": "technology",
 }
 DEFAULT_COUNTRY = "ng"
-MIN_LIMIT, MAX_LIMIT = 1, 100
+MIN_LIMIT, MAX_LIMIT = 1, 100  # the contract's bounds on limit
+# Sentinel asks for at most this many articles per request, as it did before the move to the service: one page of the
+# service's news provider. The service fetches a larger limit page by page (10 articles each) and every page is billed
+# to the account all of the service's clients share, while its per-client quotas count requests, not pages.
+MAX_ARTICLES_PER_REQUEST = 10
 # The contract's bounds on news/latest keywords and the news/search query.
 MAX_KEYWORDS, MAX_KEYWORD_CHARS = 10, 100
 MAX_QUERY_CHARS = 512
@@ -64,7 +68,7 @@ def clamp_limit(value: Any, default: int = 50) -> int:
 
 
 class NewsService(NewsProviderInterface):
-    """NewsProviderInterface over the BeeSoft Social API."""
+    """NewsProviderInterface over the BeeSoft Social API. Each request asks for at most MAX_ARTICLES_PER_REQUEST."""
 
     capability = "news"
 
@@ -79,7 +83,7 @@ class NewsService(NewsProviderInterface):
         Latest news for a country (empty: Nigeria), optionally one category and keywords (any of them; the first
         MAX_KEYWORDS distinct ones are sent, and one longer than MAX_KEYWORD_CHARS is refused).
         """
-        body = {"country": normalise_country(country), "limit": clamp_limit(page_size)}
+        body = {"country": normalise_country(country), "limit": min(clamp_limit(page_size), MAX_ARTICLES_PER_REQUEST)}
         if category:
             body["category"] = self._category(category)
         terms = list(dict.fromkeys(str(k).strip() for k in keywords or [] if str(k or "").strip()))
@@ -110,7 +114,7 @@ class NewsService(NewsProviderInterface):
             raise not_sent(self.capability, "the query is empty")
         if len(query) > MAX_QUERY_CHARS:
             raise not_sent(self.capability, f"the query is longer than {MAX_QUERY_CHARS} characters")
-        body = {"query": query, "limit": clamp_limit(page_size)}
+        body = {"query": query, "limit": min(clamp_limit(page_size), MAX_ARTICLES_PER_REQUEST)}
         country = normalise_country(country, default=None)
         if country:
             body["country"] = country

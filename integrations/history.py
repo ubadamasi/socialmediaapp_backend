@@ -12,7 +12,9 @@ errors      Error text that names a former external service (matched by the term
             wrappers ("Step <name> failed: ", then the steps' "Failed to initialize ...: ", "Signal discovery failed: ",
             "AI discovery failed, using fallback. Error: ", "Narrative analysis failed: ", "Failed for category|keyword
             X: " and the like); everything after them, the former service's own text included (its hosts, URLs and
-            error JSON, whether or not they contain a term), becomes "external service error (detail removed)". A task
+            error JSON, whether or not they contain a term), becomes "external service error (detail removed)". A
+            failed analysis's summary repeats the start of its error, cut short (narratives: 200 characters), so it
+            goes the same way whenever the error mentions a term, even where the cut left no term in it. A task
             result that mentions a term is blanked.
 provenance  Analysis results whose raw_result["ai"] has the old {"provider", "model", "task"} shape get the current
             one: {"service": "beesoft-social-api", "task", "model": <alias from the models map, else "legacy-pre-bsa">,
@@ -26,12 +28,17 @@ categories  News categories stored in an earlier vocabulary (news_articles.categ
 
 The terms and the models map are files kept in the BeeSoft Social API's repository (ops/), so Sentinel's code names
 no former service; the categories map defaults to Sentinel's own. Nothing old is reported: the output gives counts,
-record ids and the new values (which keep no text of a former service), and the audit event (on apply) counts only.
---apply refuses to start unless the audit event can be written.
+record ids and the new values (which keep no text of a former service), and the audit events (on apply) record
+counts and settings only. --apply records an audit event (data.integration_history_scrub.started) before its first
+write and refuses to start unless it can; when the run ends it records data.integration_history_scrub (with the
+started event's id): SUCCESS with the counts, or FAILURE with the counts of the batches written before it stopped (on
+any exception, Ctrl-C included). A run ended without an exception (SIGTERM, SIGKILL) leaves the started event alone in
+the audit trail.
 
-Rows are read in primary-key order, batch_size at a time, and each batch is written in its own transaction. A
-rewritten row no longer matches, so a second run finds nothing to change and an interrupted run can simply be repeated.
-Text columns are written with bulk_update and payloads with update(), so updated_at keeps its value.
+Rows are read in primary-key order, batch_size at a time, and each batch is written in its own transaction; a batch
+whose transaction is rolled back is not counted. A rewritten row no longer matches, so a second run finds nothing to
+change and an interrupted run can simply be repeated. Text columns are written with bulk_update and payloads with
+update(), so updated_at keeps its value.
 """
 import base64
 import binascii
@@ -64,6 +71,7 @@ SAMPLES = 3
 SAMPLE_LENGTH = 160
 PROGRESS_EVERY = 20  # batches
 AUDIT_ACTION = "data.integration_history_scrub"
+AUDIT_STARTED_ACTION = f"{AUDIT_ACTION}.started"
 AUDIT_TARGET = "integration_history"
 DEFAULT_ACTOR = "(command)"
 
@@ -180,8 +188,10 @@ class TextScrubber:
         Unchanged without a term. Otherwise only Sentinel's own leading wrappers are kept and the rest becomes REDACTED:
         a former service's error text names it in more ways than a terms file can list (hosts, URLs, error types).
         """
-        if not self.mentions(text):
-            return text
+        return self.redact(text) if self.mentions(text) else text
+
+    def redact(self, text: str) -> str:
+        """Only Sentinel's own leading wrappers of the text, then REDACTED (REDACTED alone if they mention a term)."""
         prefix = _KEPT_PREFIX_RE.match(text).group(0)
         return REDACTED if self.mentions(prefix) else prefix + REDACTED
 
@@ -286,6 +296,15 @@ class ScrubResult:
     def unmapped(self) -> dict:
         return {entry.label: entry.unmapped for entry in self.columns if entry.unmapped}
 
+    def checkpoint(self) -> list:
+        """The counts as they are, for restore() to bring back when a batch's transaction is rolled back."""
+        return [(entry, entry.changed, entry.unmapped, list(entry.samples)) for entry in self.columns]
+
+    @staticmethod
+    def restore(checkpoint: list):
+        for entry, changed, unmapped, samples in checkpoint:
+            entry.changed, entry.unmapped, entry.samples = changed, unmapped, samples
+
     @property
     def total(self) -> int:
         return sum(entry.changed for entry in self.columns)
@@ -334,22 +353,27 @@ class HistoryScrub:
 
     def _batches(self, queryset, fields: Iterable[str], handle: Callable[[list], None], label: str):
         """Hand handle() the matching rows, batch_size at a time in primary-key order, each batch in a transaction
-        (with its rows locked) when applying."""
+        (with its rows locked) when applying. A batch that fails is not counted: its transaction is rolled back."""
         pk_name = queryset.model._meta.pk.name
         fields = [pk_name, *fields]
         last = None
         batches = 0
         while True:
-            with transaction.atomic() if self.apply else nullcontext():
-                page = queryset.order_by(pk_name)
-                if last is not None:
-                    page = page.filter(pk__gt=last)
-                if self.apply:
-                    page = page.select_for_update()
-                rows = list(page.only(*fields)[:self.batch_size])
-                if not rows:
-                    return
-                handle(rows)
+            checkpoint = self.result.checkpoint()
+            try:
+                with transaction.atomic() if self.apply else nullcontext():
+                    page = queryset.order_by(pk_name)
+                    if last is not None:
+                        page = page.filter(pk__gt=last)
+                    if self.apply:
+                        page = page.select_for_update()
+                    rows = list(page.only(*fields)[:self.batch_size])
+                    if not rows:
+                        return
+                    handle(rows)
+            except BaseException:
+                self.result.restore(checkpoint)
+                raise
             last = rows[-1].pk
             batches += 1
             if batches % PROGRESS_EVERY == 0:
@@ -405,14 +429,21 @@ class HistoryScrub:
             changed = []
             for row in rows:
                 touched = False
-                new_summary = self.scrubber.scrub(row.summary)
+                raw = row.raw_result
+                old_error = raw.get("error") if isinstance(raw, dict) else None
+                # A failure summary repeats the start of the error, cut short, so it can keep the former service's
+                # text without reaching a term: it goes whenever the error mentions one (or a past run removed it).
+                error_hit = self.scrubber.mentions(old_error) or str(old_error or "").endswith(REDACTED)
+                if error_hit and isinstance(row.summary, str) and row.summary.startswith(_FAILURE_SUMMARY_PREFIXES):
+                    new_summary = self.scrubber.redact(row.summary)
+                else:
+                    new_summary = self.scrubber.scrub(row.summary)
                 if new_summary != row.summary:
                     row.summary = new_summary
                     summary.add(row.pk, new_summary)
                     touched = True
-                raw = row.raw_result
-                new_error = self.scrubber.scrub(raw.get("error")) if isinstance(raw, dict) else None
-                if isinstance(raw, dict) and new_error != raw.get("error"):
+                new_error = self.scrubber.scrub(old_error) if isinstance(raw, dict) else None
+                if isinstance(raw, dict) and new_error != old_error:
                     row.raw_result = {**raw, "error": new_error}
                     error.add(row.pk, new_error)
                     touched = True
@@ -585,13 +616,13 @@ def _actor(requested_by: str):
     return get_user_model().objects.filter(email__iexact=requested_by).first()
 
 
-def audit_details(scrub: HistoryScrub, **extra) -> dict:
-    """What the audit event records: counts and settings only, never a term, a model name or old text."""
+def audit_details(scrub: HistoryScrub, *, with_counts: bool = True, **extra) -> dict:
+    """What the audit events record: counts and settings only, never a term, a model name or old text."""
+    counts = {"counts": scrub.result.counts(), "unmapped": scrub.result.unmapped(),
+              "skipped": scrub.result.skipped} if with_counts else {}
     return {
         "kinds": scrub.kinds,
-        "counts": scrub.result.counts(),
-        "unmapped": scrub.result.unmapped(),
-        "skipped": scrub.result.skipped,
+        **counts,
         "batch_size": scrub.batch_size,
         "terms": scrub.terms,
         "models_map_entries": len(scrub.model_map or {}),
@@ -612,29 +643,37 @@ def check_audit_ready() -> None:
 
 def run_scrub(scrub: HistoryScrub, *, requested_by: str = "", categories_source: str = "built-in") -> ScrubResult:
     """
-    Run the scrub; when it applies, record one audit event (FAILURE, with the counts so far, if it fails).
-    Applying refuses to start (AuditUnavailableError) when no audit event could be written; the result's
-    audit_recorded says whether the event was written in the end.
+    Run the scrub. When it applies, record an audit event (AUDIT_STARTED_ACTION) before anything is written, and
+    refuse to start (AuditUnavailableError) when it cannot be written; then one event at the end: SUCCESS with the
+    counts, or FAILURE with the counts of the batches written so far when the run stops on any exception (Ctrl-C
+    included), which is raised again. The result's audit_recorded says whether the final event was written.
     """
     from audit.models import AuditEvent
     from audit.services import record
 
-    if scrub.apply:
-        check_audit_ready()
+    if not scrub.apply:
+        return scrub.run()
+    check_audit_ready()
+    actor = _actor(requested_by)
+
+    def audit(action, outcome, details):
+        return record(action, outcome=outcome, actor=actor, actor_email=requested_by or DEFAULT_ACTOR,
+                      target_type=AUDIT_TARGET, details=details)
+
+    started = audit(AUDIT_STARTED_ACTION, AuditEvent.Outcome.SUCCESS,
+                    audit_details(scrub, with_counts=False, categories_map=categories_source))
+    if started is None:
+        raise AuditUnavailableError("the audit trail cannot be written (the event for the start of the run could not "
+                                    "be recorded; see the log); nothing was changed")
+    run = {"categories_map": categories_source, "started_event": str(started.pk)}
     try:
         result = scrub.run()
-    except Exception as exc:
-        if scrub.apply:
-            record(AUDIT_ACTION, outcome=AuditEvent.Outcome.FAILURE, actor=_actor(requested_by),
-                   actor_email=requested_by or DEFAULT_ACTOR, target_type=AUDIT_TARGET,
-                   details=audit_details(scrub, categories_map=categories_source, error=type(exc).__name__))
+    except BaseException as exc:  # Ctrl-C too: the batches written before it stay written, so they are recorded
+        audit(AUDIT_ACTION, AuditEvent.Outcome.FAILURE, audit_details(scrub, **run, error=type(exc).__name__))
         raise
-    if scrub.apply:
-        event = record(AUDIT_ACTION, outcome=AuditEvent.Outcome.SUCCESS, actor=_actor(requested_by),
-                       actor_email=requested_by or DEFAULT_ACTOR, target_type=AUDIT_TARGET,
-                       details=audit_details(scrub, categories_map=categories_source))
-        result.audit_recorded = event is not None
-        logger.info("integration history scrub applied: %s value(s) changed", result.total)
-        if event is None:
-            logger.error("integration history scrub applied but its audit event could not be recorded")
+    event = audit(AUDIT_ACTION, AuditEvent.Outcome.SUCCESS, audit_details(scrub, **run))
+    result.audit_recorded = event is not None
+    logger.info("integration history scrub applied: %s value(s) changed", result.total)
+    if event is None:
+        logger.error("integration history scrub applied but its audit event could not be recorded")
     return result

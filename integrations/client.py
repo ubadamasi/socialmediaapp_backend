@@ -8,9 +8,12 @@ integrations/tests/contract/ and the tests parse them.
 - Every call sends `Authorization: Bearer <key>`, a fresh `X-Request-ID` and `User-Agent: project-sentinel/<version>`.
 - Errors are mapped by the envelope's `code` first, then by HTTP status, into integrations.exceptions. str(e) is built
   here from a fixed, neutral vocabulary; the service's own text goes only to e.detail and the log.
-- Only failures that never reached the service are retried: connection errors, and 502/503/504 answered by the front
-  door (no service error envelope), after 5 s and then 10 s. An answer carrying the service's envelope is never
-  retried: the service already retries its upstreams within its own deadline.
+- Retried, after 5 s and then 10 s: failures that never reached the service (connection errors, and 502/503/504
+  answered by the front door, with no service error envelope), and the service's own short refusals, which it gives
+  before calling any upstream: 503 upstream_unavailable/busy (every AI slot taken) and 429 rate_limited/client_quota
+  (this client's rate), when their Retry-After is at most 30 s; those wait max(Retry-After, the delay). Any other
+  answer carrying the service's envelope is never retried (daily_quota and upstream_rate_limited included): the
+  service already retries its upstreams within its own deadline.
 - Request bodies, responses and the key are never logged.
 """
 import json
@@ -49,8 +52,11 @@ DEFAULT_AI_TIMEOUT = 330.0
 DEFAULT_SCRAPING_TIMEOUT = 210.0
 STATUS_TIMEOUT = 5.0
 CONNECT_TIMEOUT = 5.0
-RETRY_DELAYS = (5.0, 10.0)  # waits before the 2nd and 3rd attempt of a call that never reached the service
+RETRY_DELAYS = (5.0, 10.0)  # waits before the 2nd and 3rd attempt of a retried call
 DEFAULT_RETRY_AFTER = 60
+# The service's own short refusals, (code, reason), answered before it calls any upstream: retrying them is safe.
+SHORT_REFUSALS = frozenset({("upstream_unavailable", "busy"), ("rate_limited", "client_quota")})
+MAX_REFUSAL_WAIT = 30  # seconds; a refusal asking for a longer wait (or naming none) is passed on at once
 
 CAPABILITIES = ("news", "social", "ai", "scraping")
 
@@ -247,6 +253,11 @@ class SocialApiClient:
                     continue
                 raise self._edge_error(method, path, capability, response.status_code, rid, attempts)
             if response.status_code >= 400:
+                wait = _short_refusal_wait(response, envelope)
+                if wait is not None and attempt < attempts:
+                    self._retry_wait(method, path, attempt, f"HTTP {response.status_code} {envelope['code']}/"
+                                     f"{envelope['reason']} (retry after {wait} s)", at_least=wait)
+                    continue
                 raise self._service_error(method, path, capability, response, envelope, rid)
             if not 200 <= response.status_code < 300:
                 raise self._unreadable(method, path, capability, response.status_code, rid, "unexpected status")
@@ -265,8 +276,8 @@ class SocialApiClient:
     # Errors
     # ------------------------------------------------------------------ #
 
-    def _retry_wait(self, method: str, path: str, attempt: int, why: str) -> None:
-        delay = RETRY_DELAYS[attempt - 1]
+    def _retry_wait(self, method: str, path: str, attempt: int, why: str, at_least: float = 0) -> None:
+        delay = max(float(at_least), RETRY_DELAYS[attempt - 1])
         logger.warning("%s %s: %s; retrying in %g s (attempt %d)", method, path, why, delay, attempt + 1)
         self._sleep(delay)
 
@@ -374,6 +385,18 @@ def _error_envelope(response: httpx.Response) -> Optional[dict]:
 def _echoed_request_id(response: httpx.Response, sent: str) -> str:
     echoed = response.headers.get("X-Request-ID", "")
     return echoed if _REQUEST_ID_RE.fullmatch(echoed) else sent
+
+
+def _short_refusal_wait(response: httpx.Response, envelope: Optional[dict]) -> Optional[int]:
+    """
+    The seconds the service asks to wait before retrying one of its short refusals (SHORT_REFUSALS), or None when the
+    answer is not one, or asks for more than MAX_REFUSAL_WAIT (no Retry-After counts as DEFAULT_RETRY_AFTER).
+    """
+    reason = envelope.get("reason") if envelope else None
+    if not isinstance(reason, str) or (envelope["code"], reason) not in SHORT_REFUSALS:
+        return None
+    retry_after = _retry_after(response, envelope)
+    return retry_after if retry_after <= MAX_REFUSAL_WAIT else None
 
 
 def _retry_after(response: httpx.Response, error: dict) -> int:

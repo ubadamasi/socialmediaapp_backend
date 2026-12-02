@@ -20,12 +20,14 @@ from django.utils import timezone
 from django_q.models import Task
 
 from analysis.models import AnalysisResult
+from audit import services as audit_services
 from audit.models import AuditEvent
 from enrichment.models import EnrichmentResult
 from flows.models import FlowExecution, FlowSchedule
 from integrations import history
 from integrations.history import (
     AUDIT_ACTION,
+    AUDIT_STARTED_ACTION,
     REDACTED,
     HistoryScrub,
     ScrubInputError,
@@ -58,6 +60,11 @@ QUOTA_ERROR = ("Step narrative_analysis failed: Narrative analysis failed: Faile
                "[{'@type': 'type.vendorapis.example/vendor.rpc.QuotaFailure', 'violations': [{'quotaId': "
                "'RequestsPerDayPerProject-FreeTier'}]}, {'links': [{'url': 'https://usage.vendor.example/rate'}]}]}}")
 RESIDUE = ("vendorapis", "QuotaFailure", "FreeTier", "usage.vendor", "RESOURCE_EXHAUSTED", "429")
+# A narrative failure as the flow stores it: the summary holds the error cut at 200 characters, here before the term.
+NARRATIVE_ERROR = ("Failed to analyze narratives: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You "
+                   "exceeded your current quota, please check your plan and billing details. For more information on "
+                   "this error, head to: https://ai.acme-ai.example/docs/rate-limits.'}}")
+NARRATIVE_SUMMARY_AFTER = f"Narrative analysis failed: Failed to analyze narratives: {REDACTED}"
 
 
 class TextScrubberTests(SimpleTestCase):
@@ -256,7 +263,7 @@ class ScrubCommandTests(TestCase):
         before = self.snapshot()
         out = self.scrub()
         self.assertEqual(self.snapshot(), before)
-        self.assertFalse(AuditEvent.objects.filter(action=AUDIT_ACTION).exists())
+        self.assertFalse(AuditEvent.objects.filter(action__startswith=AUDIT_ACTION).exists())
         self.assertIn("dry run", out)
         self.assertRegex(out, r"flow_executions\.error_message\s+1 to change")
         self.assertRegex(out, r"listening_sessions\.error_message\s+2 to change")
@@ -311,6 +318,35 @@ class ScrubCommandTests(TestCase):
         self.assertEqual(self.report.content["narratives"]["summary"], "Posts welcomed the acme-ai launch.")
         self.assertEqual(self.report.content["posts"], [{"content": "I love acme social"}])
         self.assertEqual(self.failed_report.error_message, REDACTED)
+
+    def test_a_failure_summary_cut_short_goes_with_its_error(self):
+        def narrative_failure(error, summary=None):
+            return AnalysisResult.objects.create(
+                analysis_type="narrative", listening_session=self.session,
+                summary=summary or f"Narrative analysis failed: {error[:200]}", raw_result={"error": error})
+
+        self.assertGreater(NARRATIVE_ERROR.find("acme-ai"), 200)
+        cut_before = narrative_failure(NARRATIVE_ERROR)
+        self.assertFalse(TextScrubber(parse_terms(TERMS)).mentions(cut_before.summary))
+        pad = "x" * (200 - len("Failed to analyze narratives: ") - 4)
+        cut_inside = narrative_failure(f"Failed to analyze narratives: {pad}acme-ai is down: 503 UNAVAILABLE")
+        self.assertTrue(cut_inside.summary.endswith("acme"))
+        # Applied by an earlier version: the error already scrubbed, the summary left as it was.
+        applied_before = narrative_failure(f"Failed to analyze narratives: {REDACTED}",
+                                           summary=f"Narrative analysis failed: {NARRATIVE_ERROR[:200]}")
+        no_term = narrative_failure("Failed to analyze narratives: 503 UNAVAILABLE, try again later")
+
+        self.assertRegex(self.scrub(only=["errors"]), r"analysis_results\.summary\s+4 to change")
+        self.scrub(apply=True, only=["errors"])
+        self.refresh(cut_before, cut_inside, applied_before, no_term)
+        for row in (cut_before, cut_inside, applied_before):
+            self.assertEqual(row.summary, NARRATIVE_SUMMARY_AFTER)
+            self.assertEqual(row.raw_result["error"], f"Failed to analyze narratives: {REDACTED}")
+            for residue in ("RESOURCE_EXHAUSTED", "quota", "429", "acme", "x" * 20):
+                self.assertNotIn(residue, row.summary)
+        self.assertEqual(no_term.summary, "Narrative analysis failed: Failed to analyze narratives: 503 UNAVAILABLE, "
+                                          "try again later")
+        self.assertIn("Dry run: 0 value(s) would change", self.scrub(only=["errors"]))
 
     def test_task_results_that_mention_a_term_are_blanked(self):
         self.scrub(apply=True)
@@ -394,19 +430,39 @@ class ScrubCommandTests(TestCase):
         self.assertFalse(ListeningSession.objects.filter(error_message=KEY_ERROR).exists())
         self.assertTrue(any("batches of 2" in m for m in messages))
 
-    def test_apply_records_one_audit_event_with_counts_and_no_terms(self):
+    def test_apply_records_a_started_and_a_final_audit_event_with_counts_and_no_terms(self):
         self.scrub(apply=True, requested_by="ops@example.org")
+        started = AuditEvent.objects.get(action=AUDIT_STARTED_ACTION)
         event = AuditEvent.objects.get(action=AUDIT_ACTION)
-        self.assertEqual(event.outcome, AuditEvent.Outcome.SUCCESS)
-        self.assertEqual(event.actor_email, "ops@example.org")
-        self.assertEqual(event.target_type, "integration_history")
+        for recorded in (started, event):
+            self.assertEqual(recorded.outcome, AuditEvent.Outcome.SUCCESS)
+            self.assertEqual(recorded.actor_email, "ops@example.org")
+            self.assertEqual(recorded.target_type, "integration_history")
+            self.assertEqual(recorded.details["terms"], 4)
+            self.assertEqual(recorded.details["batch_size"], 1000)
+            self.assertEqual(recorded.details["categories_map"], "file")
+            for word in SECRET_WORDS:
+                self.assertNotIn(word, json.dumps(recorded.details).lower())
+        self.assertNotIn("counts", started.details)
+        self.assertLessEqual(started.occurred_at, event.occurred_at)
+        self.assertEqual(event.details["started_event"], str(started.pk))
         self.assertEqual(event.details["counts"]["errors"]["flow_executions.error_message"], 1)
         self.assertEqual(event.details["counts"]["payloads"]["social_posts.raw_data"], 1)
-        self.assertEqual(event.details["terms"], 4)
-        self.assertEqual(event.details["batch_size"], 1000)
-        recorded = json.dumps(event.details).lower()
-        for word in SECRET_WORDS:
-            self.assertNotIn(word, recorded)
+
+    def test_the_started_event_is_recorded_before_the_first_write(self):
+        # So a run killed outright (SIGTERM, SIGKILL), with no exception to record, still leaves it.
+        seen = []
+        real_run = HistoryScrub.run
+
+        def run(scrub):
+            seen.append(list(AuditEvent.objects.filter(action__startswith=AUDIT_ACTION).values_list("action",
+                                                                                                  flat=True)))
+            return real_run(scrub)
+
+        with mock.patch.object(HistoryScrub, "run", run):
+            self.scrub(apply=True)
+        self.assertEqual(seen, [[AUDIT_STARTED_ACTION]])
+        self.assertTrue(AuditEvent.objects.filter(action=AUDIT_ACTION).exists())
 
     def test_a_failure_is_audited_and_raised(self):
         with mock.patch.object(HistoryScrub, "_payloads", side_effect=RuntimeError("disk full")):
@@ -417,6 +473,49 @@ class ScrubCommandTests(TestCase):
         self.assertEqual(event.actor_email, "(command)")
         self.assertEqual(event.details["error"], "RuntimeError")
         self.assertEqual(event.details["counts"]["errors"]["flow_executions.error_message"], 1)  # done before it
+        self.assertEqual(event.details["started_event"], str(AuditEvent.objects.get(action=AUDIT_STARTED_ACTION).pk))
+
+    def test_an_interrupted_apply_is_audited_and_raised(self):
+        # Ctrl-C (KeyboardInterrupt is no Exception) after the errors were written, during the payloads.
+        with mock.patch.object(HistoryScrub, "_payloads", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.scrub(apply=True, requested_by="ops@example.org")
+        self.execution.refresh_from_db()
+        self.assertEqual(self.execution.error_message, KEY_ERROR_AFTER)  # written before the interruption
+        started = AuditEvent.objects.get(action=AUDIT_STARTED_ACTION)
+        event = AuditEvent.objects.get(action=AUDIT_ACTION)
+        self.assertEqual(event.outcome, AuditEvent.Outcome.FAILURE)
+        self.assertEqual(event.actor_email, "ops@example.org")
+        self.assertEqual(event.details["error"], "KeyboardInterrupt")
+        self.assertEqual(event.details["started_event"], str(started.pk))
+        self.assertEqual(event.details["counts"]["errors"]["flow_executions.error_message"], 1)
+        self.assertEqual(event.details["counts"]["errors"]["listening_sessions.error_message"], 2)
+
+    def test_a_batch_rolled_back_is_not_counted(self):
+        # The second batch of listening sessions is written, then fails: its transaction is rolled back.
+        real_save = HistoryScrub._save
+        saves = []
+
+        def save(scrub, model, rows, fields):
+            real_save(scrub, model, rows, fields)
+            if model is ListeningSession and rows:
+                saves.append(rows)
+                if len(saves) == 2:
+                    raise DatabaseError("canceling statement due to statement timeout")
+
+        scrub = HistoryScrub(terms=parse_terms(TERMS), kinds=["errors"], batch_size=1, apply=True)
+        with mock.patch.object(HistoryScrub, "_save", save):
+            with self.assertRaises(DatabaseError):
+                history.run_scrub(scrub)
+        rewritten = ListeningSession.objects.filter(error_message__in=[KEY_ERROR_AFTER, API_ERROR_AFTER]).count()
+        self.assertEqual(rewritten, 1)
+        self.assertEqual(ListeningSession.objects.filter(error_message__in=[KEY_ERROR, API_ERROR]).count(), 1)
+        event = AuditEvent.objects.get(action=AUDIT_ACTION)
+        self.assertEqual(event.outcome, AuditEvent.Outcome.FAILURE)
+        self.assertEqual(event.details["counts"]["errors"]["listening_sessions.error_message"], rewritten)
+        self.assertEqual(event.details["counts"]["errors"]["flow_executions.error_message"], 1)
+        column = next(c for c in scrub.result.columns if c.label == "listening_sessions.error_message")
+        self.assertEqual([pk for pk, _ in column.samples], [str(saves[0][0].pk)])
 
     def test_apply_refuses_to_start_when_no_audit_event_can_be_written(self):
         before = self.snapshot()
@@ -425,12 +524,27 @@ class ScrubCommandTests(TestCase):
                 self.scrub(apply=True)
         self.assertIn("audit trail cannot be written", str(raised.exception))
         self.assertEqual(self.snapshot(), before)
+        self.assertFalse(AuditEvent.objects.filter(action__startswith=AUDIT_ACTION).exists())
         with mock.patch.object(AuditEvent.objects, "exists", side_effect=DatabaseError("no such table")):
             self.assertIn("Dry run", self.scrub())  # a dry run writes nothing, so it needs no audit trail
 
+    def test_apply_refuses_to_start_when_its_started_event_cannot_be_recorded(self):
+        before = self.snapshot()
+        with mock.patch("audit.services.record", return_value=None):
+            with self.assertRaises(CommandError) as raised:
+                self.scrub(apply=True)
+        self.assertIn("audit trail cannot be written", str(raised.exception))
+        self.assertIn("nothing was changed", str(raised.exception))
+        self.assertEqual(self.snapshot(), before)
+
     def test_an_audit_event_that_could_not_be_recorded_is_an_error(self):
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch("audit.services.record", return_value=None):
+        real_record = audit_services.record
+
+        def record(action, **kwargs):  # the started event is written, the final one is not
+            return real_record(action, **kwargs) if action == AUDIT_STARTED_ACTION else None
+
+        with mock.patch("audit.services.record", record):
             with self.assertRaises(CommandError) as raised:
                 call_command("scrub_integration_history", stdout=out, stderr=err, apply=True, **self.files)
         self.assertIn("audit event could not be recorded", str(raised.exception))
@@ -480,4 +594,4 @@ class ScrubCommandTests(TestCase):
                 self.scrub(apply=True, **options)
             self.assertNotIn("acme", str(raised.exception))
         self.assertEqual(self.snapshot(), before)
-        self.assertFalse(AuditEvent.objects.filter(action=AUDIT_ACTION).exists())
+        self.assertFalse(AuditEvent.objects.filter(action__startswith=AUDIT_ACTION).exists())

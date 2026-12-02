@@ -5,9 +5,10 @@ Bring stored history in line with the single integration service (integrations/h
     python manage.py scrub_integration_history --terms-file <bsa>/ops/legacy-terms.txt
         --models-file <bsa>/ops/legacy-models.json --categories-file <bsa>/ops/legacy-categories.json
                                                 dry run: counts, record ids and new values; nothing is written
-    ... --apply --requested-by ops@example.org write (take a database backup first) and record an audit event;
-                                                refused when the audit trail cannot be written, and a non-zero
-                                                exit when the event could not be recorded after all
+    ... --apply --requested-by ops@example.org write (take a database backup first), with an audit event before the
+                                                first write and another at the end (FAILURE when an error or Ctrl-C
+                                                stops it); refused when the audit trail cannot be written, and a
+                                                non-zero exit when the final event could not be recorded after all
     ... --only errors --only categories        some kinds only (errors, provenance, payloads, categories)
     ... --terms-file - < legacy-terms.txt      the terms from stdin (e.g. into a container with no copy of the file)
 
@@ -49,7 +50,7 @@ class Command(BaseCommand):
         parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE,
                             help=f"Rows per batch and transaction (default {DEFAULT_BATCH_SIZE})")
         parser.add_argument("--apply", action="store_true", help="Write the changes (default: dry run)")
-        parser.add_argument("--requested-by", default="", help="Who asked for the scrub (email), for the audit event")
+        parser.add_argument("--requested-by", default="", help="Who asked for the scrub (email), for the audit events")
 
     def handle(self, *args, **options):
         stdin = options.get("stdin") or sys.stdin

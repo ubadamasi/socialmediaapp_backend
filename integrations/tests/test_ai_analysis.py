@@ -245,10 +245,27 @@ class AnswerTests(SimpleTestCase):
 
     def test_a_failed_batch_fails_the_call(self):
         fake = Fake(generated([sentiment(n) for n in range(1, 11)]),
-                    lambda request: error_response("upstream_unavailable", 503, request, reason="busy"))
+                    lambda request: error_response("upstream_unavailable", 503, request, reason="unreachable",
+                                                   retry_after=30))
         with self.assertRaises(ServiceUnavailableError):
             fake.service().analyze_sentiment([{"content": str(n), "platform": "twitter"} for n in range(15)])
         self.assertEqual(len(fake.requests), 2)
+
+    def test_a_batch_refused_for_a_moment_is_sent_again(self):
+        # Every AI slot taken (busy) or this client over its rate (client_quota): the batch is retried after the
+        # service's Retry-After, and the batches already answered are kept.
+        for code, status, reason in (("upstream_unavailable", 503, "busy"), ("rate_limited", 429, "client_quota")):
+            with self.subTest(reason):
+                fake = Fake(generated([sentiment(n) for n in range(1, 11)]),
+                            lambda request, c=code, s=status, r=reason: error_response(c, s, request, reason=r,
+                                                                                       retry_after=6),
+                            generated([sentiment(n) for n in range(1, 11)]),
+                            generated([sentiment(n) for n in range(1, 11)]))
+                results = fake.service().analyze_sentiment([{"content": str(n), "platform": "twitter"}
+                                                            for n in range(30)])
+                self.assertEqual(len(results), 30)
+                self.assertEqual(len(fake.requests), 4)
+                self.assertEqual(fake.bodies()[1], fake.bodies()[2])  # the refused batch, sent again unchanged
 
 
 class SchemaTests(SimpleTestCase):

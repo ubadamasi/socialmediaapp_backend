@@ -12,7 +12,8 @@ from integrations.base.social import SocialPostData
 from integrations.exceptions import APIResponseError, CapabilityDisabledError, IntegrationError, \
     ServiceConfigurationError
 from integrations.services import NewsService, ScrapingService, SocialService
-from integrations.services.news import LEGACY_CATEGORIES, NEWS_CATEGORIES, normalise_category
+from integrations.services.news import LEGACY_CATEGORIES, MAX_ARTICLES_PER_REQUEST, NEWS_CATEGORIES, \
+    normalise_category
 from integrations.testing import contract_example, error_response, fake_social_api, sent_json
 
 
@@ -68,18 +69,24 @@ class NewsTests(SimpleTestCase):
         fake = Fake({"items": [], "count": 0})
         news = NewsService(fake.client)
         news.fetch_latest()
-        self.assertEqual(fake.body, {"country": "ng", "limit": 50})
+        self.assertEqual(fake.body, {"country": "ng", "limit": 10})
         news.fetch_by_query("fuel")
-        self.assertEqual(fake.body, {"query": "fuel", "limit": 50})  # no country filter, no dates
+        self.assertEqual(fake.body, {"query": "fuel", "limit": 10})  # no country filter, no dates
         news.fetch_latest(country="", category="", keywords=["", "  "])
-        self.assertEqual(fake.body, {"country": "ng", "limit": 50})
+        self.assertEqual(fake.body, {"country": "ng", "limit": 10})
 
-    def test_limits_are_clamped(self):
+    def test_limits_are_clamped_to_one_provider_page(self):
+        # At most 10 articles a request, as before the move: the service bills each page of 10 it fetches.
+        self.assertEqual(MAX_ARTICLES_PER_REQUEST, 10)
         fake = Fake({"items": [], "count": 0})
         news = NewsService(fake.client)
-        for page_size, limit in ((0, 1), (-3, 1), (500, 100), (100, 100), (7, 7), (None, 50)):
-            news.fetch_latest(page_size=page_size)
-            self.assertEqual(fake.body["limit"], limit, page_size)
+        for page_size, limit in ((0, 1), (-3, 1), (500, 10), (100, 10), (50, 10), (11, 10), (10, 10), (7, 7),
+                                 (None, 10), ("abc", 10)):
+            with self.subTest(page_size=page_size):
+                news.fetch_latest(page_size=page_size)
+                self.assertEqual(fake.body["limit"], limit)
+                news.fetch_by_query("fuel", page_size=page_size)
+                self.assertEqual(fake.body["limit"], limit)
 
     def test_keywords_and_query_stay_within_the_contract(self):
         fake = Fake({"items": [], "count": 0})
