@@ -12,7 +12,7 @@ Project Sentinel is a Django-based social media and news intelligence platform t
 # Setup
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env                       # populate API keys
+cp .env.example .env                       # set BEESOFT_SOCIAL_API_URL/KEY (local service: http://127.0.0.1:8088) and the email keys
 
 # Database
 python manage.py migrate                   # creates default Roles (Viewer/Analyst/Operator/Administrator) + assigns existing users
@@ -32,13 +32,21 @@ coverage run manage.py test && coverage report
 
 # Deploy — backend + web console, one command (deploy/environments/<name>.env)
 bash deploy/deploy.sh                      # staging: https://sentinel.beesoft.com.ng (BeeSoft's Hetzner, shared with EFMS UAT)
-bash deploy/deploy.sh staging --keys       # also resend provider/email keys from .env
+bash deploy/deploy.sh staging --keys       # also resend the BeeSoft Social API and email keys (SENTINEL_KEYS_FILE)
 bash deploy/deploy.sh production           # NITDA's VM (standalone front door); keys from .env.production
 
 # Compliance evidence (DSGF checklist; compliance/README.md)
-python manage.py evaluate_ai --repeat 2    # AI accuracy, fairness, output quality, drift → compliance/evidence/ai-eval/
+python manage.py evaluate_ai --repeat 2    # AI accuracy, fairness, output quality, drift, through the BeeSoft Social API → compliance/evidence/ai-eval/<date>_<alias>/
+python manage.py evaluate_ai --model bsa-ai-2   # evaluate a candidate model alias (for every task) before pinning it
 bash compliance/tools/security-scan.sh     # SAST, dependency, image, secrets (and DAST) scans → compliance/evidence/security/
 bash compliance/build.sh                   # compliance/docs/*.md → Word + PDF in compliance/dist/
+
+# Records stored before the BeeSoft Social API (errors naming the old services, old AI provenance, raw payloads, older categories)
+python manage.py scrub_integration_history --terms-file ../../beesoft_social_api/ops/legacy-terms.txt \
+    --models-file ../../beesoft_social_api/ops/legacy-models.json \
+    --categories-file ../../beesoft_social_api/ops/legacy-categories.json   # dry run: prints counts, record ids and the new values
+#   --only errors|provenance|payloads|categories; --apply writes and records an audit event (refused when the audit
+#   trail cannot be written; exits non-zero if the event could not be recorded): only on request, after a backup
 ```
 
 The default settings module is `project_sentinel.settings.development` (set in `manage.py`); production containers use `project_sentinel.settings.production` (env-only secrets, PostgreSQL). Deployment lives entirely in `deploy/` — read `deploy/README.md` before changing anything there; this repository has no other Dockerfile or compose file (the web console's image comes from the `Dockerfile` in its own repository). `requirements.txt` holds only direct dependencies; `constraints.txt` is the frozen image lock (regenerate it when you change a pin). The legacy `project_sentinel/settings.py` file exists alongside the `settings/` package — Django uses the package; don't edit the legacy file.
@@ -58,12 +66,16 @@ Flows are dispatched async via Django-Q2. The entry point is `flows.tasks_runner
 
 To add a new step: create a module under `flows/tasks/` exporting `execute_step(context: FlowContext) -> FlowContext`, then register it in the relevant flow's `_setup_steps()`.
 
-### Provider Registry (`integrations/`)
-External services (news, social, AI, scraping) are abstracted behind interfaces in `integrations/base/` and registered at app-ready time in `integrations/apps.py`. The active provider per capability is selected by `settings.PROVIDER_CONFIG`:
-```python
-PROVIDER_CONFIG = {'news': 'newsdata', 'social': 'apidirect', 'ai': 'gemini', 'scraping': 'apify'}
-```
-Code should request providers via `ProviderRegistry.get_*_provider()` (singleton, instances cached). Adding a new provider means: implementing the interface, calling `ProviderRegistry.register_*` in `integrations/apps.py:ready()`, and updating `PROVIDER_CONFIG`.
+### Integration service: BeeSoft Social API (`integrations/`)
+Sentinel calls exactly one external service for news, social search, AI analysis and scraping: the **BeeSoft Social API** (its own repository, `beesoft_social_api`), with one URL and one client key (`BEESOFT_SOCIAL_API_URL`, `BEESOFT_SOCIAL_API_KEY`). The service holds the upstream accounts (the providers behind it are disclosed in the compliance pack, C-08); Sentinel never calls one directly. Its contract is the service's `docs/openapi.json` and `docs/examples/*.json`; the examples are copied into `integrations/tests/contract/` and `test_contract` flags drift. Email (Resend) is separate and stays in Sentinel.
+- `integrations/client.py` — `SocialApiClient` (httpx; `get_client()` is the per-process instance). Sends the bearer key and an `X-Request-ID`. Maps errors by the envelope `code`, then the HTTP status, into `integrations/exceptions.py`; `str(e)` uses fixed neutral wording (the service's own text goes only to `e.detail` and the log). Retries only connect errors and 502/503/504 without the service's error envelope (after 5 s, then 10 s). Timeouts `BEESOFT_SOCIAL_API_TIMEOUT` 75 s (news, social), `_AI_TIMEOUT` 330 s, `_SCRAPING_TIMEOUT` 210 s are the service's budgets plus 30 s: change them only together with its contract. Never logs bodies or the key.
+- `integrations/services/` — `NewsService`, `SocialService`, `ScrapingService` implement the `integrations/base/` interfaces (dataclasses unchanged). The service rejects unknown fields, so requests omit absent keys (no news dates, no social limit). `services/news.py` owns the 8 neutral news categories, the map from older stored values (`business` → `economy`, …) and the country rule (lower case, empty means `ng`).
+- `integrations/ai/` — `AIAnalysisService` (`analysis.py`) runs discovery, sentiment and narrative as structured generations (`POST /v1/ai/generate`). The prompts (`prompts.py`), response schemas (`schemas.py`) and the clean-up of answers stay here; the service only runs the model. Posts go into AI requests as text and platform only, never author handles or Sentinel ids (a leading `@handle on X` line is dropped too).
+- **Provenance:** every analysis result stores `raw_result["ai"] = {"service": "beesoft-social-api", "task", "model": <alias>, "build"}`, plus `"models": [...]` when more than one model answered one step.
+- **Model choice**, first match wins: `evaluate_ai --model`, `SENTINEL_AI_<TASK>_MODEL` (DISCOVERY, SENTIMENT, NARRATIVE), `SENTINEL_AI_MODEL`; with none set no model is sent and the service uses its default for this deployment. Aliases (`bsa-ai-1`, …) are immutable; evaluate a new one with `evaluate_ai --model` before pinning it.
+- Flow steps get services from `ProviderRegistry().get_news_provider()` / `get_social_provider()` / `get_ai_provider()` / `get_scraping_provider()` (`integrations/registry.py`): a fresh service on the shared client each call, raising `ServiceConfigurationError` when the URL or key is unset. Tests patch `<module>.ProviderRegistry`, or `integrations.client.get_client` with `integrations.testing.fake_social_api(handler)` (httpx `MockTransport`). `manage.py test` forces the URL and key empty, so no test can reach a real service.
+- `system/services.py` reports the service under one status key, `beesoft_social_api` (unconfigured / unhealthy / unavailable / healthy / degraded).
+- **Adding or changing a capability starts in the BeeSoft Social API:** change its contract (openapi and examples) there first, then re-copy the examples and adapt the client and services here. Never add a direct upstream call or SDK to Sentinel.
 
 ### Apps and Domains
 - `users` — custom `AdminUser` model (email-as-username, `AUTH_USER_MODEL=users.AdminUser`); `Role`/`ModulePermission`/`UserRole` implement RBAC

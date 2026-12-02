@@ -12,6 +12,7 @@ Project Sentinel provides automated intelligence gathering through:
 
 - Real-time news article monitoring and analysis
 - Social media post collection (Twitter, Instagram)
+- News, social search, AI analysis and scraping through one integration service, the BeeSoft Social API
 - Signal detection and trend analysis
 - Sentiment analysis
 - Emotion analysis (anger, joy, sadness, surprise) bundled with sentiment
@@ -87,7 +88,19 @@ Copy the example environment file and configure it:
 cp .env.example .env
 ```
 
-Edit `.env` with your settings.
+Edit `.env` with your settings. Sentinel gets news, social posts, AI analysis and scraping from one external
+service, the BeeSoft Social API, so it needs only that service's address and this deployment's client key:
+
+```bash
+BEESOFT_SOCIAL_API_URL=http://127.0.0.1:8088   # a local instance (see the beesoft_social_api repository)
+BEESOFT_SOCIAL_API_KEY=bsa_...                  # the client key issued for this deployment
+```
+
+Without them every flow step that needs the service fails, and `GET /api/v1/system/status/` reports it as
+`unconfigured`. The optional `SENTINEL_AI_MODEL` (or, per task, `SENTINEL_AI_DISCOVERY_MODEL`,
+`SENTINEL_AI_SENTIMENT_MODEL`, `SENTINEL_AI_NARRATIVE_MODEL`) pins the AI model to one of the service's model aliases;
+left empty, the service's default for this deployment applies. With the production settings the URL must use https
+(plain http only for localhost or a Docker network alias). The test suite never calls the service.
 
 ### 5. Run migrations
 
@@ -177,7 +190,7 @@ project_sentinel/
 ├── docs/              # API documentation
 ├── enrichment/        # Data enrichment services
 ├── flows/             # Sentinel flow engine
-├── integrations/      # External API integrations
+├── integrations/      # BeeSoft Social API client (news, social, AI, enrichment)
 ├── listening/         # News and social listening
 ├── project_sentinel/  # Django settings
 ├── reporting/         # Reports and analytics

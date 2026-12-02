@@ -823,6 +823,8 @@ paths:
         ## Config Validation
         - **autonomous**: requires `news_categories` OR `news_keywords`.
         - **directed**: requires `keywords` OR `hashtags`.
+        - `news_categories` must be `NewsCategory` values (older stored values such as
+          `business` are mapped to theirs); `country` must be a two-letter code (empty means `ng`).
 
         **Permissions:** Operator+
       operationId: createFlowSchedule
@@ -1042,7 +1044,7 @@ paths:
             type: string
         - name: category
           in: query
-          description: Filter by category
+          description: Filter by category (a `NewsCategory` value, e.g. `economy`)
           schema:
             type: string
         - name: search
@@ -1149,32 +1151,44 @@ paths:
       operationId: listNewsSources
       responses:
         '200':
-          description: List of source names
+          description: The distinct source names, in alphabetical order
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: string
-                example: ["Punch", "Vanguard", "The Guardian"]
+                type: object
+                required: [sources]
+                properties:
+                  sources:
+                    type: array
+                    items:
+                      type: string
+                example:
+                  sources: ["Punch", "The Guardian", "Vanguard"]
 
   /api/v1/news/categories/:
     get:
       tags:
         - News
       summary: List News Categories
-      description: Get list of available news categories.
+      description: >-
+        Get the distinct categories of the stored news articles. New articles carry `NewsCategory` values; articles
+        stored by earlier versions may still carry an older value (e.g. `business`).
       operationId: listNewsCategories
       responses:
         '200':
-          description: List of category names
+          description: The distinct category names, in alphabetical order
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: string
-                example: ["politics", "business", "technology"]
+                type: object
+                required: [categories]
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      type: string
+                example:
+                  categories: ["economy", "politics", "technology"]
 
   # ============================================
   # SOCIAL POSTS ENDPOINTS
@@ -2459,7 +2473,10 @@ paths:
       tags:
         - System
       summary: Get Service Status
-      description: Get health status of all dependent services.
+      description: >-
+        Get the health status of the services Sentinel depends on: the database, the cache, the task queue and the
+        BeeSoft Social API (`beesoft_social_api`), the one external service behind news, social search, AI analysis
+        and scraping.
       operationId: getServiceStatus
       responses:
         '200':
@@ -3230,6 +3247,22 @@ components:
         - twitter
         - instagram
 
+    NewsCategory:
+      type: string
+      description: >-
+        A news category. On input, values stored by earlier versions are still accepted and become the category they
+        now mean: business → economy; crime → security; science → technology; health, education, environment,
+        lifestyle, food, tourism → social; top, world, domestic → other.
+      enum:
+        - politics
+        - economy
+        - security
+        - social
+        - technology
+        - sports
+        - entertainment
+        - other
+
     SignalSource:
       type: string
       enum:
@@ -3768,8 +3801,9 @@ components:
           $ref: '#/components/schemas/FlowType'
         news_categories:
           type: array
+          description: News categories to monitor (autonomous flow). Duplicates are removed.
           items:
-            type: string
+            $ref: '#/components/schemas/NewsCategory'
         news_keywords:
           type: array
           items:
@@ -3789,7 +3823,12 @@ components:
           default: ["twitter", "instagram"]
         country:
           type: string
+          nullable: true
           default: "ng"
+          description: >-
+            Two-letter country code (ISO 3166-1 alpha-2) for news filtering, in any case; stored lower case. Empty or
+            null means `ng`.
+          example: "ng"
         max_news_articles:
           type: integer
           minimum: 1
@@ -4084,7 +4123,9 @@ components:
             Flow configuration. Same shape as a manual flow `initiate` request body
             (minus `name`/`description`/`flow_type`). Validated at create-time:
             autonomous flows require `news_categories` OR `news_keywords`; directed
-            flows require `keywords` OR `hashtags`.
+            flows require `keywords` OR `hashtags`. `news_categories` must be
+            `NewsCategory` values (older stored values are mapped) and `country` a
+            two-letter code (empty means `ng`); both are saved normalised.
           additionalProperties: true
         frequency:
           $ref: '#/components/schemas/ScheduleFrequency'
@@ -4124,6 +4165,7 @@ components:
           $ref: '#/components/schemas/FlowType'
         config:
           type: object
+          description: Validated and normalised as in `FlowScheduleCreateRequest`.
           additionalProperties: true
         frequency:
           $ref: '#/components/schemas/ScheduleFrequency'
@@ -4296,6 +4338,9 @@ components:
         category:
           type: string
           nullable: true
+          description: >-
+            A `NewsCategory` value; empty or null when the source gave none. Articles stored by earlier versions
+            may carry an older value (e.g. `business`).
         keywords:
           type: array
           items:
@@ -4553,6 +4598,9 @@ components:
         category:
           type: string
           nullable: true
+          description: >-
+            A `NewsCategory` value; empty or null when the source gave none. Articles stored by earlier versions
+            may carry an older value (e.g. `business`).
         image_url:
           type: string
           format: uri
@@ -4616,7 +4664,9 @@ components:
           format: uuid
         post_id:
           type: string
-          description: The platform's id for the post (for API Direct posts, the post's URL).
+          description: >-
+            The source's id for the post. For posts from the social search it is the post's URL (a `sha256:` hash of
+            it when the URL is longer than 255 characters).
         platform:
           $ref: '#/components/schemas/Platform'
         content:
@@ -4627,7 +4677,8 @@ components:
         author_display_name:
           type: string
           description: >-
-            The author's display name. Empty when the source gave none; for Twitter via API Direct it is the handle.
+            The author's display name. Empty when the source gave none; for Twitter posts from the social search it is
+            often the handle.
         published_at:
           type: string
           format: date-time
@@ -4653,7 +4704,7 @@ components:
           properties:
             author_id:
               type: string
-              description: Empty when the source gave none (API Direct gives none).
+              description: Empty when the source gave none (posts from the social search usually have none).
             engagement:
               type: object
               description: Engagement counts by kind (e.g. likes, retweets, replies, quotes, views).
@@ -5530,12 +5581,24 @@ components:
       properties:
         services:
           type: object
+          description: |
+            One entry per service, keyed `database`, `cache`, `task_queue` and `beesoft_social_api`.
+
+            `beesoft_social_api` (one quick status request to the service):
+            - `unconfigured`: `BEESOFT_SOCIAL_API_URL` or `BEESOFT_SOCIAL_API_KEY` is not set.
+            - `unhealthy`: the service refused this deployment's client key.
+            - `unavailable`: the service could not be reached or did not answer properly.
+            - `healthy`: every capability enabled for this deployment (news, social search, AI analysis,
+              scraping) is working. A capability that is not enabled does not count; the message names it.
+            - `degraded`: anything else (an enabled capability failing).
+
+            Its `message` summarises each capability and the service's version.
           additionalProperties:
             type: object
             properties:
               status:
                 type: string
-                enum: [healthy, degraded, unhealthy, unconfigured, unavailable, configured]
+                enum: [healthy, degraded, unhealthy, unconfigured, unavailable]
               latency_ms:
                 type: number
                 format: float
@@ -5552,10 +5615,31 @@ components:
                 type: integer
         overall_status:
           type: string
+          description: >-
+            `healthy` when every service is healthy, `unhealthy` when any service is unhealthy, otherwise `degraded`.
           enum: [healthy, degraded, unhealthy]
         timestamp:
           type: string
           format: date-time
+      example:
+        services:
+          database:
+            status: healthy
+            latency_ms: 1.2
+          cache:
+            status: healthy
+            latency_ms: 0.4
+          task_queue:
+            status: healthy
+            pending_tasks: 0
+            active_workers: 4
+          beesoft_social_api:
+            status: healthy
+            message: "ai ok; news ok; scraping disabled; social ok; version 1.0.0"
+            latency_ms: 38.5
+            last_check: "2026-12-02T09:00:00+00:00"
+        overall_status: healthy
+        timestamp: "2026-12-02T09:00:00+00:00"
 
     DetailedStatus:
       allOf:
