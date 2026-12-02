@@ -1,0 +1,26 @@
+{
+  "model": {
+    "alias": "bsa-ai-1",
+    "build": "3f9a1c2b7d4e"
+  },
+  "output": [
+    {
+      "confidence": 0.86,
+      "post_number": 1,
+      "sentiment": "negative"
+    },
+    {
+      "confidence": 0.91,
+      "post_number": 2,
+      "sentiment": "negative"
+    }
+  ],
+  "schema_adjustments": [],
+  "task": "sentiment",
+  "usage": {
+    "attempts": 1,
+    "input_tokens": 412,
+    "output_tokens": 38,
+    "upstream_ms": 1840
+  }
+}

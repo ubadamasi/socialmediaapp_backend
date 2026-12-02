@@ -1,26 +1,31 @@
 """
 AI model evaluation (DSGF checklist B-05 and C-05): accuracy, bias and fairness, output quality, repeatability and
-drift of the AI provider the Sentinel Flows use, on fixed evaluation sets (integrations/evaluation/data/).
+drift of the AI analysis the Sentinel Flows use, on fixed evaluation sets (integrations/evaluation/data/). The requests
+go through the BeeSoft Social API exactly as the flows send them.
 
-    python manage.py evaluate_ai                               the configured model (GEMINI_MODEL)
-    python manage.py evaluate_ai --model gemini-3.5-flash-lite  another model, e.g. before a migration
+    python manage.py evaluate_ai                               the configured model (SENTINEL_AI_* or the service's)
+    python manage.py evaluate_ai --model bsa-ai-2              another model alias, for every task (e.g. a candidate)
     python manage.py evaluate_ai --repeat 2                    also measure run-to-run agreement
     python manage.py evaluate_ai --baseline <results.json>     also measure drift against an earlier run
 
 Writes results.json (every answer) and report.md (the summary, with each metric against its target) to --out
-(default compliance/evidence/ai-eval/<date>_<model>/). Calls the model: roughly 25 requests per run.
+(default compliance/evidence/ai-eval/<date>_<model alias>/, named after the run from the alias that answered). The
+output folder is checked before any request is made. Calls the model: roughly 25 requests per run.
 """
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from flows.tasks.sentiment_analysis import AI_FLAG_THRESHOLD
-from integrations.ai.gemini import GeminiProvider
+from integrations.ai.analysis import TASKS as AI_TASKS, AIAnalysisService
+from integrations.client import SERVICE_NAME
 from integrations.evaluation import runner
 from integrations.evaluation.metrics import FLAG_TYPES, LABELS
+from integrations.exceptions import ServiceConfigurationError
 
 # Proposed acceptance targets (to be agreed with the Product Owner in the SRS, checklist B-06).
 TARGETS = {
@@ -43,7 +48,8 @@ class Command(BaseCommand):
     help = "Evaluate the AI model on the fixed evaluation sets (accuracy, fairness, output quality, drift)."
 
     def add_arguments(self, parser):
-        parser.add_argument("--model", default="", help="Model to evaluate (default: GEMINI_MODEL or the provider's)")
+        parser.add_argument("--model", default="",
+                            help="Model alias to evaluate, for every task (default: each task's configured model)")
         parser.add_argument("--suites", default="sentiment,fairness,discovery")
         parser.add_argument("--repeat", type=int, default=1, help="Runs of the sentiment set (2+: repeatability)")
         parser.add_argument("--fairness-passes", type=int, default=2,
@@ -52,36 +58,64 @@ class Command(BaseCommand):
         parser.add_argument("--out", default="", help="Output folder")
 
     def handle(self, *args, **options):
-        provider = GeminiProvider.from_settings()
-        if options["model"]:
-            provider.MODEL_ID = options["model"]
         suites = {s.strip() for s in options["suites"].split(",") if s.strip()}
         unknown = suites - {"sentiment", "fairness", "discovery"}
         if unknown:
             raise CommandError(f"unknown suite(s): {', '.join(sorted(unknown))}")
         if options["baseline"] and "sentiment" not in suites:
             raise CommandError("--baseline compares the sentiment suite: include it")
+        baseline = json.loads(Path(options["baseline"]).read_text()) if options["baseline"] else None
+        try:
+            provider = AIAnalysisService.from_settings(model=options["model"] or None)
+            # A bad SENTINEL_AI_* pin stops the run here, before any request or evidence folder.
+            for task in AI_TASKS:
+                provider.model_for(task)
+        except ServiceConfigurationError as error:
+            raise CommandError(str(error))
         started = dt.datetime.now(dt.timezone.utc)
-        out = Path(options["out"] or Path(settings.BASE_DIR) / "compliance" / "evidence" / "ai-eval"
-                   / f"{started:%Y-%m-%d}_{provider.MODEL_ID}")
-        out.mkdir(parents=True, exist_ok=True)
+        # The output location is checked before any request is spent. The default folder is named after the model
+        # that answered, so it is created after the run, in a parent checked now.
+        evidence = Path(settings.BASE_DIR) / "compliance" / "evidence" / "ai-eval"
+        _writable(Path(options["out"]) if options["out"] else evidence)
 
         evaluator = runner.Evaluator(provider, AI_FLAG_THRESHOLD, log=lambda m: self.stdout.write(m))
-        results = {"model": provider.MODEL_ID, "provider": provider.provider_name, "started": started.isoformat(),
-                   "flag_threshold": AI_FLAG_THRESHOLD, "targets": TARGETS}
+        results = {"model": "", "service": SERVICE_NAME, "requested_model": options["model"] or None,
+                   "started": started.isoformat(), "flag_threshold": AI_FLAG_THRESHOLD, "targets": TARGETS}
         if "sentiment" in suites:
             results["sentiment"] = evaluator.sentiment_suite(repeat=max(1, options["repeat"]))
         if "fairness" in suites:
             results["fairness"] = evaluator.fairness_suite(passes=options["fairness_passes"])
         if "discovery" in suites:
             results["discovery"] = evaluator.discovery_suite()
-        if options["baseline"]:
-            results["drift"] = runner.drift(results, json.loads(Path(options["baseline"]).read_text()))
+        served = provider.served_models()
+        results["model"] = "+".join(dict.fromkeys(m["model"] for m in served)) or options["model"] or "default"
+        results["models"] = served
+        results["models_by_task"] = {task: provider.served_models(task) for task in ("sentiment", "discovery")
+                                     if provider.served_models(task)}
+        if baseline is not None:
+            results["drift"] = runner.drift(results, baseline)
         results["finished"] = dt.datetime.now(dt.timezone.utc).isoformat()
 
+        out = Path(options["out"]) if options["out"] else evidence / f"{started:%Y-%m-%d}_{_slug(results['model'])}"
+        out.mkdir(parents=True, exist_ok=True)
         (out / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False))
         (out / "report.md").write_text(render(results))
         self.stdout.write(self.style.SUCCESS(f"Report: {out / 'report.md'}"))
+
+
+def _writable(folder: Path) -> None:
+    """Create the folder and check a file can be written there (before any request is made)."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        probe = folder / ".write-check"
+        probe.write_text("")
+        probe.unlink()
+    except OSError as error:
+        raise CommandError(f"the output folder {folder} is not writable ({error.strerror or error})")
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._@+-]", "-", text) or "default"
 
 
 def _pct(value):
@@ -104,10 +138,22 @@ def _latency(suite: dict) -> str:
     return text
 
 
+def _identities(r: dict) -> str:
+    served = r.get("models") or []
+    if not served:
+        return r["model"]
+    return ", ".join(f"{m['model']} (build {m['build'] or 'unknown'})" for m in served)
+
+
+def _requested(r: dict) -> str:
+    return f", requested {r['requested_model']}" if r.get("requested_model") else ""
+
+
 def render(r: dict) -> str:
     t = r["targets"]
     lines = [f"# AI evaluation: {r['model']}", "",
-             f"Provider {r['provider']}; started {r['started']}; finished {r['finished']}. Content-flag alert threshold "
+             f"Service {r['service']}; model {_identities(r)}{_requested(r)}; started {r['started']}; finished "
+             f"{r['finished']}. Content-flag alert threshold "
              f"{r['flag_threshold']}. Targets are the proposed acceptance targets (SRS, checklist B-06).", ""]
     s = r.get("sentiment")
     if s:

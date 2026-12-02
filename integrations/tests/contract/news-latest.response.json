@@ -1,0 +1,25 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "article_id": "4f1c2a9e8b7d6c5e4f3a2b1c0d9e8f7a",
+      "category": "politics",
+      "content": null,
+      "country": "ng",
+      "description": "Lawmakers approved the revised appropriation bill on Monday after a twelve-hour session.",
+      "image_url": "https://cdn.example.ng/images/senate-chamber.jpg",
+      "keywords": [
+        "budget",
+        "senate",
+        "appropriation"
+      ],
+      "language": "en",
+      "published_at": "2026-11-30T07:42:00Z",
+      "source_name": "Example Daily",
+      "source_url": "https://news.example.ng/politics/2026/11/30/senate-passes-revised-budget",
+      "title": "Senate passes revised 2027 budget after marathon sitting"
+    }
+  ],
+  "retrieved_at": "2026-11-30T09:15:02Z",
+  "truncated": false
+}

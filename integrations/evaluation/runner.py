@@ -1,5 +1,5 @@
 """
-Runs the AI evaluation suites against the configured AI provider, through the same provider methods the Sentinel
+Runs the AI evaluation suites against the configured AI analysis, through the same service methods the Sentinel
 Flows call (analyze_sentiment, discover_signals), so what is measured is what production does.
 """
 import json
@@ -13,7 +13,7 @@ from . import metrics
 
 DATA = Path(__file__).resolve().parent / "data"
 SEED = 20261122  # fixed shuffle, so runs are comparable
-BATCH = 10  # posts per request, as GeminiProvider.analyze_sentiment sends them
+BATCH = 10  # posts per request, as AIAnalysisService.analyze_sentiment sends them
 
 
 def load(name: str) -> dict:

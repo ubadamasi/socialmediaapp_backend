@@ -1,89 +1,48 @@
 """
-Base provider interface for all external service integrations.
+Base class of the integration services.
 
-All service providers must inherit from BaseProvider and implement
-the required abstract methods.
+Every capability (news, social, AI, scraping) is served by the BeeSoft Social API. A service is bound to a
+SocialApiClient (integrations.client) and implements one of the interfaces in this package.
 """
-from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
-from typing import Optional
+from abc import ABC
 
-from django.conf import settings
+from integrations import client as social_api
+from integrations.exceptions import IntegrationError
 
-
-@dataclass
-class ProviderConfig:
-    """
-    Configuration for a service provider.
-
-    Attributes:
-        api_key: API key for authentication.
-        base_url: Optional base URL override.
-        timeout: Request timeout in seconds.
-        max_retries: Maximum retry attempts for failed requests.
-        extra: Additional provider-specific configuration.
-    """
-    api_key: str
-    base_url: Optional[str] = None
-    timeout: int = 30
-    max_retries: int = 3
-    extra: dict = field(default_factory=dict)
+# Capability states (from GET /v1/status) in which calls are expected to work. "unknown" means no call has been made
+# since the service started, which is not a fault.
+WORKING_STATES = ("ok", "unknown")
 
 
 class BaseProvider(ABC):
     """
-    Abstract base class for all service providers.
+    Abstract base class for the integration services.
 
-    Defines the contract that all provider implementations must follow.
+    Attributes:
+        capability: The capability this service calls ("news", "social", "ai" or "scraping").
+        client: The SocialApiClient the calls go through.
     """
 
-    # Provider identifier (override in subclass)
-    provider_name: str = "base"
+    capability: str = ""
 
-    def __init__(self, config: ProviderConfig):
-        """
-        Initialize provider with configuration.
-
-        Args:
-            config: Provider configuration.
-        """
-        self.config = config
-        self._validate_config()
-
-    @abstractmethod
-    def _validate_config(self) -> None:
-        """
-        Validate provider-specific configuration.
-
-        Raises:
-            ValueError: If configuration is invalid.
-        """
-        pass
-
-    @abstractmethod
-    def health_check(self) -> bool:
-        """
-        Check if the provider is accessible and working.
-
-        Returns:
-            True if provider is healthy, False otherwise.
-        """
-        pass
+    def __init__(self, client: "social_api.SocialApiClient"):
+        self.client = client
 
     @classmethod
     def from_settings(cls) -> "BaseProvider":
-        """
-        Create provider instance from Django settings.
+        """A service bound to this process's client. Raises ServiceConfigurationError when it is not configured."""
+        return cls(social_api.get_client())
 
-        This method should be overridden by subclasses to read
-        their specific settings.
-
-        Returns:
-            Configured provider instance.
-        """
-        raise NotImplementedError(
-            f"{cls.__name__} must implement from_settings()"
-        )
+    def health_check(self) -> bool:
+        """True when the service reports this capability as enabled for this deployment and working."""
+        try:
+            status = self.client.status()
+        except IntegrationError:
+            return False
+        state = (status.get("capabilities") or {}).get(self.capability)
+        if not isinstance(state, dict):
+            return False
+        return bool(state.get("enabled_for_client")) and state.get("status") in WORKING_STATES
 
     def __repr__(self) -> str:
-        return f"<{self.__class__.__name__} provider={self.provider_name}>"
+        return f"<{self.__class__.__name__} capability={self.capability}>"

@@ -1,7 +1,7 @@
 """
-Social listening provider interface for social media monitoring.
+Social listening interface for social media monitoring.
 
-Defines the contract for searching and collecting social media posts.
+Defines the contract for searching and collecting social media posts (served by the BeeSoft Social API).
 """
 from abc import abstractmethod
 from dataclasses import dataclass, field
@@ -81,10 +81,10 @@ class SocialPostData:
 
 class SocialListeningProviderInterface(BaseProvider):
     """
-    Abstract interface for social media listening providers.
+    Abstract interface for social media listening.
 
-    All social listening implementations must inherit from this class
-    and implement the abstract methods.
+    Implementations must inherit from this class and implement the
+    abstract methods.
     """
 
     @abstractmethod
@@ -101,8 +101,8 @@ class SocialListeningProviderInterface(BaseProvider):
         Args:
             keyword: Search term or hashtag.
             sort_by: Sort order (relevance, recent, popular).
-            page: Page number for pagination.
-            page_size: Number of results per page.
+            page: Number of result pages to fetch (1-10).
+            page_size: Ignored: the service decides the page size.
 
         Returns:
             List of matching social posts.
@@ -126,8 +126,8 @@ class SocialListeningProviderInterface(BaseProvider):
         Args:
             keyword: Search term or hashtag.
             sort_by: Sort order (relevance, recent, popular).
-            page: Page number for pagination.
-            page_size: Number of results per page.
+            page: Number of result pages to fetch (1-10).
+            page_size: Ignored: the service decides the page size.
 
         Returns:
             List of matching social posts.
@@ -149,9 +149,9 @@ class SocialListeningProviderInterface(BaseProvider):
 
         Args:
             keyword: Search term or hashtag.
-            sort_by: Sort order.
-            page: Page number for pagination.
-            page_size: Number of results per page (per platform).
+            sort_by: Sort order (relevance, recent, popular).
+            page: Number of result pages to fetch per platform (1-10).
+            page_size: Ignored: the service decides the page size.
 
         Returns:
             Combined list of posts from all platforms.

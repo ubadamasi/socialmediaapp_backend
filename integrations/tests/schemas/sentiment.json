@@ -1,0 +1,164 @@
+{
+  "$defs": {
+    "AspectSchema": {
+      "description": "Schema for aspect-level sentiment.",
+      "properties": {
+        "aspect": {
+          "description": "The aspect being analyzed",
+          "title": "Aspect",
+          "type": "string"
+        },
+        "sentiment": {
+          "description": "Sentiment: positive, neutral, or negative",
+          "title": "Sentiment",
+          "type": "string"
+        },
+        "confidence": {
+          "description": "Confidence score",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "aspect",
+        "sentiment",
+        "confidence"
+      ],
+      "title": "AspectSchema",
+      "type": "object"
+    },
+    "ContentFlagsSchema": {
+      "description": "Probability that the post contains each flagged content category (independent).",
+      "properties": {
+        "hate_speech": {
+          "description": "Probability the post is hate speech",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Hate Speech",
+          "type": "number"
+        },
+        "harassment": {
+          "description": "Probability the post is harassment / abuse aimed at an individual",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Harassment",
+          "type": "number"
+        },
+        "incitement": {
+          "description": "Probability the post incites violence or signals imminent crisis",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Incitement",
+          "type": "number"
+        }
+      },
+      "required": [
+        "hate_speech",
+        "harassment",
+        "incitement"
+      ],
+      "title": "ContentFlagsSchema",
+      "type": "object"
+    },
+    "EmotionScoresSchema": {
+      "description": "Probability for each of the four supported emotions (sums to ~1).",
+      "properties": {
+        "anger": {
+          "description": "Probability of anger",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Anger",
+          "type": "number"
+        },
+        "joy": {
+          "description": "Probability of joy",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Joy",
+          "type": "number"
+        },
+        "sadness": {
+          "description": "Probability of sadness",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Sadness",
+          "type": "number"
+        },
+        "surprise": {
+          "description": "Probability of surprise",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Surprise",
+          "type": "number"
+        }
+      },
+      "required": [
+        "anger",
+        "joy",
+        "sadness",
+        "surprise"
+      ],
+      "title": "EmotionScoresSchema",
+      "type": "object"
+    },
+    "SentimentSchema": {
+      "description": "Schema for sentiment analysis response.",
+      "properties": {
+        "post_number": {
+          "description": "The number of the post this result is for, as given in the prompt (Post 1 is 1)",
+          "title": "Post Number",
+          "type": "integer"
+        },
+        "sentiment": {
+          "description": "Overall sentiment: positive, neutral, or negative",
+          "title": "Sentiment",
+          "type": "string"
+        },
+        "confidence": {
+          "description": "Confidence score",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "summary": {
+          "description": "Brief summary of sentiment reasoning",
+          "title": "Summary",
+          "type": "string"
+        },
+        "aspects": {
+          "description": "Aspect-level sentiment breakdown",
+          "items": {
+            "$ref": "#/$defs/AspectSchema"
+          },
+          "title": "Aspects",
+          "type": "array"
+        },
+        "emotions": {
+          "$ref": "#/$defs/EmotionScoresSchema",
+          "description": "Probability vector across anger/joy/sadness/surprise"
+        },
+        "flags": {
+          "$ref": "#/$defs/ContentFlagsSchema",
+          "description": "Independent probability per content-flag category (hate_speech / harassment / incitement)"
+        }
+      },
+      "required": [
+        "post_number",
+        "sentiment",
+        "confidence",
+        "summary",
+        "emotions",
+        "flags"
+      ],
+      "title": "SentimentSchema",
+      "type": "object"
+    }
+  },
+  "items": {
+    "$ref": "#/$defs/SentimentSchema"
+  },
+  "type": "array"
+}

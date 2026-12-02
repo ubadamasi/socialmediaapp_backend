@@ -6,13 +6,66 @@ and the scheduled trigger so both paths build sessions, executions, and
 queue async work the same way.
 """
 import logging
+import re
 
 from django.db import transaction
 
 from core.enums import FlowType, FlowStatus
+from integrations.services.news import DEFAULT_COUNTRY, NEWS_CATEGORIES, normalise_category
 from listening.models import ListeningSession
 
 logger = logging.getLogger(__name__)
+
+_COUNTRY_RE = re.compile(r"[a-z]{2}")
+
+
+def normalise_country(value) -> str:
+    """A country for news as the news service takes it: lower case, and "ng" (Nigeria) when empty."""
+    return str(value or "").strip().lower() or DEFAULT_COUNTRY
+
+
+def is_country_code(value) -> bool:
+    """True for a two-letter country code (ISO 3166-1 alpha-2) in any case, or an empty value (meaning "ng")."""
+    return value is None or (isinstance(value, str) and (not value.strip() or bool(
+        _COUNTRY_RE.fullmatch(value.strip().lower()))))
+
+
+def normalise_news_settings(config: dict) -> dict:
+    """
+    A copy of a flow configuration with its news settings in the news service's vocabulary: the country lower case
+    ("ng" when empty), and news categories stored by earlier versions mapped to the neutral ones (e.g. "business" ->
+    "economy"), without duplicates. Only keys already present are touched; values that cannot be mapped are kept as
+    given (news_settings_errors names them, and the news step reports them per category).
+    """
+    config = dict(config or {})
+    if "country" in config:
+        config["country"] = normalise_country(config["country"])
+    categories = config.get("news_categories")
+    if isinstance(categories, list):
+        mapped = []
+        for category in categories:
+            value = (normalise_category(category) or category) if isinstance(category, str) else category
+            if value not in mapped:
+                mapped.append(value)
+        config["news_categories"] = mapped
+    return config
+
+
+def news_settings_errors(config: dict) -> list[str]:
+    """What is wrong with a flow configuration's country and news categories (none: an empty list)."""
+    errors: list[str] = []
+    config = config or {}
+    if not is_country_code(config.get("country")):
+        errors.append("country must be a two-letter country code (ISO 3166-1 alpha-2), e.g. ng")
+    categories = config.get("news_categories")
+    if categories is not None:
+        if not isinstance(categories, list):
+            errors.append("news_categories must be a list")
+        else:
+            unknown = [str(c) for c in categories if not (isinstance(c, str) and normalise_category(c))]
+            if unknown:
+                errors.append(f"Unknown news categories: {', '.join(unknown)} (use {', '.join(NEWS_CATEGORIES)})")
+    return errors
 
 
 def _flow_class_for(flow_type: str):

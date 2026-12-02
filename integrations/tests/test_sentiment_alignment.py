@@ -2,16 +2,15 @@
 Sentiment results are paired with posts by post number, never by list position: a model that skips, merges or
 reorders posts must not attach one author's sentiment or content flags to another author's post.
 """
-import json
-from types import SimpleNamespace
+import re
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
-from integrations.ai.gemini import GeminiProvider
-from integrations.base.ai import SentimentResult
-from integrations.base.provider import ProviderConfig
 from flows.tasks import sentiment_analysis
+from integrations.ai.analysis import AIAnalysisService
+from integrations.base.ai import SentimentResult
+from integrations.testing import fake_social_api, sent_json
 
 
 def answer(number, sentiment="neutral", **flags):
@@ -25,8 +24,15 @@ def answer(number, sentiment="neutral", **flags):
     return data
 
 
+def generated(output, alias="bsa-ai-1", build="3f9a1c2b7d4e", task="sentiment"):
+    """An /v1/ai/generate answer, in the contract's shape."""
+    return {"task": task, "output": output, "model": {"alias": alias, "build": build},
+            "usage": {"input_tokens": 10, "output_tokens": 10, "upstream_ms": 5, "attempts": 1},
+            "schema_adjustments": []}
+
+
 class MatchToPostsTests(SimpleTestCase):
-    match = staticmethod(GeminiProvider._match_to_posts)
+    match = staticmethod(AIAnalysisService._match_to_posts)
 
     def test_reordered_answers_go_back_to_their_posts(self):
         matched = self.match([answer(3), answer(1), answer(2)], 3)
@@ -49,20 +55,27 @@ class MatchToPostsTests(SimpleTestCase):
 
 class AnalyzeSentimentTests(SimpleTestCase):
     def test_post_index_spans_batches(self):
-        provider = GeminiProvider(ProviderConfig(api_key="test-key"))
         replies = iter([
             # Batch 1 (posts 0-9): post 5 skipped, the rest out of order
-            json.dumps([answer(n) for n in (10, 9, 8, 7, 6, 4, 3, 2, 1)]),
+            [answer(n) for n in (10, 9, 8, 7, 6, 4, 3, 2, 1)],
             # Batch 2 (posts 10-11)
-            json.dumps([answer(2, "negative"), answer(1, "positive")]),
+            [answer(2, "negative"), answer(1, "positive")],
         ])
-        client = SimpleNamespace(models=SimpleNamespace(
-            generate_content=lambda **kwargs: SimpleNamespace(text=next(replies))))
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            return generated(next(replies))
+
+        service = AIAnalysisService(fake_social_api(handler))
         posts = [{"content": f"post {n}", "platform": "twitter", "author_username": f"user{n}"} for n in range(12)]
-        with mock.patch.object(provider, "_get_client", return_value=client):
-            results = provider.analyze_sentiment(posts)
+        results = service.analyze_sentiment(posts)
         self.assertEqual([r.post_index for r in results], [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11])
         self.assertEqual([(r.post_index, r.sentiment) for r in results[-2:]], [(10, "positive"), (11, "negative")])
+        self.assertEqual(len(requests), 2)
+        posts_per_request = [len(re.findall(r"^Post \d+ \(on twitter\):$", sent_json(r)["prompt"], re.M))
+                             for r in requests]
+        self.assertEqual(posts_per_request, [10, 2])
 
 
 class SentimentStepPairingTests(SimpleTestCase):
@@ -82,13 +95,40 @@ class SentimentStepPairingTests(SimpleTestCase):
 
 
 class ModelSelectionTests(SimpleTestCase):
+    """Model choice, first match wins: the service's model (evaluate_ai --model), SENTINEL_AI_<TASK>_MODEL,
+    SENTINEL_AI_MODEL; with none, no model is sent and the service uses its default for the task."""
+
+    def service(self, model=None):
+        return AIAnalysisService(fake_social_api(lambda request: generated({})), model=model)
+
+    @override_settings(SENTINEL_AI_MODEL="", SENTINEL_AI_DISCOVERY_MODEL="", SENTINEL_AI_SENTIMENT_MODEL="",
+                       SENTINEL_AI_NARRATIVE_MODEL="")
+    def test_no_setting_sends_no_model(self):
+        self.assertEqual([self.service().model_for(t) for t in ("discovery", "sentiment", "narrative")],
+                         [None, None, None])
+
+    @override_settings(SENTINEL_AI_MODEL="bsa-ai-1", SENTINEL_AI_SENTIMENT_MODEL="bsa-ai-2",
+                       SENTINEL_AI_DISCOVERY_MODEL="", SENTINEL_AI_NARRATIVE_MODEL="")
     def test_per_task_models_override_the_default(self):
-        provider = GeminiProvider(ProviderConfig(api_key="k", extra={
-            "model": "", "models": {"sentiment": "gemini-3.6-flash", "discovery": "", "narrative": ""}}))
-        self.assertEqual(provider.model_for("sentiment"), "gemini-3.6-flash")
-        self.assertEqual(provider.model_for("discovery"), GeminiProvider.DEFAULT_MODEL_ID)
-        self.assertEqual(GeminiProvider.DEFAULT_MODEL_ID, "gemini-3.5-flash-lite")
+        service = self.service()
+        self.assertEqual(service.model_for("sentiment"), "bsa-ai-2")
+        self.assertEqual(service.model_for("discovery"), "bsa-ai-1")
+        self.assertEqual(service.model_for("narrative"), "bsa-ai-1")
+
+    @override_settings(SENTINEL_AI_MODEL="bsa-ai-1", SENTINEL_AI_SENTIMENT_MODEL="bsa-ai-2")
+    def test_requested_model_overrides_every_setting(self):
+        service = self.service(model="bsa-ai-3")
+        self.assertEqual([service.model_for(t) for t in ("discovery", "sentiment", "narrative")], ["bsa-ai-3"] * 3)
 
     def test_hashtags_in_other_scripts_are_dropped(self):
-        terms = GeminiProvider._one_term_per_entry(["#FuelPriceHike荣耀", "#KogiFloods", "#Ọ̀yọ́Rising"], hashtags=True)
+        terms = AIAnalysisService._one_term_per_entry(["#FuelPriceHike荣耀", "#KogiFloods", "#Ọ̀yọ́Rising"],
+                                                      hashtags=True)
         self.assertEqual(terms, ["#KogiFloods", "#Ọ̀yọ́Rising"])
+
+    def test_hashtag_pattern(self):
+        usable = AIAnalysisService._HASHTAG_RE.fullmatch
+        self.assertTrue(usable("#FuelPriceHike"))
+        self.assertTrue(usable("ASUUStrike2026"))
+        self.assertFalse(usable("#a"))
+        self.assertFalse(usable("#Fuel Price"))
+        self.assertFalse(usable("#" + "x" * 41))

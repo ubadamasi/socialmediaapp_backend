@@ -20,12 +20,9 @@ django-anymail==13.0
 psycopg[binary]==3.3.2
 gunicorn==23.0.0
 
-# Providers: news, social, AI, scraping
-newsdataapi==0.1.29
+# BeeSoft Social API client (HTTP) and AI response schemas
 httpx==0.28.1
-google-genai==1.56.0
 pydantic==2.12.5
-apify-client==2.3.0
 
 # Reports and system metrics
 reportlab==4.4.3

@@ -1,8 +1,9 @@
 """
-AI analysis provider interface for NLP and content analysis.
+AI analysis interface for NLP and content analysis.
 
 Defines the contract for AI-powered signal discovery, sentiment analysis,
-and narrative identification.
+and narrative identification (prompts and parsing in Sentinel, generation
+through the BeeSoft Social API).
 """
 from abc import abstractmethod
 from dataclasses import dataclass, field
@@ -72,7 +73,7 @@ class SentimentResult:
     independent content-flag probabilities (hate_speech/harassment/
     incitement) used by the alerts pipeline.
 
-    post_index is the position, in the list given to analyze_sentiment, of the post this result is for. A provider may
+    post_index is the position, in the list given to analyze_sentiment, of the post this result is for. The model may
     return fewer results than posts (a post the model skipped), so callers pair results with posts by post_index, never
     by list position: a shifted pairing would attach one author's flags to another author's post.
     """
@@ -151,10 +152,10 @@ class NarrativeResult:
 
 class AIAnalysisProviderInterface(BaseProvider):
     """
-    Abstract interface for AI/NLP analysis providers.
+    Abstract interface for AI/NLP analysis.
 
-    All AI analysis implementations must inherit from this class
-    and implement the abstract methods.
+    Implementations must inherit from this class and implement the
+    abstract methods.
     """
 
     @abstractmethod
@@ -250,12 +251,20 @@ class AIAnalysisProviderInterface(BaseProvider):
         return results
 
 
-def model_info(provider, task: str) -> dict:
-    """Which AI produced a result (provider and model), stored with every analysis result for traceability: models
-    are retired and replaced, and an analysis must be attributable to the model that made it."""
-    model_for = getattr(provider, "model_for", None)
-    return {
-        "provider": getattr(provider, "provider_name", type(provider).__name__),
-        "model": model_for(task) if callable(model_for) else getattr(provider, "MODEL_ID", ""),
-        "task": task,
-    }
+def model_info(service, task: str) -> dict:
+    """
+    Which AI produced a result, stored with every analysis result (raw_result["ai"]) for traceability: models are
+    retired and replaced, and an analysis must be attributable to the model that made it.
+
+    For the AI analysis service this is the identity the BeeSoft Social API reported after the calls:
+    {"service": "beesoft-social-api", "task": task, "model": <alias>, "build": <build>}, plus
+    "models": [{"model", "build"}, ...] when one step was answered by more than one identity. "model" is null when no
+    call of the step succeeded. Objects without provenance get {"service": <class name>, "task": task, "model": null,
+    "build": null}.
+    """
+    provenance = getattr(service, "provenance", None)
+    if callable(provenance):
+        info = provenance(task)
+        if isinstance(info, dict):
+            return info
+    return {"service": type(service).__name__, "task": task, "model": None, "build": None}

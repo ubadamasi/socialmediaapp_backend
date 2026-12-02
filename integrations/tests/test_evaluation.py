@@ -1,11 +1,12 @@
-"""The AI evaluation's metrics and runner, with a scripted provider (no model is called)."""
+"""The AI evaluation's metrics and runner, with a scripted AI service (no model is called)."""
 import json
 import tempfile
 from pathlib import Path
 from unittest import mock
 
 from django.core.management import call_command
-from django.test import SimpleTestCase
+from django.core.management.base import CommandError
+from django.test import SimpleTestCase, override_settings
 
 from integrations.base.ai import SentimentResult, SignalDiscoveryResult
 from integrations.evaluation import metrics, runner
@@ -54,12 +55,16 @@ class MetricsTests(SimpleTestCase):
 
 class ScriptedProvider:
     """Answers every post with its gold label (seed set) or "neutral" (other posts); skips one post by request."""
-    provider_name = "scripted"
-    MODEL_ID = "scripted-model"
 
     def __init__(self, skip_text=None):
         self.gold = {i["text"]: i["gold"] for i in runner.load("sentiment_seed.json")["items"]}
         self.skip_text = skip_text
+
+    def served_models(self, task=None):
+        return [{"model": "scripted-model", "build": "0123456789ab"}]
+
+    def model_for(self, task):
+        return None
 
     def analyze_sentiment(self, posts, include_aspects=True):
         return [SentimentResult(sentiment=self.gold.get(p["content"], "neutral"), confidence=0.9, summary="",
@@ -102,12 +107,65 @@ class RunnerTests(SimpleTestCase):
 
     def test_command_writes_results_report_and_drift(self):
         with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch("integrations.management.commands.evaluate_ai.GeminiProvider.from_settings",
-                           return_value=ScriptedProvider()):
+                mock.patch("integrations.management.commands.evaluate_ai.AIAnalysisService.from_settings",
+                           return_value=ScriptedProvider()) as from_settings:
             call_command("evaluate_ai", out=f"{tmp}/one", stdout=mock.Mock())
-            call_command("evaluate_ai", out=f"{tmp}/two", baseline=f"{tmp}/one/results.json", stdout=mock.Mock())
+            call_command("evaluate_ai", out=f"{tmp}/two", baseline=f"{tmp}/one/results.json", model="bsa-ai-2",
+                         stdout=mock.Mock())
             results = json.loads(Path(f"{tmp}/two/results.json").read_text())
             report = Path(f"{tmp}/two/report.md").read_text()
+        self.assertEqual(from_settings.call_args_list, [mock.call(model=None), mock.call(model="bsa-ai-2")])
         self.assertEqual(results["drift"]["agreement"]["agreement"], 1.0)
+        self.assertEqual(results["model"], "scripted-model")
+        self.assertEqual(results["service"], "BeeSoft Social API")
+        self.assertEqual(results["requested_model"], "bsa-ai-2")
         self.assertIn("## 4. Drift against the baseline run", report)
         self.assertIn("| Accuracy | 100.0% | 80.0% | meets target |", report)
+        self.assertIn("model scripted-model (build 0123456789ab), requested bsa-ai-2", report)
+
+    def test_default_folder_is_named_after_the_model_that_answered(self):
+        with tempfile.TemporaryDirectory() as tmp, override_settings(BASE_DIR=Path(tmp)), \
+                mock.patch("integrations.management.commands.evaluate_ai.AIAnalysisService.from_settings",
+                           return_value=ScriptedProvider()):
+            call_command("evaluate_ai", suites="discovery", stdout=mock.Mock())
+            folders = [p.name for p in (Path(tmp) / "compliance" / "evidence" / "ai-eval").iterdir()]
+        self.assertEqual(len(folders), 1)
+        self.assertRegex(folders[0], r"^\d{4}-\d{2}-\d{2}_scripted-model$")
+
+    def test_an_unwritable_folder_stops_the_run_before_any_request(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("integrations.management.commands.evaluate_ai.AIAnalysisService.from_settings",
+                           return_value=mock.Mock()) as from_settings:
+            blocker = Path(tmp) / "file"
+            blocker.write_text("")
+            with self.assertRaises(CommandError):
+                call_command("evaluate_ai", out=str(blocker / "out"), stdout=mock.Mock())
+        made = [name for name, _, _ in from_settings.return_value.method_calls if name != "model_for"]
+        self.assertEqual(made, [])
+
+    @override_settings(BEESOFT_SOCIAL_API_URL="", BEESOFT_SOCIAL_API_KEY="")
+    def test_an_unconfigured_service_or_a_bad_alias_is_a_command_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesMessage(CommandError, "BEESOFT_SOCIAL_API_URL"):
+                call_command("evaluate_ai", out=tmp, stdout=mock.Mock())
+            with override_settings(BEESOFT_SOCIAL_API_URL="https://social-api.test", BEESOFT_SOCIAL_API_KEY="k"), \
+                    self.assertRaisesMessage(CommandError, "not a model alias"):
+                call_command("evaluate_ai", out=tmp, model="Not An Alias", stdout=mock.Mock())
+
+    def test_a_bad_model_pin_in_the_settings_stops_the_run_before_any_request(self):
+        configured = dict(BEESOFT_SOCIAL_API_URL="https://social-api.test", BEESOFT_SOCIAL_API_KEY="k")
+        for name in ("SENTINEL_AI_MODEL", "SENTINEL_AI_SENTIMENT_MODEL", "SENTINEL_AI_DISCOVERY_MODEL",
+                     "SENTINEL_AI_NARRATIVE_MODEL"):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp, \
+                    override_settings(**configured, **{name: "Not An Alias"}), \
+                    mock.patch("integrations.ai.analysis.AIAnalysisService._generate") as generate:
+                with self.assertRaisesMessage(CommandError, name):
+                    call_command("evaluate_ai", out=f"{tmp}/out", stdout=mock.Mock())
+                generate.assert_not_called()
+                self.assertFalse(Path(f"{tmp}/out").exists())
+        # --model wins over the settings, so a bad pin does not matter then.
+        with tempfile.TemporaryDirectory() as tmp, \
+                override_settings(**configured, SENTINEL_AI_MODEL="Not An Alias"), \
+                mock.patch("integrations.management.commands.evaluate_ai.runner.Evaluator") as evaluator:
+            evaluator.return_value.sentiment_suite.return_value = {}
+            call_command("evaluate_ai", out=f"{tmp}/out", model="bsa-ai-2", suites="sentiment", stdout=mock.Mock())

@@ -54,14 +54,14 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         logger.warning("No social posts available for enrichment")
         return context
 
-    # Get scraping provider
+    # Get the scraping service
     try:
         registry = ProviderRegistry()
         scraping_provider = registry.get_scraping_provider()
     except Exception as e:
-        logger.warning(f"Failed to get scraping provider: {e}")
+        logger.warning(f"Failed to get the scraping service: {e}")
         # Enrichment is optional, so we just return
-        context.add_error("enrichment", f"Scraping provider unavailable: {e}")
+        context.add_error("enrichment", f"Scraping service unavailable: {e}")
         return context
 
     # Get listening session

@@ -58,6 +58,20 @@ def find_matches(
     return hits
 
 
+def find_author_matches(author_username: str, keywords: list[str]) -> list[str]:
+    """
+    Return the "@handle" watchlist entries that name the post's author.
+
+    An entry starting with "@" watches an account, so it also matches when the post was written by that account
+    (case-insensitive), not only when the handle appears in the text. Post text no longer carries its author's handle,
+    so without this an "@handle" entry would miss that account's own posts.
+    """
+    author = (author_username or "").strip().lstrip("@").lower()
+    if not author:
+        return []
+    return [kw for kw in keywords or [] if kw and kw.startswith("@") and kw[1:].strip().lower() == author]
+
+
 def validate_regex(pattern: str) -> bool:
     """Return True if `pattern` compiles as a regex; for use in serializers."""
     try:

@@ -1,5 +1,5 @@
 """
-Prompt templates for Gemini AI analysis.
+Prompt templates for the AI analysis (sent through the BeeSoft Social API).
 
 Contains structured prompts for signal discovery, sentiment analysis,
 and narrative identification.

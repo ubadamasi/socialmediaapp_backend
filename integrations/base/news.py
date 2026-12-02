@@ -1,7 +1,7 @@
 """
-News provider interface for news ingestion services.
+News interface for news ingestion.
 
-Defines the contract for fetching news articles from external sources.
+Defines the contract for fetching news articles (served by the BeeSoft Social API).
 """
 from abc import abstractmethod
 from dataclasses import dataclass, field
@@ -17,7 +17,7 @@ class NewsArticleData:
     Normalized news article data structure.
 
     This dataclass provides a consistent format for news articles
-    regardless of the source provider.
+    regardless of their source.
     """
     article_id: str
     title: str
@@ -53,10 +53,10 @@ class NewsArticleData:
 
 class NewsProviderInterface(BaseProvider):
     """
-    Abstract interface for news ingestion providers.
+    Abstract interface for news ingestion.
 
-    All news provider implementations must inherit from this class
-    and implement the abstract methods.
+    Implementations must inherit from this class and implement the
+    abstract methods.
     """
 
     @abstractmethod
@@ -71,8 +71,9 @@ class NewsProviderInterface(BaseProvider):
         Fetch the latest news articles.
 
         Args:
-            country: ISO country code to filter news.
-            category: News category filter (business, politics, etc.).
+            country: ISO 3166-1 alpha-2 country code to filter news.
+            category: News category filter (politics, economy, security, social,
+                technology, sports, entertainment or other).
             keywords: Keywords to search for in articles.
             page_size: Maximum number of articles to return.
 
@@ -91,15 +92,20 @@ class NewsProviderInterface(BaseProvider):
         from_date: Optional[datetime] = None,
         to_date: Optional[datetime] = None,
         page_size: int = 50,
+        *,
+        country: Optional[str] = None,
+        category: Optional[str] = None,
     ) -> List[NewsArticleData]:
         """
         Search news articles by query string.
 
         Args:
             query: Search query string.
-            from_date: Start date for search range.
-            to_date: End date for search range.
+            from_date: Start date for search range (not supported: must be None).
+            to_date: End date for search range (not supported: must be None).
             page_size: Maximum number of articles to return.
+            country: Optional ISO country code filter (None: any country).
+            category: Optional news category filter.
 
         Returns:
             List of matching news articles.

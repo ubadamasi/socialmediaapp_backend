@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "rate_limited",
+    "details": null,
+    "message": "Rate limit exceeded. Retry later.",
+    "reason": "client_quota",
+    "request_id": "3b8e2f0a9c4d4e7f8a1b2c3d4e5f6a7b",
+    "retry_after": 12
+  }
+}

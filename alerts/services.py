@@ -16,7 +16,7 @@ from typing import Iterable
 from django.db import transaction
 from django.utils import timezone
 
-from alerts.matchers import find_matches
+from alerts.matchers import find_author_matches, find_matches
 from alerts.models import Alert, ContentFlag, KeywordWatchlist
 from alerts.severity import EMAIL_THRESHOLD, compute_severity
 from core.enums import AlertStatus, FlagSource, FlagType, SeverityBand
@@ -51,10 +51,18 @@ def flag_post_with_keywords(
     """
     Match `post.content` against active KeywordWatchlists and create flags.
 
+    A watchlist entry starting with "@" also matches the post's author
+    (`author_username`, case-insensitive), so a watched account's own posts
+    are flagged.
+
     `watchlists` may be passed by callers that have already snapshotted
     the active set; otherwise it's loaded fresh.
     """
-    if not post or not (post.content or ""):
+    if not post:
+        return []
+    content = post.content or ""
+    author = getattr(post, "author_username", "") or ""
+    if not content and not author:
         return []
 
     snapshot = list(watchlists) if watchlists is not None else active_watchlist_snapshot()
@@ -65,7 +73,8 @@ def flag_post_with_keywords(
     engagement = post.total_engagement if hasattr(post, "total_engagement") else 0
 
     for wl in snapshot:
-        matched = find_matches(post.content, wl.keywords or [], wl.regex_patterns or [])
+        matched = find_matches(content, wl.keywords or [], wl.regex_patterns or [])
+        matched += [kw for kw in find_author_matches(author, wl.keywords or []) if kw not in matched]
         if not matched:
             continue
 

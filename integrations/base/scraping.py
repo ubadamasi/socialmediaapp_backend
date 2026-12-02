@@ -1,7 +1,8 @@
 """
-Scraping provider interface for deep content extraction.
+Scraping interface for deep content extraction.
 
-Defines the contract for scraping user profiles and conversation threads.
+Defines the contract for scraping user profiles and conversation threads (served by the BeeSoft Social API, where
+it is switched off unless enabled for this deployment).
 """
 from abc import abstractmethod
 from dataclasses import dataclass, field
@@ -125,10 +126,10 @@ class ScrapedThreadData:
 
 class ScrapingProviderInterface(BaseProvider):
     """
-    Abstract interface for deep scraping providers.
+    Abstract interface for deep scraping.
 
-    All scraping implementations must inherit from this class
-    and implement the abstract methods.
+    Implementations must inherit from this class and implement the
+    abstract methods.
     """
 
     @abstractmethod

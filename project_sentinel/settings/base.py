@@ -3,6 +3,7 @@ Base settings for Project Sentinel.
 
 These settings are shared across all environments.
 """
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -194,24 +195,27 @@ ALERT_NOTIFICATION_EMAILS = config(
     'ALERT_NOTIFICATION_EMAILS', default='', cast=Csv()
 )
 
-# External API Configuration
-NEWSDATA_API_KEY = config('NEWSDATA_API_KEY', default='')
-APIDIRECT_API_KEY = config('APIDIRECT_API_KEY', default='')
-GEMINI_API_KEY = config('GEMINI_API_KEY', default='')
-GEMINI_MODEL = config('GEMINI_MODEL', default='')  # empty: GeminiProvider.DEFAULT_MODEL_ID
-# Per-task models (empty: GEMINI_MODEL), e.g. a more consistent model for sentiment only (see the AI evaluation).
-GEMINI_DISCOVERY_MODEL = config('GEMINI_DISCOVERY_MODEL', default='')
-GEMINI_SENTIMENT_MODEL = config('GEMINI_SENTIMENT_MODEL', default='')
-GEMINI_NARRATIVE_MODEL = config('GEMINI_NARRATIVE_MODEL', default='')
-APIFY_API_KEY = config('APIFY_API_KEY', default='')
-
-# Provider Configuration (which provider to use for each capability)
-PROVIDER_CONFIG = {
-    'news': 'newsdata',
-    'social': 'apidirect',
-    'ai': 'gemini',
-    'scraping': 'apify',
-}
+# BeeSoft Social API: the one external service for news, social search, AI analysis and scraping (integrations/).
+# One URL and one client key per deployment. Unset, the console still runs, the flow steps that need the service
+# fail with a clear error and the system status reports it as unconfigured.
+BEESOFT_SOCIAL_API_URL = config('BEESOFT_SOCIAL_API_URL', default='')
+BEESOFT_SOCIAL_API_KEY = config('BEESOFT_SOCIAL_API_KEY', default='')
+# Seconds to wait for an answer: the service's own time budget for the call plus 30 s, so the service always answers
+# (with its own error if need be) first. Tied to the service's contract: change them only together with it.
+BEESOFT_SOCIAL_API_TIMEOUT = config('BEESOFT_SOCIAL_API_TIMEOUT', default=75, cast=int)  # news and social search
+BEESOFT_SOCIAL_API_AI_TIMEOUT = config('BEESOFT_SOCIAL_API_AI_TIMEOUT', default=330, cast=int)
+BEESOFT_SOCIAL_API_SCRAPING_TIMEOUT = config('BEESOFT_SOCIAL_API_SCRAPING_TIMEOUT', default=210, cast=int)
+# The AI model, as one of the service's model aliases (e.g. bsa-ai-1). First match wins: evaluate_ai --model, the
+# task's own setting, SENTINEL_AI_MODEL; all empty: the service's default for this deployment. A pin keeps the model
+# under this deployment's control (see the AI evaluation before changing it).
+SENTINEL_AI_MODEL = config('SENTINEL_AI_MODEL', default='')
+SENTINEL_AI_DISCOVERY_MODEL = config('SENTINEL_AI_DISCOVERY_MODEL', default='')
+SENTINEL_AI_SENTIMENT_MODEL = config('SENTINEL_AI_SENTIMENT_MODEL', default='')
+SENTINEL_AI_NARRATIVE_MODEL = config('SENTINEL_AI_NARRATIVE_MODEL', default='')
+# `manage.py test` never reaches a real service, whatever .env holds: tests answer through integrations.testing.
+if len(sys.argv) > 1 and sys.argv[1] == 'test':
+    BEESOFT_SOCIAL_API_URL = ''
+    BEESOFT_SOCIAL_API_KEY = ''
 
 # Logging
 LOGGING = {
@@ -274,8 +278,9 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
 DASHBOARD_CACHE_SECONDS = config('DASHBOARD_CACHE_SECONDS', default=0, cast=int)
 
 # Author profiling (the flows' enrichment step: profiles, follower counts and threads of the authors found, scraped
-# through Apify) is high-risk processing under the NDPA 2023, so it is off platform-wide until the NITDA Data
-# Protection Officer approves it in the DPIA. When off, flows skip the step whatever their own configuration says.
+# through the BeeSoft Social API) is high-risk processing under the NDPA 2023, so it is off platform-wide until the
+# NITDA Data Protection Officer approves it in the DPIA. When off, flows skip the step whatever their own
+# configuration says.
 ENRICHMENT_ENABLED = config('ENRICHMENT_ENABLED', default=False, cast=bool)
 
 # Retention of collected data (listening.retention): sessions, posts, articles, reports and alerts older than this

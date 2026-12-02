@@ -1,0 +1,20 @@
+{
+  "profile": {
+    "avatar_url": "https://images.example.com/avatars/example_commuter.jpg",
+    "bio": "Daily notes on getting around Lagos.",
+    "display_name": "Example Commuter",
+    "follower_count": 1830,
+    "following_count": 412,
+    "is_private": false,
+    "is_verified": false,
+    "joined_date": "2019-03-14T10:00:00Z",
+    "location": "Lagos, Nigeria",
+    "platform": "twitter",
+    "post_count": 9620,
+    "profile_url": "https://twitter.com/example_commuter",
+    "user_id": "9990000000000000021",
+    "username": "example_commuter",
+    "website": null
+  },
+  "retrieved_at": "2026-11-30T09:15:02Z"
+}

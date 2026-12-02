@@ -1,24 +1,29 @@
 """
-Integrations module for external service providers.
-
-This module provides a service-agnostic integration layer that allows
-swapping providers without changing business logic.
+Integration layer: news, social search, AI analysis and scraping, all through one external service, the BeeSoft Social
+API (one URL and one client key; see integrations.client). The flow steps get their services from ProviderRegistry.
 """
-from .registry import ProviderRegistry, get_provider
+from .registry import ProviderRegistry
 from .exceptions import (
     IntegrationError,
-    ProviderNotFoundError,
-    ProviderConfigurationError,
+    SocialApiError,
+    ServiceConfigurationError,
+    ServiceAuthError,
+    CapabilityDisabledError,
     RateLimitError,
     APIResponseError,
+    ServiceUnavailableError,
+    ServiceTimeoutError,
 )
 
 __all__ = [
     "ProviderRegistry",
-    "get_provider",
     "IntegrationError",
-    "ProviderNotFoundError",
-    "ProviderConfigurationError",
+    "SocialApiError",
+    "ServiceConfigurationError",
+    "ServiceAuthError",
+    "CapabilityDisabledError",
     "RateLimitError",
     "APIResponseError",
+    "ServiceUnavailableError",
+    "ServiceTimeoutError",
 ]

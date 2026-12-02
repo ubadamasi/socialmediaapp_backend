@@ -115,7 +115,7 @@ def run_scheduled_flow(flow_schedule_id: str) -> dict:
     worker is free to pick up other ticks.
     """
     from flows.models import FlowSchedule
-    from flows.services import initiate_flow_execution, validate_flow_config
+    from flows.services import initiate_flow_execution, normalise_news_settings, validate_flow_config
 
     logger.info(f"Scheduled fire for FlowSchedule {flow_schedule_id}")
 
@@ -154,7 +154,8 @@ def run_scheduled_flow(flow_schedule_id: str) -> dict:
             name=run_name,
             description=schedule.description,
             flow_type=schedule.flow_type,
-            config=schedule.config,
+            # Schedules saved by earlier versions may hold "NG" or a legacy category such as "business".
+            config=normalise_news_settings(schedule.config),
             user=schedule.created_by,
             schedule=schedule,
         )

@@ -1,10 +1,12 @@
 """
-Pydantic schemas for Gemini structured output.
+Pydantic schemas of the AI answers (structured output).
 
-These schemas define the expected response format from Gemini API.
+These schemas define the expected response format of each AI task. Their JSON Schema export (the *_RESPONSE_SCHEMA
+constants at the end) is sent with each request to the BeeSoft Social API as `response_schema`; the service requires the
+model to answer in that shape. Sentinel still reads the answers tolerantly (with defaults), not by validating them.
 """
-from typing import List, Dict, Optional
-from pydantic import BaseModel, Field
+from typing import List, Optional
+from pydantic import BaseModel, Field, TypeAdapter
 
 
 class TopicSchema(BaseModel):
@@ -111,3 +113,10 @@ class NarrativeSchema(BaseModel):
     themes: List[ThemeSchema] = Field(description="Thematic breakdown")
     entities: List[EntitySchema] = Field(description="Key entities mentioned")
     summary: str = Field(description="Summary of narrative analysis")
+
+
+# The JSON Schema sent as `response_schema` for each task (pydantic's export, with $defs/$ref, anyOf with null, titles
+# and defaults). Changing a model above changes what the model is asked for: re-run `manage.py evaluate_ai`.
+DISCOVERY_RESPONSE_SCHEMA = TypeAdapter(SignalDiscoverySchema).json_schema()
+SENTIMENT_RESPONSE_SCHEMA = TypeAdapter(List[SentimentSchema]).json_schema()
+NARRATIVE_RESPONSE_SCHEMA = TypeAdapter(NarrativeSchema).json_schema()

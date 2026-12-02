@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "EntitySchema": {
+      "description": "Schema for an identified entity.",
+      "properties": {
+        "name": {
+          "description": "Entity name",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "description": "Entity type: person, organization, location, event",
+          "title": "Type",
+          "type": "string"
+        },
+        "mentions": {
+          "default": 1,
+          "description": "Number of mentions",
+          "title": "Mentions",
+          "type": "integer"
+        },
+        "sentiment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Associated sentiment",
+          "title": "Sentiment"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "title": "EntitySchema",
+      "type": "object"
+    },
+    "ThemeSchema": {
+      "description": "Schema for a narrative theme.",
+      "properties": {
+        "theme": {
+          "description": "Theme description",
+          "title": "Theme",
+          "type": "string"
+        },
+        "prevalence": {
+          "description": "How prevalent this theme is",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Prevalence",
+          "type": "number"
+        },
+        "supporting_evidence": {
+          "description": "Example quotes or evidence",
+          "items": {
+            "type": "string"
+          },
+          "title": "Supporting Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "theme",
+        "prevalence"
+      ],
+      "title": "ThemeSchema",
+      "type": "object"
+    }
+  },
+  "description": "Schema for narrative analysis response.",
+  "properties": {
+    "dominant_narratives": {
+      "description": "Main narratives identified",
+      "items": {
+        "type": "string"
+      },
+      "title": "Dominant Narratives",
+      "type": "array"
+    },
+    "themes": {
+      "description": "Thematic breakdown",
+      "items": {
+        "$ref": "#/$defs/ThemeSchema"
+      },
+      "title": "Themes",
+      "type": "array"
+    },
+    "entities": {
+      "description": "Key entities mentioned",
+      "items": {
+        "$ref": "#/$defs/EntitySchema"
+      },
+      "title": "Entities",
+      "type": "array"
+    },
+    "summary": {
+      "description": "Summary of narrative analysis",
+      "title": "Summary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "dominant_narratives",
+    "themes",
+    "entities",
+    "summary"
+  ],
+  "title": "NarrativeSchema",
+  "type": "object"
+}

@@ -232,10 +232,11 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         return context
 
     for post in session_posts:
+        # Only the text and platform go to the AI service; _post_id stays here, for routing flags back to the post.
+        # The author is never passed (data minimisation, NDPA 2023).
         post_data = {
-            "content": post.content,
+            "content": post.content or "",
             "platform": post.platform,
-            "author": post.author_username,
             "_post_id": str(post.id),
         }
         if post.signal_id:
@@ -245,14 +246,14 @@ def execute_step(context: "FlowContext") -> "FlowContext":
 
     logger.info(f"Found posts for {len(posts_by_signal)} signals, {len(posts_without_signal)} unlinked posts")
 
-    # Get AI provider
+    # Get the AI analysis service
     try:
         registry = ProviderRegistry()
         ai_provider = registry.get_ai_provider()
     except Exception as e:
-        logger.error(f"Failed to get AI provider: {e}")
+        logger.error(f"Failed to get the AI service: {e}")
         raise IntegrationError(
-            f"Failed to initialize AI provider: {e}",
+            f"Failed to initialize the AI service: {e}",
             provider="ai",
             original_error=e,
         )

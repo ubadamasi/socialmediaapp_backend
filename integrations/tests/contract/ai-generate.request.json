@@ -1,0 +1,30 @@
+{
+  "prompt": "\nClassify the sentiment of each post as positive, neutral or negative.\n\nPost 1 (twitter): Queues at the filling stations in Ikeja again this morning. #FuelPrice #Lagos\nPost 2 (twitter): Prices at the pump went up again overnight. What is the plan?\n",
+  "response_schema": {
+    "items": {
+      "properties": {
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "post_number": {
+          "description": "The number of the post, as given in the prompt",
+          "type": "integer"
+        },
+        "sentiment": {
+          "description": "positive, neutral, or negative",
+          "type": "string"
+        }
+      },
+      "required": [
+        "post_number",
+        "sentiment",
+        "confidence"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "task": "sentiment"
+}

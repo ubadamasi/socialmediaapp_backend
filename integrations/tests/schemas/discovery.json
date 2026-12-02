@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "KeywordScore": {
+      "description": "Schema for keyword with confidence score.",
+      "properties": {
+        "keyword": {
+          "description": "The keyword",
+          "title": "Keyword",
+          "type": "string"
+        },
+        "score": {
+          "description": "Confidence score between 0 and 1",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "keyword",
+        "score"
+      ],
+      "title": "KeywordScore",
+      "type": "object"
+    },
+    "TopicSchema": {
+      "description": "Schema for a discovered topic.",
+      "properties": {
+        "name": {
+          "description": "Topic name",
+          "title": "Name",
+          "type": "string"
+        },
+        "relevance_score": {
+          "description": "Relevance score between 0 and 1",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Relevance Score",
+          "type": "number"
+        },
+        "related_keywords": {
+          "description": "Related keywords",
+          "items": {
+            "type": "string"
+          },
+          "title": "Related Keywords",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "relevance_score"
+      ],
+      "title": "TopicSchema",
+      "type": "object"
+    }
+  },
+  "description": "Schema for signal discovery response.",
+  "properties": {
+    "keywords": {
+      "description": "Extracted trending keywords",
+      "items": {
+        "type": "string"
+      },
+      "title": "Keywords",
+      "type": "array"
+    },
+    "hashtags": {
+      "description": "Generated hashtags for social search",
+      "items": {
+        "type": "string"
+      },
+      "title": "Hashtags",
+      "type": "array"
+    },
+    "topics": {
+      "description": "Identified topics with relevance",
+      "items": {
+        "$ref": "#/$defs/TopicSchema"
+      },
+      "title": "Topics",
+      "type": "array"
+    },
+    "keyword_scores": {
+      "description": "Confidence scores for keywords",
+      "items": {
+        "$ref": "#/$defs/KeywordScore"
+      },
+      "title": "Keyword Scores",
+      "type": "array"
+    }
+  },
+  "required": [
+    "keywords",
+    "hashtags",
+    "topics"
+  ],
+  "title": "SignalDiscoverySchema",
+  "type": "object"
+}

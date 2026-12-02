@@ -1,0 +1,38 @@
+{
+  "retrieved_at": "2026-11-30T09:15:02Z",
+  "thread": {
+    "participants": [
+      "example_driver",
+      "example_resident"
+    ],
+    "platform": "twitter",
+    "replies": [
+      {
+        "author_username": "example_driver",
+        "content": "Same in Ojota. Two hours and still waiting.",
+        "likes": 18,
+        "published_at": "2026-11-30T08:10:00Z",
+        "replies_count": 2,
+        "reply_id": "9990000000000000013"
+      },
+      {
+        "author_username": "example_resident",
+        "content": "The station on Bode Thomas had fuel at 7am.",
+        "likes": 9,
+        "published_at": "2026-11-30T08:21:00Z",
+        "replies_count": 0,
+        "reply_id": "9990000000000000014"
+      }
+    ],
+    "root_post": {
+      "author": "example_commuter",
+      "comments": null,
+      "content": "Queues at the filling stations in Ikeja again this morning. #FuelPrice #Lagos",
+      "id": "9990000000000000011",
+      "likes": 124,
+      "retweets": 31
+    },
+    "thread_id": "9990000000000000011",
+    "total_replies": 2
+  }
+}

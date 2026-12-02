@@ -4,6 +4,7 @@ Services for system monitoring.
 Provides system metrics collection and service health checks.
 """
 import logging
+import re
 import time
 from datetime import datetime, timedelta
 from typing import Any
@@ -14,6 +15,13 @@ from django.db import connection
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
+
+# The BeeSoft Social API's capabilities (GET /v1/status), the states in which calls work ("unknown": no call yet since
+# the service started), and the capabilities the flows can do without (scraping: the optional enrichment step).
+SOCIAL_API_CAPABILITIES = ("news", "social", "ai", "scraping")
+SOCIAL_API_WORKING_STATES = ("ok", "unknown")
+_STATE_RE = re.compile(r"[a-z_]{1,20}")
+_VERSION_RE = re.compile(r"[A-Za-z0-9._+-]{1,40}")
 
 
 class SystemMetricsService:
@@ -197,78 +205,70 @@ class ServiceHealthService:
             }
 
     @staticmethod
-    def check_external_api(name: str, check_func: callable) -> dict[str, Any]:
-        """Generic external API health check."""
-        start = time.time()
+    def check_beesoft_social_api() -> dict[str, Any]:
+        """
+        Check the BeeSoft Social API, the one external service behind news, social search, AI analysis and scraping
+        (GET /v1/status: one quick request, which makes no call further on).
+
+        - unconfigured: BEESOFT_SOCIAL_API_URL or BEESOFT_SOCIAL_API_KEY is not set (or the URL is not one).
+        - unhealthy: the service refused this deployment's client key (or address).
+        - unavailable: the service could not be reached, or did not answer properly.
+        - healthy: every capability that is enabled for this deployment (enabled_for_client, and not disabled) is
+          working ("ok", or "unknown" before the service's first call).
+        - degraded: anything else (an enabled capability failing).
+
+        A capability that is not enabled does not count towards the status (a flow that needs it says so when it
+        runs); the message, which summarises each capability and the service's version, names it "not enabled",
+        "disabled" or "unconfigured".
+        """
+        from integrations import client as social_api
+        from integrations.exceptions import IntegrationError, ServiceAuthError, ServiceConfigurationError
+
+        checked = timezone.now().isoformat()
+        start = time.monotonic()
         try:
-            result = check_func()
-            latency_ms = round((time.time() - start) * 1000, 2)
-            return {
-                "status": "healthy" if result else "degraded",
-                "latency_ms": latency_ms,
-                "last_check": timezone.now().isoformat(),
-            }
-        except Exception as e:
+            answer = social_api.get_client().status()
+        except ServiceConfigurationError as e:
+            return {"status": "unconfigured", "message": str(e), "last_check": checked}
+        except ServiceAuthError as e:
             return {
                 "status": "unhealthy",
                 "error": str(e),
-                "last_check": timezone.now().isoformat(),
+                "latency_ms": round((time.monotonic() - start) * 1000, 2),
+                "last_check": checked,
             }
-
-    @classmethod
-    def check_newsdata_api(cls) -> dict[str, Any]:
-        """Check NewsData API availability."""
-        api_key = getattr(settings, "NEWSDATA_API_KEY", None)
-        if not api_key:
+        except IntegrationError as e:
             return {
-                "status": "unconfigured",
-                "message": "API key not configured",
+                "status": "unavailable",
+                "error": str(e),
+                "latency_ms": round((time.monotonic() - start) * 1000, 2),
+                "last_check": checked,
             }
-        return {
-            "status": "configured",
-            "last_check": timezone.now().isoformat(),
-        }
+        latency_ms = round((time.monotonic() - start) * 1000, 2)
 
-    @classmethod
-    def check_apidirect_api(cls) -> dict[str, Any]:
-        """Check API Direct social-listening API availability."""
-        api_key = getattr(settings, "APIDIRECT_API_KEY", None)
-        if not api_key:
-            return {
-                "status": "unconfigured",
-                "message": "API key not configured",
-            }
+        capabilities = answer.get("capabilities")
+        capabilities = capabilities if isinstance(capabilities, dict) else {}
+        healthy = True
+        summary = []
+        for name in sorted(SOCIAL_API_CAPABILITIES):
+            state = capabilities.get(name)
+            state = state if isinstance(state, dict) else {}
+            reported = state.get("status")
+            reported = reported if isinstance(reported, str) and _STATE_RE.fullmatch(reported) else "unknown"
+            enabled = bool(state.get("enabled_for_client")) and reported != "disabled"
+            if enabled:
+                healthy = healthy and reported in SOCIAL_API_WORKING_STATES
+                summary.append(f"{name} {reported}")
+            else:
+                summary.append(f"{name} {reported if reported in ('disabled', 'unconfigured') else 'not enabled'}")
+        version = answer.get("version")
+        version = version if isinstance(version, str) and _VERSION_RE.fullmatch(version) else "unknown"
+        summary.append(f"version {version}")
         return {
-            "status": "configured",
-            "last_check": timezone.now().isoformat(),
-        }
-
-    @classmethod
-    def check_gemini_api(cls) -> dict[str, Any]:
-        """Check Gemini API availability."""
-        api_key = getattr(settings, "GEMINI_API_KEY", None)
-        if not api_key:
-            return {
-                "status": "unconfigured",
-                "message": "API key not configured",
-            }
-        return {
-            "status": "configured",
-            "last_check": timezone.now().isoformat(),
-        }
-
-    @classmethod
-    def check_apify_api(cls) -> dict[str, Any]:
-        """Check Apify API availability."""
-        api_key = getattr(settings, "APIFY_API_KEY", None)
-        if not api_key:
-            return {
-                "status": "unconfigured",
-                "message": "API key not configured",
-            }
-        return {
-            "status": "configured",
-            "last_check": timezone.now().isoformat(),
+            "status": "healthy" if healthy else "degraded",
+            "message": "; ".join(summary),
+            "latency_ms": latency_ms,
+            "last_check": checked,
         }
 
     @classmethod
@@ -278,15 +278,12 @@ class ServiceHealthService:
             "database": cls.check_database(),
             "cache": cls.check_cache(),
             "task_queue": cls.check_task_queue(),
-            "newsdata_api": cls.check_newsdata_api(),
-            "apidirect_api": cls.check_apidirect_api(),
-            "gemini_api": cls.check_gemini_api(),
-            "apify_api": cls.check_apify_api(),
+            "beesoft_social_api": cls.check_beesoft_social_api(),
         }
 
         # Determine overall status
         statuses = [s.get("status") for s in services.values()]
-        if all(s in ("healthy", "configured") for s in statuses):
+        if all(s == "healthy" for s in statuses):
             overall = "healthy"
         elif any(s == "unhealthy" for s in statuses):
             overall = "unhealthy"

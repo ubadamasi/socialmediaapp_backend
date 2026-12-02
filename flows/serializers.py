@@ -5,9 +5,29 @@ from rest_framework import serializers
 
 from core.enums import FlowStatus, FlowType, OverlapPolicy, ScheduleFrequency
 from flows.models import FlowExecution, FlowSchedule
-from flows.services import validate_flow_config
+from flows.services import (
+    is_country_code,
+    news_settings_errors,
+    normalise_country,
+    normalise_news_settings,
+    validate_flow_config,
+)
+from integrations.services.news import NEWS_CATEGORIES, normalise_category
 from listening.models import ListeningSession, NewsArticle, SocialPost
 from signals.models import Signal
+
+
+class NewsCategoryField(serializers.ChoiceField):
+    """
+    One of the neutral news categories. A value stored by earlier versions (e.g. "business") is still accepted and
+    becomes its neutral category ("economy"), so older API clients and saved forms keep working.
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__(choices=NEWS_CATEGORIES, **kwargs)
+
+    def to_internal_value(self, data):
+        return super().to_internal_value(normalise_category(data) or data)
 
 
 class FlowInitiationSerializer(serializers.Serializer):
@@ -29,9 +49,9 @@ class FlowInitiationSerializer(serializers.Serializer):
 
     # Configuration for autonomous flow
     news_categories = serializers.ListField(
-        child=serializers.CharField(max_length=100),
+        child=NewsCategoryField(),
         required=False,
-        help_text="News categories to monitor (for autonomous flow)",
+        help_text="News categories to monitor (for autonomous flow): " + ", ".join(NEWS_CATEGORIES),
     )
     news_keywords = serializers.ListField(
         child=serializers.CharField(max_length=255),
@@ -61,8 +81,10 @@ class FlowInitiationSerializer(serializers.Serializer):
     country = serializers.CharField(
         max_length=10,
         required=False,
+        allow_blank=True,
+        allow_null=True,
         default="ng",
-        help_text="Country code for news filtering",
+        help_text="Two-letter country code (ISO 3166-1 alpha-2) for news filtering; empty means ng",
     )
     max_news_articles = serializers.IntegerField(
         required=False,
@@ -83,6 +105,14 @@ class FlowInitiationSerializer(serializers.Serializer):
         default=True,
         help_text="Enable deep scraping enrichment",
     )
+
+    def validate_news_categories(self, value):
+        return list(dict.fromkeys(value))  # a legacy value and its neutral category are one category
+
+    def validate_country(self, value):
+        if not is_country_code(value):
+            raise serializers.ValidationError("Use a two-letter country code (ISO 3166-1 alpha-2), e.g. ng.")
+        return normalise_country(value)
 
     def validate(self, attrs):
         """Validate flow configuration based on flow type."""
@@ -353,6 +383,17 @@ class FlowScheduleSerializer(serializers.ModelSerializer):
                 "day_of_week must be between 0 (Monday) and 6 (Sunday)"
             )
         return value
+
+    def validate_config(self, value):
+        """Country and news categories in the news service's vocabulary (legacy categories are mapped)."""
+        if value is None:
+            return value
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("config must be an object")
+        errors = news_settings_errors(value)
+        if errors:
+            raise serializers.ValidationError(errors)
+        return normalise_news_settings(value)
 
     def validate(self, attrs):
         # Merge with existing instance for partial updates

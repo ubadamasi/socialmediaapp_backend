@@ -48,13 +48,13 @@ def enrich_signal_posts(signal_id: str, config: dict) -> dict:
         logger.error(f"Signal not found: {signal_id}")
         return {"error": f"Signal {signal_id} not found"}
 
-    # Get scraping provider
+    # Get the scraping service
     try:
         registry = ProviderRegistry()
         scraping_provider = registry.get_scraping_provider()
     except Exception as e:
-        logger.error(f"Failed to get scraping provider: {e}")
-        return {"error": f"Scraping provider unavailable: {e}"}
+        logger.error(f"Failed to get the scraping service: {e}")
+        return {"error": f"Scraping service unavailable: {e}"}
 
     # Configuration
     max_profiles = config.get("max_profiles", 10)

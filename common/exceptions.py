@@ -28,19 +28,38 @@ class ValidationError(SentinelException):
 
 class IntegrationError(SentinelException):
     """
-    Raised when external service integration fails.
+    Raised when an external service call fails.
 
-    Used for API errors, timeouts, and connection failures.
+    The one base class for every integration failure: integrations.exceptions re-exports this class and derives the
+    BeeSoft Social API errors from it, so `except IntegrationError` catches all of them.
+
+    str(e) is written by Sentinel from a fixed, neutral vocabulary. Text the external service returned goes only to
+    `detail` (and the logs), never into the message, so stored error messages never carry it.
+
+    Attributes:
+        provider: Which part of Sentinel made the call (e.g. "news"), when the caller says so.
+        original_error: The exception this one wraps, if any.
+        detail: The service's own explanation, when it gave one (not shown to users).
+        request_id: The request id of the failed call, when there was one.
+        code: The service's error code when it gave one, otherwise the class default.
     """
+    default_code = "INTEGRATION_ERROR"
+
     def __init__(
         self,
         message: str,
         provider: str = None,
-        original_error: Exception = None
+        original_error: Exception = None,
+        *,
+        code: str = None,
+        detail: str = None,
+        request_id: str = None,
     ):
         self.provider = provider
         self.original_error = original_error
-        super().__init__(message, code="INTEGRATION_ERROR")
+        self.detail = detail
+        self.request_id = request_id
+        super().__init__(message, code=code or self.default_code)
 
 
 class FlowExecutionError(SentinelException):
@@ -68,11 +87,3 @@ class ConfigurationError(SentinelException):
     """
     pass
 
-
-class ProviderNotFoundError(SentinelException):
-    """
-    Raised when a requested provider is not registered.
-
-    Used when looking up providers in the registry.
-    """
-    pass

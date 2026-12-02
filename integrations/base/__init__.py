@@ -1,5 +1,5 @@
-"""Base interfaces for service providers."""
-from .provider import BaseProvider, ProviderConfig
+"""Interfaces and data classes of the integration services (news, social, AI, scraping)."""
+from .provider import BaseProvider
 from .news import NewsProviderInterface, NewsArticleData
 from .social import SocialListeningProviderInterface, SocialPostData
 from .ai import (
@@ -16,7 +16,6 @@ from .scraping import (
 
 __all__ = [
     "BaseProvider",
-    "ProviderConfig",
     "NewsProviderInterface",
     "NewsArticleData",
     "SocialListeningProviderInterface",

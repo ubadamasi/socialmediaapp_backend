@@ -1,7 +1,7 @@
 """
 News ingestion task.
 
-Fetches news articles from configured providers and stores them in the database.
+Fetches news articles through the BeeSoft Social API (integrations) and stores them in the database.
 """
 import logging
 from typing import TYPE_CHECKING
@@ -37,17 +37,17 @@ def execute_step(context: "FlowContext") -> "FlowContext":
     config = context.config or {}
     categories = config.get("news_categories", [])
     keywords = config.get("news_keywords", [])
-    country = config.get("country", "ng")  # Default to Nigeria
+    country = config.get("country") or "ng"  # Default to Nigeria (the news service lower-cases it)
     max_articles = config.get("max_news_articles", 50)
 
-    # Get news provider
+    # Get the news service
     try:
         registry = ProviderRegistry()
         news_provider = registry.get_news_provider()
     except Exception as e:
-        logger.error(f"Failed to get news provider: {e}")
+        logger.error(f"Failed to get the news service: {e}")
         raise IntegrationError(
-            f"Failed to initialize news provider: {e}",
+            f"Failed to initialize the news service: {e}",
             provider="news",
             original_error=e,
         )
@@ -145,8 +145,8 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         {
             "article_id": a.article_id,
             "title": a.title,
-            "description": a.description,
-            "content": a.content,
+            "description": a.description or "",
+            "content": a.content or "",
             "source_name": a.source_name,
             "keywords": a.keywords,
         }

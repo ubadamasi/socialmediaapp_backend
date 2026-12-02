@@ -92,14 +92,14 @@ def execute_step(context: "FlowContext") -> "FlowContext":
 
     logger.info(f"Searching for {len(keywords_to_search)} keywords")
 
-    # Get social provider
+    # Get the social search service
     try:
         registry = ProviderRegistry()
         social_provider = registry.get_social_provider()
     except Exception as e:
-        logger.error(f"Failed to get social provider: {e}")
+        logger.error(f"Failed to get the social search service: {e}")
         raise IntegrationError(
-            f"Failed to initialize social provider: {e}",
+            f"Failed to initialize the social search service: {e}",
             provider="social",
             original_error=e,
         )
@@ -230,7 +230,7 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         logger.info(f"Skipped {suppressed_count} post(s) by suppressed authors")
 
     # Update context: what the later steps (narrative analysis) see. Suppressed authors' posts are left out here too,
-    # so their text never reaches the AI provider either.
+    # so their text never reaches the AI service either.
     context.social_posts = [
         {
             "post_id": p.post_id,

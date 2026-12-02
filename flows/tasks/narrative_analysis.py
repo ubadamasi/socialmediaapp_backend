@@ -39,12 +39,12 @@ def execute_step(context: "FlowContext") -> "FlowContext":
     # Combine content from news and social posts
     content_items = []
 
-    # Add news articles
+    # Add news articles (content may be missing (null) for some sources: the description stands in)
     for article in context.news_articles[:20]:
         content_items.append({
             "type": "news",
-            "title": article.get("title", ""),
-            "content": article.get("content", article.get("description", ""))[:500],
+            "title": article.get("title") or "",
+            "content": (article.get("content") or article.get("description") or "")[:500],
         })
 
     # Add social posts
@@ -52,21 +52,21 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         content_items.append({
             "type": "social",
             "platform": post.get("platform", ""),
-            "content": post.get("content", ""),
+            "content": post.get("content") or "",
         })
 
     if not content_items:
         logger.warning("No content available for narrative analysis")
         return context
 
-    # Get AI provider
+    # Get the AI analysis service
     try:
         registry = ProviderRegistry()
         ai_provider = registry.get_ai_provider()
     except Exception as e:
-        logger.error(f"Failed to get AI provider: {e}")
+        logger.error(f"Failed to get the AI service: {e}")
         raise IntegrationError(
-            f"Failed to initialize AI provider: {e}",
+            f"Failed to initialize the AI service: {e}",
             provider="ai",
             original_error=e,
         )

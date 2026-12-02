@@ -1,0 +1,24 @@
+{
+  "count": 1,
+  "items": [
+    {
+      "article_id": "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d",
+      "category": "economy",
+      "content": "Long queues formed at filling stations across Lagos on Sunday as motorists waited for supply.",
+      "country": "ng",
+      "description": "Motorists reported long queues across the city as supply tightened over the weekend.",
+      "image_url": null,
+      "keywords": [
+        "fuel",
+        "lagos"
+      ],
+      "language": "en",
+      "published_at": "2026-11-30T06:05:00Z",
+      "source_name": "Example Business Review",
+      "source_url": "https://business.example.ng/energy/2026/11/30/fuel-queues-lagos",
+      "title": "Fuel queues return to Lagos filling stations"
+    }
+  ],
+  "retrieved_at": "2026-11-30T09:15:02Z",
+  "truncated": false
+}

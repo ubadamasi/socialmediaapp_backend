@@ -1,0 +1,55 @@
+{
+  "count": 2,
+  "items": [
+    {
+      "author_display_name": "Example Commuter",
+      "author_id": null,
+      "author_username": "example_commuter",
+      "content": "Queues at the filling stations in Ikeja again this morning. #FuelPrice #Lagos",
+      "engagement": {
+        "comments": 12,
+        "likes": 124,
+        "quotes": 4,
+        "shares": 31,
+        "views": 5820
+      },
+      "hashtags": [
+        "FuelPrice",
+        "Lagos"
+      ],
+      "is_repost": false,
+      "language": "en",
+      "media_urls": [],
+      "mentions": [],
+      "platform": "twitter",
+      "post_id": "https://x.com/example_commuter/status/9990000000000000011",
+      "post_url": "https://x.com/example_commuter/status/9990000000000000011",
+      "published_at": "2026-11-30T07:58:00Z"
+    },
+    {
+      "author_display_name": "Example Watch",
+      "author_id": null,
+      "author_username": "example_watch",
+      "content": "Prices at the pump went up again overnight. @example_ministry what is the plan?",
+      "engagement": {
+        "comments": 7,
+        "likes": 56,
+        "quotes": 1,
+        "shares": 9,
+        "views": 2210
+      },
+      "hashtags": [],
+      "is_repost": false,
+      "language": "en",
+      "media_urls": [],
+      "mentions": [
+        "example_ministry"
+      ],
+      "platform": "twitter",
+      "post_id": "https://x.com/example_watch/status/9990000000000000012",
+      "post_url": "https://x.com/example_watch/status/9990000000000000012",
+      "published_at": "2026-11-30T08:03:00Z"
+    }
+  ],
+  "retrieved_at": "2026-11-30T09:15:02Z"
+}

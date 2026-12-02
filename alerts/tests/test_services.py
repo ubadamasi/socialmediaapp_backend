@@ -165,3 +165,40 @@ class KeywordFlaggingTests(TestCase):
             flags = flag_post_with_keywords(post, watchlists=[self.watchlist])
         self.assertEqual(flags, [])
         self.assertEqual(ContentFlag.objects.count(), 0)
+
+
+class AuthorWatchlistTests(TestCase):
+    """A watchlist entry "@handle" also flags that account's own posts (post text no longer carries the handle)."""
+
+    def setUp(self):
+        self.session = _make_session()
+        self.watchlist = KeywordWatchlist.objects.create(name="Accounts", keywords=["@Watched_Account", "subsidy"],
+                                                         base_severity=60)
+
+    def post(self, content, author):
+        post = _make_post(content=content, session=self.session)
+        post.author_username = author
+        post.save(update_fields=["author_username"])
+        return post
+
+    def flags(self, post):
+        with mock.patch("alerts.services._enqueue_email"):
+            return flag_post_with_keywords(post, watchlists=[self.watchlist])
+
+    def test_the_author_matches_case_insensitively(self):
+        flags = self.flags(self.post("Prices went up again overnight", "watched_account"))
+        self.assertEqual([f.matched_terms for f in flags], [["@Watched_Account"]])
+
+    def test_a_post_with_no_text_by_the_author_is_flagged(self):
+        self.assertEqual(len(self.flags(self.post("", "WATCHED_ACCOUNT"))), 1)
+
+    def test_text_and_author_matches_are_reported_once(self):
+        flags = self.flags(self.post("@watched_account on the subsidy again", "watched_account"))
+        self.assertEqual([sorted(f.matched_terms) for f in flags], [["@Watched_Account", "subsidy"]])
+
+    def test_other_authors_and_plain_keywords_do_not_match_the_author(self):
+        self.assertEqual(self.flags(self.post("Prices went up again", "someone_else")), [])
+        watchlist = KeywordWatchlist.objects.create(name="Plain", keywords=["watched_account"], base_severity=60)
+        with mock.patch("alerts.services._enqueue_email"):
+            self.assertEqual(flag_post_with_keywords(self.post("Prices", "watched_account"), watchlists=[watchlist]),
+                             [])

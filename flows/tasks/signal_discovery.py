@@ -42,25 +42,26 @@ def execute_step(context: "FlowContext") -> "FlowContext":
         logger.warning("No news articles available for signal discovery")
         return context
 
-    # Get AI provider
+    # Get the AI analysis service
     try:
         registry = ProviderRegistry()
         ai_provider = registry.get_ai_provider()
     except Exception as e:
-        logger.error(f"Failed to get AI provider: {e}")
+        logger.error(f"Failed to get the AI service: {e}")
         raise IntegrationError(
-            f"Failed to initialize AI provider: {e}",
+            f"Failed to initialize the AI service: {e}",
             provider="ai",
             original_error=e,
         )
 
-    # Prepare content for analysis
+    # Prepare content for analysis. Content may be missing (null) for some sources: the description stands in.
     news_content = []
     for article in context.news_articles[:20]:  # Limit to 20 articles for efficiency
+        description = article.get("description") or ""
         news_content.append({
-            "title": article.get("title", ""),
-            "description": article.get("description", ""),
-            "content": article.get("content", "")[:1000],  # Truncate long content
+            "title": article.get("title") or "",
+            "description": description,
+            "content": (article.get("content") or description)[:1000],  # Truncate long content
         })
 
     # Get listening session

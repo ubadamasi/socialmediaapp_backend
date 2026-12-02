@@ -1,0 +1,146 @@
+{
+  "ai-generate.request.json": {
+    "kind": "request",
+    "method": "POST",
+    "path": "/v1/ai/generate"
+  },
+  "ai-generate.response.json": {
+    "kind": "response",
+    "method": "POST",
+    "path": "/v1/ai/generate",
+    "status": 200
+  },
+  "ai-models.response.json": {
+    "kind": "response",
+    "method": "GET",
+    "path": "/v1/ai/models",
+    "status": 200
+  },
+  "error-capability_disabled.json": {
+    "code": "capability_disabled",
+    "kind": "error",
+    "status": 403
+  },
+  "error-forbidden.json": {
+    "code": "forbidden",
+    "kind": "error",
+    "status": 403
+  },
+  "error-internal_error.json": {
+    "code": "internal_error",
+    "kind": "error",
+    "status": 500
+  },
+  "error-invalid_request.json": {
+    "code": "invalid_request",
+    "kind": "error",
+    "status": 422
+  },
+  "error-not_found.json": {
+    "code": "not_found",
+    "kind": "error",
+    "status": 404
+  },
+  "error-payload_too_large.json": {
+    "code": "payload_too_large",
+    "kind": "error",
+    "status": 413
+  },
+  "error-rate_limited.json": {
+    "code": "rate_limited",
+    "kind": "error",
+    "status": 429
+  },
+  "error-unauthorized.json": {
+    "code": "unauthorized",
+    "kind": "error",
+    "status": 401
+  },
+  "error-upstream_error.json": {
+    "code": "upstream_error",
+    "kind": "error",
+    "status": 502
+  },
+  "error-upstream_rate_limited.json": {
+    "code": "upstream_rate_limited",
+    "kind": "error",
+    "status": 429
+  },
+  "error-upstream_timeout.json": {
+    "code": "upstream_timeout",
+    "kind": "error",
+    "status": 504
+  },
+  "error-upstream_unavailable.json": {
+    "code": "upstream_unavailable",
+    "kind": "error",
+    "status": 503
+  },
+  "healthz.response.json": {
+    "kind": "response",
+    "method": "GET",
+    "path": "/healthz",
+    "status": 200
+  },
+  "news-latest.request.json": {
+    "kind": "request",
+    "method": "POST",
+    "path": "/v1/news/latest"
+  },
+  "news-latest.response.json": {
+    "kind": "response",
+    "method": "POST",
+    "path": "/v1/news/latest",
+    "status": 200
+  },
+  "news-search.request.json": {
+    "kind": "request",
+    "method": "POST",
+    "path": "/v1/news/search"
+  },
+  "news-search.response.json": {
+    "kind": "response",
+    "method": "POST",
+    "path": "/v1/news/search",
+    "status": 200
+  },
+  "scraping-profile.request.json": {
+    "kind": "request",
+    "method": "POST",
+    "path": "/v1/scraping/profile"
+  },
+  "scraping-profile.response.json": {
+    "kind": "response",
+    "method": "POST",
+    "path": "/v1/scraping/profile",
+    "status": 200
+  },
+  "scraping-thread.request.json": {
+    "kind": "request",
+    "method": "POST",
+    "path": "/v1/scraping/thread"
+  },
+  "scraping-thread.response.json": {
+    "kind": "response",
+    "method": "POST",
+    "path": "/v1/scraping/thread",
+    "status": 200
+  },
+  "social-search.request.json": {
+    "kind": "request",
+    "method": "POST",
+    "path": "/v1/social/search"
+  },
+  "social-search.response.json": {
+    "kind": "response",
+    "method": "POST",
+    "path": "/v1/social/search",
+    "status": 200
+  },
+  "status.response.json": {
+    "kind": "response",
+    "method": "GET",
+    "path": "/v1/status",
+    "status": 200
+  }
+}

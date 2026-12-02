@@ -18,6 +18,10 @@ PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.MD5PasswordHasher',
 ]
 
+# Tests never reach a real BeeSoft Social API: they answer through integrations.testing.fake_social_api.
+BEESOFT_SOCIAL_API_URL = ''
+BEESOFT_SOCIAL_API_KEY = ''
+
 # Django-Q2 - Synchronous execution for tests
 Q_CLUSTER['sync'] = True
 

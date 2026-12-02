@@ -8,10 +8,13 @@ without it.
 Traffic path: browser -> edge Caddy (HTTPS, sentinel.beesoft.com.ng) -> gateway Caddy (deploy/gateway/Caddyfile)
 -> gunicorn. Only the gateway can reach the API container, so the X-Forwarded-* headers it sets are trusted.
 """
+import re
+from urllib.parse import urlsplit
+
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F401,F403
-from .base import LOGGING, Q_CLUSTER, REST_FRAMEWORK, config, Csv
+from .base import BEESOFT_SOCIAL_API_URL, LOGGING, Q_CLUSTER, REST_FRAMEWORK, config, Csv
 
 
 def required(name):
@@ -110,11 +113,38 @@ Q_CLUSTER.update({
     'catch_up': False,
 })
 
-# Logs go to stdout (docker logs). HTTP client libraries stay at WARNING: their request lines can carry provider
-# API keys in query strings. The NewsData client puts its key in the URL and logs whole exception texts (URL
-# included) at ERROR, so it is silenced; its failures still reach the flow's own error handling and log lines.
+# Hosts the BeeSoft Social API may be reached at over plain http: they never leave this machine or its Docker
+# network (a single-label name is a Docker network alias, e.g. beesoft-social-api). An alias needs a letter and must
+# not be a number, decimal or hex (0x...): resolvers read 167772161 or 0x0a000001 as an IPv4 address (10.0.0.1).
+_LOCAL_SERVICE_HOSTS = ('localhost', '127.0.0.1', 'host.docker.internal')
+_DOCKER_ALIAS_RE = re.compile(r'(?!0x[0-9a-f]*\Z)(?=[0-9_-]*[a-z])[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?')
+
+
+def _check_social_api_url(url):
+    """The client key travels with every request, so the BeeSoft Social API URL must be https (but see above)."""
+    if not url:
+        return  # unconfigured: the console runs, the flows say what is missing and so does the system status
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or '').lower()
+    except ValueError:
+        parts, host = None, ''
+    if parts and host and parts.scheme == 'https':
+        return
+    if parts and host and parts.scheme == 'http' and (host in _LOCAL_SERVICE_HOSTS or _DOCKER_ALIAS_RE.fullmatch(host)):
+        return
+    raise ImproperlyConfigured(
+        'BEESOFT_SOCIAL_API_URL must be an https:// URL (http:// only for localhost, 127.0.0.1, '
+        'host.docker.internal or a Docker network alias)'
+    )
+
+
+_check_social_api_url(BEESOFT_SOCIAL_API_URL)
+
+# Logs go to stdout (docker logs). HTTP client libraries stay at WARNING, so their request lines never reach the logs.
+# Sentinel's own client (sentinel.integrations.social_api) logs method, path, status, error code and request id only:
+# never request or response bodies, search terms or the client key.
 LOGGING['root']['level'] = config('SENTINEL_LOG_LEVEL', default='INFO')
 LOGGING['loggers']['sentinel']['level'] = config('SENTINEL_LOG_LEVEL', default='INFO')
-for _name in ('httpx', 'httpcore', 'urllib3', 'requests', 'google_genai', 'apify_client'):
+for _name in ('httpx', 'httpcore', 'urllib3', 'requests'):
     LOGGING['loggers'][_name] = {'handlers': ['console'], 'level': 'WARNING', 'propagate': False}
-LOGGING['loggers']['newsdataapi'] = {'handlers': ['console'], 'level': 'CRITICAL', 'propagate': False}

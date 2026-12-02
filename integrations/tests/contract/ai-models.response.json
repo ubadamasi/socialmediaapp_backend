@@ -1,0 +1,23 @@
+{
+  "defaults": {
+    "discovery": "bsa-ai-1",
+    "narrative": "bsa-ai-1",
+    "sentiment": "bsa-ai-1"
+  },
+  "models": [
+    {
+      "alias": "bsa-ai-1",
+      "default_for": [
+        "discovery",
+        "sentiment",
+        "narrative"
+      ],
+      "description": "General-purpose structured generation; the default for every task."
+    },
+    {
+      "alias": "bsa-ai-2",
+      "default_for": [],
+      "description": "Most consistent structured generation; slower and more expensive."
+    }
+  ]
+}
