@@ -4,7 +4,8 @@
 #   bash /opt/sentinel/backend/deploy/update.sh [--keys <file>]      rebuild and restart the code already here
 # The new images are built while the running version keeps serving; then migrate runs and the stack restarts on the
 # new code. Settings, secrets, data, backups and the administrator's password are kept. The front door's hook is checked
-# and put back if an EFMS update removed it.
+# and put back if an EFMS update removed it. --keys: a keys file from deploy.sh (lib.sh merge_keys). Once the new version
+# answers, settings no release reads any more are removed from sentinel.env (lib.sh drop_env_keys).
 set -euo pipefail
 
 main() {
@@ -12,7 +13,7 @@ main() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --keys)    keys="${2:?--keys needs a file}"; shift ;;
-      -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
+      -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
       -*)        echo "unknown option $1" >&2; exit 2 ;;
       *)         bundle="$1" ;;
     esac
@@ -35,7 +36,7 @@ after_unpack() {
   local keys="${1:-}"
   if [ -n "$keys" ]; then
     [ -f "$keys" ] || die "no such keys file: $keys"
-    merge_env "$keys"
+    merge_keys "$keys"
     rm -f "$keys"
     echo "keys merged from $keys (file removed)"
   fi
@@ -45,6 +46,9 @@ after_unpack() {
   ensure_admin
   if ! is_standalone; then ensure_edge; fi
   wait_https
+  # Only now, with the new version answering: a failed update leaves the settings as they were.
+  drop_env_keys
+  warn_missing_keys
   keep_last_bundles
   local title   # the images this update replaced (untagged now); never another project's
   for title in "Sentinel API" "Sentinel web" "Sentinel gateway" "Sentinel backup" "Sentinel edge" "Sentinel database"; do

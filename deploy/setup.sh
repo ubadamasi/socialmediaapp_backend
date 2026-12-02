@@ -2,7 +2,8 @@
 # Set up Project Sentinel on the server, the first time. Run as root (deploy/deploy.sh does all of this from the Mac):
 #   bash /opt/sentinel/backend/deploy/setup.sh <hostname> --admin-email <email> [--keys <file>]
 #        [--front-door efms|standalone] [--tls auto|files|internal|off] [--backup-recipient age1...]
-# --keys        a KEY=value file (provider and email keys); merged into state/sentinel.env, then deleted
+# --keys        a KEY=value file (the BeeSoft Social API client key and the email keys, from deploy.sh); merged into
+#               state/sentinel.env (lib.sh merge_keys), then deleted
 # --front-door  efms (default; staging: through the host's existing Caddy) or standalone (NITDA's VM: own front door)
 # --tls         standalone only: auto (Let's Encrypt), files (certificate in /opt/sentinel/tls), internal, or off
 #               (behind NITDA's load balancer); deploy/edge/Dockerfile explains each
@@ -21,7 +22,7 @@ main() {
       --front-door)  door="${2:?--front-door needs efms or standalone}"; shift ;;
       --tls)         tls="${2:?--tls needs auto, files, internal or off}"; shift ;;
       --backup-recipient) recipient="${2:?--backup-recipient needs an age public key}"; shift ;;
-      -h|--help)     sed -n '2,7p' "$0"; exit 0 ;;
+      -h|--help)     sed -n '2,13p' "$0"; exit 0 ;;
       -*)            echo "unknown option $1" >&2; exit 2 ;;
       *)             host="$1" ;;
     esac
@@ -82,22 +83,17 @@ write_settings() {
     [ -n "$(envval SENTINEL_BACKUP_PATH)" ] || echo "SENTINEL_BACKUP_PATH=$BACKUPS"
     [ -n "$(envval SENTINEL_EDGE_NETWORK)" ] || echo "SENTINEL_EDGE_NETWORK=edge"
   } > "$fresh"
+  [ -z "$keys" ] || [ -f "$keys" ] || die "no such keys file: $keys"
+  merge_env "$fresh"
+  rm -f "$fresh"
   if [ -n "$keys" ]; then
-    [ -f "$keys" ] || die "no such keys file: $keys"
-    merge_env "$fresh" "$keys"
+    merge_keys "$keys"
     rm -f "$keys"
     echo "keys merged from $keys (file removed)"
-  else
-    merge_env "$fresh"
   fi
-  rm -f "$fresh"
   ensure_generated_secrets
   chmod 600 "$ENV_FILE"
-  local k missing=""
-  for k in NEWSDATA_API_KEY APIDIRECT_API_KEY GEMINI_API_KEY APIFY_API_KEY; do
-    [ -n "$(envval "$k")" ] || missing="$missing $k"
-  done
-  [ -z "$missing" ] || echo "WARNING: not set:$missing (flows fail at the first call to that provider; deploy.sh --keys)" >&2
+  warn_missing_keys
 }
 
 print_done() {

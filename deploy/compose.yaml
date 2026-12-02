@@ -67,14 +67,15 @@ x-app: &app
     Q_CLUSTER_TIMEOUT: ${Q_CLUSTER_TIMEOUT:-3600}
     Q_CLUSTER_RETRY: ${Q_CLUSTER_RETRY:-4200}
     Q_CLUSTER_MAX_ATTEMPTS: ${Q_CLUSTER_MAX_ATTEMPTS:-1}
-    NEWSDATA_API_KEY: ${NEWSDATA_API_KEY:-}
-    APIDIRECT_API_KEY: ${APIDIRECT_API_KEY:-}
-    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-    GEMINI_MODEL: ${GEMINI_MODEL:-}
-    GEMINI_DISCOVERY_MODEL: ${GEMINI_DISCOVERY_MODEL:-}
-    GEMINI_SENTIMENT_MODEL: ${GEMINI_SENTIMENT_MODEL:-}
-    GEMINI_NARRATIVE_MODEL: ${GEMINI_NARRATIVE_MODEL:-}
-    APIFY_API_KEY: ${APIFY_API_KEY:-}
+    # The BeeSoft Social API: news, social search and AI analysis. The address defaults to the public one; the client
+    # key and the optional model alias pins come from sentinel.env (deploy.sh --keys). Its timeouts are fixed in the
+    # code (they follow the service's contract), so they are not settings here.
+    BEESOFT_SOCIAL_API_URL: ${BEESOFT_SOCIAL_API_URL:-https://social-api.beesoft.com.ng}
+    BEESOFT_SOCIAL_API_KEY: ${BEESOFT_SOCIAL_API_KEY:-}
+    SENTINEL_AI_MODEL: ${SENTINEL_AI_MODEL:-}
+    SENTINEL_AI_DISCOVERY_MODEL: ${SENTINEL_AI_DISCOVERY_MODEL:-}
+    SENTINEL_AI_SENTIMENT_MODEL: ${SENTINEL_AI_SENTIMENT_MODEL:-}
+    SENTINEL_AI_NARRATIVE_MODEL: ${SENTINEL_AI_NARRATIVE_MODEL:-}
     EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
     RESEND_API_KEY: ${RESEND_API_KEY:-}
     DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-Sentinel Alerts <onboarding@resend.dev>}

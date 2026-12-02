@@ -85,12 +85,15 @@ secret() { python3 -c "import secrets; print(secrets.token_urlsafe($1))"; }
 
 # Merge settings into sentinel.env: the current file, then every KEY=value line of the files given (later wins; a value
 # may be quoted and followed by a # comment). Values are stored in single quotes, the file root-only. Refuses values
-# compose cannot carry.
+# compose cannot carry. First removed from the current file, and named in the output: the settings named in
+# MERGE_DROP_NAMES, and those whose name's sha256 (hex) is in MERGE_DROP_DIGESTS (both space-separated).
 merge_env() {
   ( umask 077; touch "$ENV_FILE" )
   python3 - "$ENV_FILE" "$@" <<'PY'
-import os, re, sys
+import hashlib, os, re, sys
 target, sources = sys.argv[1], sys.argv[2:]
+drop_names = set(os.environ.get("MERGE_DROP_NAMES", "").split())
+drop_digests = set(os.environ.get("MERGE_DROP_DIGESTS", "").split())
 line_re = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
 quoted_re = re.compile(r"""^(['"])(.*?)\1\s*(?:#.*)?$""")
 def read(path):
@@ -111,6 +114,11 @@ def read(path):
             out[key] = value
     return out
 values = read(target)
+removed = [k for k in sorted(values) if k in drop_names or hashlib.sha256(k.encode()).hexdigest() in drop_digests]
+for key in removed:
+    del values[key]
+if removed:
+    print(f"removed from {os.path.basename(target)}: {' '.join(removed)}")
 for src in sources:
     values.update(read(src))
 for key, value in values.items():
@@ -142,6 +150,52 @@ ensure_generated_secrets() {
     echo "generated: $(cut -d= -f1 "$fresh" | tr '\n' ' ')"
   fi
   rm -f "$fresh"
+}
+
+# The keys deploy.sh sends (--keys, and the first install): its upload begins with "# sentinel-keys: NAME ...", the
+# names it is authoritative for (deploy.sh KEY_NAMES). Each of those the upload lacks is removed from sentinel.env, so
+# a key deleted from the keys file on the Mac is deleted here too; the others are merged. A file without that line
+# (one made by hand) is merged as it is. The settings this server generates or setup.sh owns can never be removed so.
+SERVER_OWNED_KEYS="DJANGO_SECRET_KEY POSTGRES_PASSWORD FIELD_ENCRYPTION_KEY SENTINEL_HOSTNAME SENTINEL_ADMIN_EMAIL
+  SENTINEL_FRONT_DOOR SENTINEL_TLS SENTINEL_VERSION SENTINEL_BACKUP_PATH SENTINEL_BACKUP_AGE_RECIPIENT SENTINEL_EDGE_NETWORK"
+merge_keys() {   # merge_keys <keys file>
+  local file="$1" names n owned absent=""
+  names="$(sed -n '1s/^# sentinel-keys:[[:space:]]*//p' "$file")"
+  for n in $names; do
+    [[ "$n" =~ ^[A-Z][A-Z0-9_]*$ ]] || die "$file: '$n' in its sentinel-keys line is not a setting name; nothing merged"
+    for owned in $SERVER_OWNED_KEYS; do
+      [ "$n" != "$owned" ] || die "$file claims $n, which this server owns; nothing merged"
+    done
+    grep -q "^$n=" "$file" || absent="$absent $n"
+  done
+  MERGE_DROP_NAMES="$absent" merge_env "$file"
+}
+
+# Settings no release reads any more (retired with the move to the BeeSoft Social API, C-02), removed from sentinel.env
+# by update.sh: idempotent, and the output names what it removed. They are listed by the sha256 of their names, so
+# that this kit itself names no provider (an identification, not a secret: the names are in older releases).
+RETIRED_KEY_DIGESTS="
+  94ff79ffc764c8f8fb9af199b05992dad5c05096e82e2a4a937fb31e31d7fd70
+  b50dfdac64bbd2d2445be174d3110eb72d49e2ad1b508f3fcc63bb6c7ac36a61
+  005ffd75c2faf18a9a2c8ec654c99e1d7bea6f13162953832729bd51580808de
+  ee468853c853c95a43a320201e91a71cc6c2948954b152c7d57d4b1a0f6a43c5
+  28a0dcb8978121f1930065e82eaebad323767c14f552076be6f10a3babac0592
+  1fb34fa95a5b1d589715bdb336ec05ffd0f68a16ee4798aa138f8d26ef251938
+  06bca1e6bb896d1807b2ddf044905c35de6b462a0475206eb28a2b6d7ef552ac
+  1bd386f99391d32e942fedb1400713639ee788f3980003aaa2cb6adcf85d9cff"
+drop_env_keys() {
+  MERGE_DROP_DIGESTS="$RETIRED_KEY_DIGESTS" merge_env
+}
+
+# What the flows and the alert emails need from the keys file: a warning, not a stop (deploy.sh --keys sends them).
+warn_missing_keys() {
+  [ -n "$(envval BEESOFT_SOCIAL_API_KEY)" ] || echo "WARNING: BEESOFT_SOCIAL_API_KEY is not set: flows fail at their \
+first call to the BeeSoft Social API (put the client key in the keys file; deploy.sh --keys)" >&2
+  case "$(envval EMAIL_BACKEND)" in
+    *resend*) [ -n "$(envval RESEND_API_KEY)" ] \
+                || echo "WARNING: RESEND_API_KEY is not set: alert emails cannot be sent (deploy.sh --keys)" >&2 ;;
+    ""|*console*) echo "note: EMAIL_BACKEND is the console backend: alert emails reach only the worker's log" >&2 ;;
+  esac
 }
 
 set_env() {   # set_env KEY value: one setting in sentinel.env

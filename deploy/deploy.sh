@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # On the Mac: deploy Project Sentinel (backend + web console) to an environment, in one command.
 #   bash deploy/deploy.sh [staging|production]          install the first time, update every time after
-#   bash deploy/deploy.sh [staging|production] --keys   also send the provider and email keys (always sent the first
-#                                                       time); use it after rotating a key
+#   bash deploy/deploy.sh [staging|production] --keys   also send the BeeSoft Social API client key and the email keys
+#                                                       (always sent the first time); use it after changing one
 #   bash deploy/deploy.sh [staging|production] --follow <log>   watch a server-side run again
 # Environments are deploy/environments/<name>.env (staging is the default). It makes the bundle (make_bundle.sh),
 # uploads it, runs setup.sh or update.sh on the server, then copies the release's SBOMs back into
@@ -30,8 +30,11 @@ SSH=(ssh -i "$SENTINEL_SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o Server
 SCP=(scp -q -i "$SENTINEL_SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes)
 KEYS_FILE="$BACKEND/${SENTINEL_KEYS_FILE:-.env}"
 
-# The keys the server needs from the keys file; nothing else from that file leaves the Mac.
-KEY_NAMES="NEWSDATA_API_KEY APIDIRECT_API_KEY GEMINI_API_KEY GEMINI_MODEL GEMINI_DISCOVERY_MODEL GEMINI_SENTIMENT_MODEL GEMINI_NARRATIVE_MODEL APIFY_API_KEY EMAIL_BACKEND RESEND_API_KEY DEFAULT_FROM_EMAIL ALERT_NOTIFICATION_EMAILS"
+# The keys the server takes from the keys file; nothing else from that file leaves the Mac. The list is authoritative:
+# a name on it that the keys file lacks is removed from the server's sentinel.env (lib.sh merge_keys), so a pin or key
+# deleted here is deleted there. The service's address is not on it: compose.yaml has the default, and the rare
+# exception (deploy/README.md) is set in the server's sentinel.env.
+KEY_NAMES="BEESOFT_SOCIAL_API_KEY SENTINEL_AI_MODEL SENTINEL_AI_DISCOVERY_MODEL SENTINEL_AI_SENTIMENT_MODEL SENTINEL_AI_NARRATIVE_MODEL EMAIL_BACKEND RESEND_API_KEY DEFAULT_FROM_EMAIL ALERT_NOTIFICATION_EMAILS"
 
 # Follow a detached server-side run to its end; its exit status becomes ours.
 follow() {
@@ -68,10 +71,16 @@ main() {
   local keys_arg=""
   if [ "$first" = 1 ] || [ "$send_keys" = 1 ]; then
     [ -f "$KEYS_FILE" ] || die "no $KEYS_FILE to take the keys from (SENTINEL_KEYS_FILE in $ENV_SETTINGS)"
-    local pattern
+    local pattern n absent=""
     pattern="^($(echo "$KEY_NAMES" | tr ' ' '|'))="
-    grep -E "$pattern" "$KEYS_FILE" | "${SSH[@]}" "install -d -m 700 /opt/sentinel/state && umask 077 && cat > /opt/sentinel/state/keys.upload"
-    echo "keys sent from $(basename "$KEYS_FILE"): $(grep -Eo "$pattern" "$KEYS_FILE" | tr -d '=' | tr '\n' ' ')"
+    grep -Eq "^BEESOFT_SOCIAL_API_KEY=['\"]?bsa_" "$KEYS_FILE" \
+      || echo "WARNING: $(basename "$KEYS_FILE") has no BEESOFT_SOCIAL_API_KEY (bsa_...): flows will fail until one is sent" >&2
+    # The first line tells the server which names this upload is authoritative for (lib.sh merge_keys).
+    { echo "# sentinel-keys: $KEY_NAMES"; grep -E "$pattern" "$KEYS_FILE" || true; } \
+      | "${SSH[@]}" "install -d -m 700 /opt/sentinel/state && umask 077 && cat > /opt/sentinel/state/keys.upload"
+    echo "keys sent from $(basename "$KEYS_FILE"): $({ grep -Eo "$pattern" "$KEYS_FILE" || true; } | tr -d '=' | tr '\n' ' ')"
+    for n in $KEY_NAMES; do grep -q "^$n=" "$KEYS_FILE" || absent="$absent $n"; done
+    [ -z "$absent" ] || echo "not in $(basename "$KEYS_FILE"), so removed on the server if set there:$absent"
     keys_arg="--keys /opt/sentinel/state/keys.upload"
   fi
 

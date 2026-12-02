@@ -4,7 +4,8 @@
 # Each repository is packed as git sees its working tree: committed files plus uncommitted changes and new files that
 # .gitignore does not exclude (so never .env, db.sqlite3, node_modules or .next). BUNDLE records both commits and whether
 # either tree had uncommitted changes (the version then ends in -dirty). The bundle is refused if it would carry secrets
-# or local data.
+# or local data: any .env or .env.* file (.env.staging, .env.production, ...; only *.example templates pass), a
+# database, keys or dependency folders.
 set -euo pipefail
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="$(git -C "$KIT" rev-parse --show-toplevel)"
@@ -54,7 +55,11 @@ grep -q '_dirty=yes' "$WORK/sentinel/BUNDLE" && VERSION="$VERSION-dirty"
 OUT="$BACKEND/dist/sentinel-$VERSION.tar.gz"
 COPYFILE_DISABLE=1 "${TAR_BUNDLE[@]}" "$OUT" -C "$WORK" sentinel
 
-if tar -tzf "$OUT" | grep -E '(^|/)(\.env|\.env\.local|\.env\.production)$|\.sqlite3$|(^|/)(node_modules|\.next|venv|\.venv)/|\.(pem|key|jks)$|(^|/)id_(rsa|ed25519)' ; then
+REFUSED="$(tar -tzf "$OUT" \
+  | grep -E '(^|/)\.env(\.[^/]+)?$|\.sqlite3$|(^|/)(node_modules|\.next|venv|\.venv)/|\.(pem|key|jks)$|(^|/)id_(rsa|ed25519)' \
+  | grep -Ev '(^|/)\.env(\.[^/]+)?\.example$' || true)"
+if [ -n "$REFUSED" ]; then
+  printf '%s\n' "$REFUSED" >&2
   rm -f "$OUT"; echo "refusing: the bundle would carry the files listed above" >&2; exit 1
 fi
 grep -q '_dirty=yes' "$WORK/sentinel/BUNDLE" && echo "note: uncommitted changes are included (version $VERSION)" >&2
