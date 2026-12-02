@@ -2,9 +2,12 @@
 ref: B-02
 title: Hosting Options and Data-Residency Record
 item: "Hosting decision and data-residency record: Restricted data in Nigeria; classification level; hosting options considered"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Five processors abroad, with the BeeSoft Social API in Finland (in transit) and the providers behind it; one outbound destination for news, social data and AI; distinct staging and production client keys; transit row and data-flow figure in the residency record; staging rules restated; alternative of an instance in Nigeria; ITD decision on the outbound rule; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -14,7 +17,10 @@ the hosting options, proposes a production architecture and records which data s
 processors handle data abroad. It ends with a decision block for ITD.
 
 It covers production only. Staging (BeeSoft's server in Finland) is described in section 8 to make clear what it may
-and may not hold.
+and may not hold. The BeeSoft Social API, BeeSoft's integration service through which the platform reaches news, social
+data and AI analysis (C-02 CL-42 to CL-50), runs on that same server; sections 6.4, 7 and 8 record what that means for
+production. The move to the service is implemented and verified locally, and not yet deployed: staging still runs the
+earlier release, which calls the providers directly.
 
 | Checklist B-02 element | Section |
 |:--------------------------------------------------------------|:-------------------|
@@ -32,12 +38,16 @@ and may not hold.
   the setting the deployment kit was built for.
 - **Starting size**: one VM with 4 vCPU, 8 GB RAM and 100 GB SSD, plus a second VM or NITDA backup storage for the
   backups. The load test (D-03) will confirm the size.
-- **Residency**: in production all stored data (database, backups, logs) stays in Nigeria. Four external processors
-  handle some data abroad: Google Gemini (post text), Resend (staff email addresses), API Direct and NewsData.io
-  (search terms). Each needs a transfer basis under the NDPA and, where NITDA's cloud guideline requires it, NITDA's
-  authorisation, decided by NITDA Legal and the DPO (D-06, section 9). Apify would join them only if the DPIA approved enrichment.
+- **Residency**: in production all stored data (database, backups, logs) stays in Nigeria. Five external processors
+  handle some data abroad: the BeeSoft Social API (BeeSoft; Helsinki, Finland: production's requests and answers in
+  transit, in memory only, nothing stored) and, behind it on BeeSoft's accounts, Google Gemini (post text), API Direct
+  and NewsData.io (search terms); and Resend (staff email addresses), which the platform uses directly. Each needs a
+  transfer basis under the NDPA and, where NITDA's cloud guideline requires it, NITDA's authorisation, decided by NITDA
+  Legal and the DPO (D-06, section 9). Apify would join them only if the DPIA approved enrichment; the service refuses
+  it for every client today. The alternative to the transit through Finland is a production instance of the service in
+  Nigeria (section 7).
 - **Staging** (BeeSoft, Hetzner, Finland) holds test data only and must never receive NITDA's live data, backups or
-  keys.
+  production keys. The BeeSoft Social API on the same server relays production's requests in memory only (section 8).
 
 # 3. Requirements and constraints
 
@@ -50,10 +60,11 @@ the checklist's "Restricted data in Nigeria" as data at Level 2 and above, which
 Nigeria by default. The DPO confirms the classification (A-09, section 10).
 
 In this design, residency covers storage: the database, the backups and the logs stay on NITDA's infrastructure in
-Nigeria. Processing by providers abroad remains: post text goes to Google Gemini, staff email addresses to Resend, and
-search terms to API Direct and NewsData.io. Each of these transfers needs a transfer basis under the NDPA and, where
-NITDA's cloud guideline requires it, NITDA's authorisation, decided by NITDA Legal and the DPO (section 7; D-06,
-section 9).
+Nigeria. Processing abroad remains: production's requests to the BeeSoft Social API and its answers pass through
+BeeSoft's server in Helsinki, Finland, in memory only; behind the service, post text goes to Google Gemini and search
+terms to API Direct and NewsData.io; staff email addresses go to Resend. Each of these transfers needs a transfer basis
+under the NDPA and, where NITDA's cloud guideline requires it, NITDA's authorisation, decided by NITDA Legal and the DPO
+(section 7; D-06, section 9).
 
 What the levels require:
 
@@ -76,7 +87,8 @@ controls are in B-03.
   eight services: edge, gateway, web, api, worker, a one-off migrate step, db (PostgreSQL 16) and backup.
 - A hostname, and a way to issue its TLS certificate (section 6.3).
 - Inbound HTTPS from users; SSH (or another route ITD chooses) for deployment and support.
-- Outbound HTTPS to the providers at run time and to package registries at build time (section 6.4).
+- Outbound HTTPS at run time to the BeeSoft Social API and Resend, and to package registries at build time
+  (section 6.4).
 - An accurate clock (NTP): two-step sign-in codes depend on it.
 - Encryption of the VM's disks: the database volume relies on it.
 - Storage for the backups outside the VM.
@@ -87,8 +99,11 @@ BeeSoft proposes that production runs on NITDA's infrastructure in Nigeria, on L
 The proposal is recorded in the change log as CL-01 (C-02); ITD's decision is recorded in section 9. The deployment kit's
 production settings (`deploy/environments/production.env`) hold placeholders until ITD provides the host, the address
 and the access and NITDA's backup custodian provides the public key that backups are encrypted to
-(`SENTINEL_BACKUP_AGE_RECIPIENT`), and the deployment refuses to run while any is left. Production uses NITDA's own
-provider accounts, never BeeSoft's.
+(`SENTINEL_BACKUP_AGE_RECIPIENT`), and the deployment refuses to run while any is left. Production reaches news, social
+data and AI through the BeeSoft Social API with its own client key (`sentinel-production`, issued by BeeSoft at the
+production gate), never staging's; the providers behind the service are BeeSoft's sub-processors, on BeeSoft's
+accounts (C-02 CL-44, which supersedes the plan of issue 1.0 that production would use NITDA's own provider accounts).
+Email uses NITDA's own Resend account.
 
 # 4. Options considered
 
@@ -105,7 +120,8 @@ a provider contract. A procurement step is needed. The deployment kit works unch
 **Option 3: a foreign public cloud.** A VM or managed services abroad. For Level 2 data it needs NITDA's prior
 authorisation, an NDPA transfer mechanism and an adequate jurisdiction; for Level 3 it does not meet the requirement to
 host primarily in Nigeria. BeeSoft's staging server in Finland is an example of foreign hosting; it is acceptable only
-because it holds test data.
+because it holds test data. The BeeSoft Social API on that server stores nothing, but production's requests pass
+through it (section 7).
 
 # 5. Comparison
 
@@ -131,9 +147,9 @@ One VM to start. The front door (edge) receives HTTPS on port 443 and plain HTTP
 (in TLS mode `auto` it also answers the certificate authority's checks there), and passes
 requests to the gateway, which serves the console, the API and static files and refuses `/admin`. The worker runs the
 flows, alert emails, schedules and purges. PostgreSQL 16 stores everything. The backup service writes a nightly dump,
-encrypted from the first one to a key kept off the server. Only the edge publishes ports. The api, worker, migrate,
-web, gateway, backup and database containers run as non-root users with read-only root file systems and no Linux
-capabilities (the database writes only its data volume, socket folder and temporary files); the edge (writable
+encrypted from the first one to a key kept off the server. The worker reaches news, social data and AI through the
+BeeSoft Social API (section 6.4). Only the edge publishes ports. The api, worker, migrate, web, gateway, backup and
+database containers run as non-root users with read-only root file systems and no Linux capabilities (the database writes only its data volume, socket folder and temporary files); the edge (writable
 certificate store; it keeps only the capability to bind ports 80 and 443) is the exception. Every container has `no-new-privileges` and its own
 memory and CPU limit. B-01 gives the full design; A-09 shows the data flows.
 
@@ -149,8 +165,9 @@ Growth estimate, to be replaced by measurement (D-03): the development database 
 included. At the planning figure of 100,000 posts a day kept 180 days (18 million posts), the database would reach
 roughly 50 GB. A compressed dump might be a third of that, so 14 dumps would need in the order of 250 GB. Until the
 volume grows, 100 GB is enough on the VM; as it grows, the VM keeps only the last few dumps
-(`SENTINEL_BACKUP_KEEP_DAYS`) and the backup storage keeps 14 days, or the disk is enlarged. Dropping the provider's raw
-record from each post (A-05, F-06) would reduce both figures.
+(`SENTINEL_BACKUP_KEEP_DAYS`) and the backup storage keeps 14 days, or the disk is enlarged. The 2.7 KB per post
+includes the provider's raw record; since CL-45 new posts store only the service name and the request ID instead,
+which will reduce both figures.
 
 A second VM can later take a standby copy (RTO and RPO in D-12).
 
@@ -174,17 +191,18 @@ If the console is reachable from the internet, a NITDA load balancer or web appl
 |:-------------|:------------------------------------------|:------------------------------------------|:--------------------|
 | Inbound | Users | Ports 443 and 80 of the VM, from the NITDA network only, a VPN or the internet, as ITD decides | Always |
 | Inbound | Deployment and support | SSH or another route ITD chooses | Deployments; support |
-| Outbound | AI analysis | `generativelanguage.googleapis.com` (Google Gemini API) | Flows |
-| Outbound | Social posts | `apidirect.io` | Flows |
-| Outbound | News | `newsdata.io` | Flows |
+| Outbound | News, social posts and AI analysis (enrichment is refused by the service) | `social-api.beesoft.com.ng`, HTTPS: the BeeSoft Social API (BeeSoft; Helsinki, Finland) | Flows |
 | Outbound | Alert emails | `api.resend.com` | Alerts |
-| Outbound | Enrichment | `api.apify.com` | Only if the DPIA approves enrichment; otherwise blocked |
 | Outbound | Certificates | Let's Encrypt | TLS mode `auto` only |
 | Outbound | Time | NTP source chosen by ITD | Always |
 | Outbound | Build | Docker Hub, the Alpine Linux package repository (the backup image), PyPI, npm, Google Fonts (fetched once when the console is built) | Each deployment |
 
-The build-time sources receive download requests only, never data from the platform. ITD may instead provide internal
-mirrors. The final outbound allow-list is to be confirmed by BeeSoft with ITD.
+Since CL-42 the platform calls none of the news, social data, AI or enrichment providers itself: the one destination
+`social-api.beesoft.com.ng` replaces the four provider destinations of issue 1.0, and BeeSoft gives ITD the service's
+address on request. If ITD wishes, NITDA's egress range can also be set as the only allowed address range of the
+production client key in the service (a secondary control). The build-time sources receive download requests only,
+never data from the platform. ITD may instead provide internal mirrors. The final outbound allow-list is to be
+confirmed by BeeSoft with ITD; the outbound rule to the service is ITD's decision (section 9).
 
 ## 6.5 Backups and recovery
 
@@ -204,12 +222,17 @@ mirrors. The final outbound allow-list is to be confirmed by BeeSoft with ITD.
 - Deployment: `bash deploy/deploy.sh production` from the deployer's workstation, over the route ITD approves. It builds
   the new version while the old one serves, stops if the database migration fails, and keeps the previous version for
   rollback.
-- Secrets live only in a root-only file on the VM, generated there or sent once; NITDA's provider keys never pass
-  through BeeSoft's staging.
+- Secrets live only in a root-only file on the VM, generated there or sent once. Among them are the BeeSoft Social API
+  client key for production (`sentinel-production`), issued by BeeSoft at the production gate and never displayed, and
+  NITDA's email key. Staging and production have distinct client keys (`sentinel-staging`, `sentinel-production`),
+  each with its own capabilities, rate limits and daily quotas in the service; production's key never passes through
+  BeeSoft's staging. Production holds no provider key: the BeeSoft Social API holds the providers' keys, on BeeSoft's
+  server.
 - Monitoring: container health checks; `/api/v1/system/health/` for availability probes (it checks the database;
   `/health/` shows only that the API process is alive); the administrators' status and metrics endpoints
-  (`/api/v1/system/status/`, `/api/v1/system/metrics/`); backup freshness (unhealthy after 26 hours); integration with
-  NITDA's monitoring, as ITD decides. The console's System page shows fixed sample values and is not
+  (`/api/v1/system/status/`, which also reports whether the BeeSoft Social API is configured and reachable, each
+  capability's state and the service's version; `/api/v1/system/metrics/`); backup freshness (unhealthy after 26
+  hours); integration with NITDA's monitoring, as ITD decides. The console's System page shows fixed sample values and is not
   used for monitoring until that defect is fixed (C-01 KD-03).
 - BeeSoft's support access to production, if any, is ITD's decision. It should be personal, logged and limited to
   support tasks.
@@ -229,15 +252,19 @@ mirrors. The final outbound allow-list is to be confirmed by BeeSoft with ITD.
 
 # 7. Data-residency record
 
-As designed for production on 22 November 2026.
+As designed for production, as of 2 December 2026: news, social data and AI analysis through the BeeSoft Social API
+(C-02 CL-42 to CL-50; implemented and verified locally, not yet deployed). A-09 (section 6) lists each flow.
+
+![Production data flows and what crosses Nigeria's border](data-flow.png){width=100%}
 
 | Data | Stored | Processed abroad by | What leaves Nigeria | Mitigation or authorisation needed |
 |:--------------------------|:--------------------|:-------------------------|:--------------------------------------|:------------------------------------------|
-| Collected posts and articles, signals, analysis, content flags, alerts, reports, sessions | NITDA VM, Nigeria | Google Gemini (global infrastructure; no residency commitment) | Post text and platform, never the handle; news titles and excerpts of up to 500 characters | Transfer basis recorded (NDPA s.41 to 43); Google's processor terms on a paid project; NITDA's authorisation if this counts as Level 2 hosting abroad; @mentions masked; in-country model assessed (D-06, M7, M13, M14) |
-| Search terms in flow configurations | Nigeria | API Direct (UK company; location not published); NewsData.io (Indian company; AWS, GCP, DigitalOcean) | Keywords, hashtags, country `ng` | No search term names a private individual (D-06, M10); transfer basis if a term is personal data |
-| Posts and articles received | Nigeria | Come from API Direct and NewsData.io | None outward | Platform terms (B-04); supplier terms (C-08) |
-| Alert emails | Nigeria (the alerts) | Resend (United States) | Recipients' addresses; severity, flag type, date, count, signal keyword or session name, alert ID | Processor agreement and transfer basis, or a NITDA mail relay in Nigeria (D-06, M14) |
-| Enrichment results | None (off) | Apify (EU and US), only if approved | Author handles, post URLs | Stays off; DPIA update before any use |
+| Production's requests to the BeeSoft Social API and its answers (search terms; posts and articles; AI prompts and answers) | None: the service stores nothing (no database, no cache, no payload logs; its logs hold metadata only, 20 MB × 5 files) | The BeeSoft Social API (C-08 P0; BeeSoft; Hetzner, Helsinki, Finland, on a server that also runs Sentinel's staging and BeeSoft's EFMS UAT stack), in transit, in memory | Everything in the next three rows, on its way to and from the providers | NITDA–BeeSoft processor agreement (NITDA Procurement and Legal); transfer basis (NDPA s.41 to 43); the DPO's decision on transit through Finland (D-06, R15); alternative: a production instance of the service in Nigeria |
+| Collected posts and articles, signals, analysis, content flags, alerts, reports, sessions | NITDA VM, Nigeria | Google Gemini (global infrastructure; no residency commitment), through the BeeSoft Social API | Post text and platform, with no author handle since CL-45 (until then the handle reached Gemini inside the post text, through the social data provider's "@author on X" title, although issue 1.0 of this record said it was never sent: C-02 CL-45); news titles and excerpts of up to 500 characters | Transfer basis recorded (NDPA s.41 to 43); a paid project with Google's processor terms (BeeSoft, as account holder, to confirm); NITDA's authorisation if this counts as Level 2 hosting abroad; @mentions masked; in-country model assessed (D-06, M7, M13, M14) |
+| Search terms in flow configurations | Nigeria | API Direct (UK company; location not published); NewsData.io (Indian company; AWS, GCP, DigitalOcean); both through the BeeSoft Social API | Keywords, hashtags, country `ng` | No search term names a private individual (D-06, M10); transfer basis if a term is personal data |
+| Posts and articles received | Nigeria | Come from API Direct and NewsData.io, through the BeeSoft Social API | None outward | Platform terms (B-04); supplier terms (C-08) |
+| Alert emails | Nigeria (the alerts) | Resend (United States), used directly, on NITDA's own account | Recipients' addresses; severity, flag type, date, count, signal keyword or session name, alert ID | Processor agreement and transfer basis, or a NITDA mail relay in Nigeria (D-06, M14) |
+| Enrichment results | None (off) | Apify (EU and US), through the BeeSoft Social API, only if approved | Author handles, post URLs | Stays off: Sentinel's switch is off and the service refuses enrichment for every client; DPIA update before any use |
 | Users, roles, two-step sign-in data, audit trail, logs | Nigeria | None | None | None |
 | Backups | VM and NITDA backup storage, Nigeria | None | None | Recovery site in Nigeria (section 6.5) |
 | TLS certificate requests | None | Let's Encrypt (mode `auto` only) | The hostname | None needed (not personal data); modes `files`, `internal`, `off` avoid it |
@@ -245,26 +272,39 @@ As designed for production on 22 November 2026.
 | Console in users' browsers | None | DiceBear (avatar images of the Deep Trace preview's sample data) | Viewers' IP addresses and the sample names in the image addresses, when the preview page is opened | The Phase I page is kept as it is for now; BeeSoft recommends removing the external avatars with the sample data (A-05, F-02); decision: BeeSoft and the Product Owner |
 
 **What stays in Nigeria**: storage. The residency covers all stored data in production: the database, the backups and
-the logs, on NITDA's infrastructure in Nigeria. It does not cover processing by the providers below.
+the logs, on NITDA's infrastructure in Nigeria. It does not cover the transit through the BeeSoft Social API or
+processing by the providers below.
 
-**What is processed abroad**: post text and news excerpts (Google Gemini); staff email addresses and alert metadata
-(Resend); search terms (API Direct, NewsData.io); author handles (Apify, only if enrichment is ever approved). Each
-needs a transfer basis under the NDPA and, where NITDA's cloud guideline requires it, NITDA's authorisation; these are
-decisions for NITDA Legal and the DPO (D-06, section 9).
+**What is processed abroad**: production's requests and the answers, in transit and in memory only, in the BeeSoft
+Social API (Finland); behind it, post text and news excerpts (Google Gemini) and search terms (API Direct,
+NewsData.io); staff email addresses and alert metadata (Resend); author handles (Apify, only if enrichment is ever
+approved). Each needs a transfer basis under the NDPA and, where NITDA's cloud guideline requires it, NITDA's
+authorisation; these are decisions for NITDA Legal and the DPO (D-06, section 9).
+
+**Transit through Finland.** The BeeSoft Social API is BeeSoft's service, not NITDA's infrastructure; BeeSoft operates
+it as NITDA's processor (C-02 CL-44). Once deployed, one instance runs on BeeSoft's server at Hetzner in Helsinki, Finland (EU), and serves staging and production with
+separate client keys. TLS ends in the shared front door on that server, so BeeSoft staff with root access to the
+server can technically see production's requests and answers in transit. The service keeps no copy and logs metadata
+only. Since CL-44 the providers behind it are BeeSoft's sub-processors: NITDA holds no account with them.
+
+**Alternative recorded**: a production instance of the BeeSoft Social API in Nigeria. It would keep production's
+requests and answers in Nigeria, in line with the guideline's default for Level 2 data (section 3.1); the providers
+behind it would still process abroad. This is for the DPO and ITD to weigh, with BeeSoft.
 
 # 8. Staging and development
 
 | | Staging | Development |
 |:---------------------|:--------------------------------------------------------|:------------------------------------|
-| Owner and location | BeeSoft; Hetzner Cloud, Helsinki, Finland; shared with BeeSoft's EFMS UAT stack | A developer's workstation |
+| Owner and location | BeeSoft; Hetzner Cloud, Helsinki, Finland; shared with BeeSoft's EFMS UAT stack and, once deployed, the BeeSoft Social API | A developer's workstation |
 | Purpose | Development testing and demonstration | Development |
-| Data | Test data: public posts and articles collected by test flows with BeeSoft's provider accounts; test users | A development database (A-05, section 6) |
-| Rules | Never receives NITDA's live data, production backups or NITDA's keys; no copy of data in either direction between staging and production; its own hostname, accounts and keys | The same |
+| Data | Test data: public posts and articles collected by test flows through the BeeSoft Social API with staging's own client key (`sentinel-staging`), on BeeSoft's provider accounts (until the integration release is deployed, staging's earlier release calls the providers directly, with BeeSoft's keys); test users | A development database (A-05, section 6) |
+| Rules | Sentinel's staging stack never receives NITDA's live data, production backups or production's keys; no copy of data in either direction between staging and production; its own hostname, client key and email keys. The BeeSoft Social API on the same server is not part of the staging stack (its own container, settings and keys) and serves both environments: it relays production's requests and answers in memory only and stores nothing, but production's data does pass through this server (section 7; D-06, R15) | The same, with the development client key (`local`) |
 | Retention | 30 days proposed (A-09); deleted at handover or when the DPO directs | Deleted at handover or when the DPO directs |
 
 The deployment kit keeps the environments apart: each has its own settings file (`deploy/environments/staging.env`,
-`production.env`) and its own keys file, and production refuses to deploy while ITD's values or the backup custodian's
-public key are missing.
+`production.env`) and its own keys file, holding its own BeeSoft Social API client key, and production refuses to deploy
+while ITD's values or the backup custodian's public key are missing. In the service, each client key has its own
+capabilities, rate limits and daily quotas.
 
 # 9. Decision block for ITD
 
@@ -278,6 +318,7 @@ public key are missing.
 | Network exposure (NITDA network only, VPN, internet) | |
 | TLS mode (`auto`, `files`, `internal`, `off`); load balancer or web application firewall in front | |
 | Outbound access approved (section 6.4) | |
+| Outbound rule from the production VM to `social-api.beesoft.com.ng` (HTTPS, section 6.4); NITDA's egress range for the production client key, if wanted | |
 | Administration route for deployment and support; BeeSoft's support access | |
 | NTP source | |
 | Backup storage (location, capacity, retention, copy method); backup custodian | |
@@ -302,6 +343,8 @@ public key are missing.
 - NITDA ITD: the administration route.
 - NITDA ITD: the NTP source.
 - NITDA ITD, with BeeSoft: the final outbound allow-list.
+- NITDA ITD: the outbound rule from the production VM to `social-api.beesoft.com.ng` and, optionally, NITDA's egress
+  range for the production client key (section 6.4).
 - NITDA ITD: the backup custodian.
 - NITDA ITD: the backup copy method and retention.
 - NITDA ITD: the recovery site and zone.
@@ -309,3 +352,6 @@ public key are missing.
 - NITDA ITD: BeeSoft's support access.
 - NITDA ITD: the production hostname.
 - NITDA ITD: the NITDA platform administrator's email.
+- NITDA DPO: the decision on production data in transit through the BeeSoft Social API in Finland, or a production
+  instance of the service in Nigeria (section 7).
+- NITDA Procurement and Legal: the NITDA–BeeSoft processor agreement for the BeeSoft Social API (section 7).

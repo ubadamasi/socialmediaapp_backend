@@ -2,9 +2,12 @@
 ref: A-03
 title: "Project Charter: Contractor Inputs"
 item: Project Charter (Contractor inputs)
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Recurring data and AI fees now BeeSoft's costs recovered from NITDA (A-06); BeeSoft operates the BeeSoft Social API as NITDA's processor; NITDA's resources, risks, assumptions and constraints updated (model lifecycle by alias, transit through Finland, processor agreement); providers referred to by C-08 ID; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -81,7 +84,7 @@ Table: Proposed objectives
 | Deep Trace (Phase II), only as far as the DPIA approves profiling and the platforms' terms permit | Profiling of individuals not approved in the DPIA |
 | Security and data-protection controls; the Contractor's DSGF artefacts | Provision and operation of NITDA's infrastructure (NITDA's responsibility) |
 | Deployment to NITDA's production environment; documentation; training; knowledge transfer | NDPC registration, filings and fees (NITDA's, as controller) |
-| Hypercare, warranty and the support proposal (A-08) | Provider and platform fees in production, paid from NITDA's own accounts unless the contract says otherwise (A-06) |
+| Hypercare, warranty and the support proposal (A-08) | Recurring fees in production, outside the contract price: the data and AI services through the BeeSoft Social API, which BeeSoft recovers from NITDA monthly with a usage statement per client key; official platform fees; NITDA's email account (A-06) |
 | | Integration with other government systems, and mobile applications (to be confirmed by the Product Owner against the PRD) |
 
 Table: Proposed scope
@@ -99,7 +102,7 @@ Table: Proposed scope
 | ITSA&G reviewers | ITSA&G Division, ITD | Independent technical review (architecture, security design, ATSC, Ne-GIF and EA); verify evidence; recommend decisions to the Director, ITD |
 | Data Protection Officer | NITDA DPO | Data classification; DPIA screening and approval; retention period |
 | Procurement and Legal | Procurement Department; Legal Unit | Contract addendum; IP and source-code clauses; Phase I assets position; payments |
-| Contractor | BeeSoft; Project Manager Ahmad Abbati Bako, +2347031015096, ahmadabbati@beesoft.com.ng | Delivers the platform and the Contractor's DSGF artefacts; submits only through the Desk Officer; notifies incidents within 24 hours; discloses sub-contractors |
+| Contractor | BeeSoft; Project Manager Ahmad Abbati Bako, +2347031015096, ahmadabbati@beesoft.com.ng | Delivers the platform and the Contractor's DSGF artefacts; operates the BeeSoft Social API, through which the platform reaches news, social data and AI, as NITDA's processor (C-02 CL-44); submits only through the Desk Officer; notifies incidents within 24 hours; discloses sub-contractors and the providers behind the service (C-08) |
 
 Table: Roles
 
@@ -175,7 +178,7 @@ Table: Plan summary
 | Resource | Detail |
 |---|---|
 | Team | Eleven roles, five of them key personnel (A-02 section 8.1): Project Manager, Technical Lead, AI Engineer, DevOps Engineer and Security Lead are key |
-| Environments and tools | BeeSoft's staging environment (development testing and demonstration only); code repositories; automated tests; open-source security scanners and SBOM tooling; BeeSoft's own provider accounts for development and staging |
+| Environments and tools | BeeSoft's staging environment (development testing and demonstration only); code repositories; automated tests; open-source security scanners and SBOM tooling; the BeeSoft Social API, BeeSoft's service for news, social data and AI on BeeSoft's provider accounts, for development, staging and production, each with its own client key (implemented and verified locally; not yet deployed) |
 | Budget | The contract price (A-06 gives the itemised bill of quantities) |
 
 Table: BeeSoft resources
@@ -189,8 +192,8 @@ Table: BeeSoft resources
 | ITSA&G reviewers | Design, security, ATSC and Ne-GIF reviews; evidence verification; knowledge-transfer sign-off | Per the checklist review periods |
 | DPO | Classification and DPIA screening session; DPIA review and approval; retention decision | 1 day for screening, plus DPIA review days (proposed) |
 | Procurement and Legal | Addendum, IP clause, payment processing | As needed |
-| ITD infrastructure | Production VM(s) as sized in B-02; network, DNS and TLS; backup storage; deployment access; monitoring | By the end of Month 3 |
-| Provider accounts in NITDA's name | Gemini paid tier, social data, news and email services; platform API agreements (B-04) | Recurrent budget in A-06 |
+| ITD infrastructure | Production VM(s) as sized in B-02; network, DNS and TLS; outbound HTTPS to the BeeSoft Social API; backup storage; deployment access; monitoring | By the end of Month 3 |
+| Accounts and agreements in NITDA's name | Email service account; platform API agreements (B-04); the NITDA–BeeSoft processor agreement for the BeeSoft Social API (Procurement and Legal). News, social data and AI come through the BeeSoft Social API on BeeSoft's accounts | Recurrent budget in A-06 |
 | Business users for UAT | Run the UAT scripts in Month 5 | 5 users for 5 days (proposed) |
 | ITD staff for knowledge transfer | Deployment, operation, backup and restore, incident handling | 4 staff for 3 days (proposed) |
 | Users for training | Analysts, operators, administrators | 20 users for 1 day (proposed) |
@@ -204,13 +207,13 @@ The full register is in A-02 section 10. The risks the Charter should carry:
 | Risk | Owner | Response |
 |---|---|---|
 | Platform access and terms: X needs an Enterprise plan for government end users; X and Meta prohibit surveillance uses without approval | Product Owner | Written confirmation per platform before integration (B-04); scope change rule (A-01 clause T-3.5) |
-| AI model retirement on 1 December 2026; no model evaluated meets every proposed fairness target | BeeSoft; Product Owner | Three models evaluated and the default changed to the successor on 22 November 2026; sentiment used only in aggregates; human review of every alert; mitigations and re-evaluation by Month 4 (B-05) |
+| AI model retirement by the provider; no model evaluated meets every proposed fairness target | BeeSoft; Product Owner | The model used until 22 November 2026 was shut down on 1 December 2026; three models had been evaluated and the default changed to the successor on 22 November 2026. Models are now named by immutable alias (`bsa-ai-1`); its re-evaluation through the BeeSoft Social API on 2 December 2026 still fell short of the fairness targets in three of five dimensions. Sentiment used only in aggregates; human review of every alert; mitigations and re-evaluation by Month 4 (B-05) |
 | Production hosting not provisioned in time | ITD | VM request in Month 1; deployment kit ready |
 | DPIA not approved before data ingestion | NITDA DPO | Inputs early; enrichment off by default; UAT on test data until approval |
 | Licensed VAPT tester not available in time | ITSA&G; BeeSoft | Agree and book the LSTO by Month 3 |
-| Cross-border processing by AI, data and email providers | NITDA DPO and Legal Unit | Transfer basis recorded; minimisation; alternatives in B-02 and B-05 |
+| Cross-border processing: production's requests pass through the BeeSoft Social API in Finland (in transit, not stored), and the providers behind it (C-08, P1 to P4) and the email provider are abroad | NITDA DPO and Legal Unit | Transfer basis recorded; NITDA–BeeSoft processor agreement; minimisation; the DPO decides on the transit through Finland (alternative: an instance of the service in Nigeria); alternatives in B-02 and B-05 |
 | Gate review times compress Month 6 | Desk Officer; BeeSoft | Complete packs; queries answered within 2 working days; contingency |
-| Deep Trace depends on a retired data-collection actor and on profiling approval | BeeSoft; NITDA DPO | Enrichment stays off until a permitted source and DPIA approval exist |
+| Deep Trace depends on a retired data-collection tool and on profiling approval | BeeSoft; NITDA DPO | Enrichment stays off, and refused by the BeeSoft Social API, until a permitted source and DPIA approval exist |
 
 Table: Risk inputs for the Charter
 
@@ -221,8 +224,9 @@ Table: Risk inputs for the Charter
 - ITD provides the production VM(s) by the end of Month 3.
 - Platform access decisions are made by the end of Month 2.
 - The Product Owner attends a sprint review every two weeks.
-- No AI model is trained or fine-tuned; the platform uses hosted models through prompts.
-- Provider fees in production are paid from NITDA's own accounts, unless the contract says otherwise.
+- No AI model is trained or fine-tuned; the platform uses hosted models through prompts, through the BeeSoft Social API.
+- The data and AI services in production are BeeSoft's costs, on BeeSoft's provider accounts, recovered from NITDA
+  monthly with a usage statement per client key (A-06). Email in production uses NITDA's own account.
 
 # 12. Constraints
 
@@ -235,10 +239,15 @@ Table: Risk inputs for the Charter
   (mandatory from 1 January 2027) requires Level 2 and above sovereign data to be hosted in Nigeria by default.
 - The National Software Testing Guideline (signed 14 July 2026; in force from a date NITDA issues): testing and
   certification by a licensed testing organisation before operational deployment.
-- Providers set model lifecycles: Google retires `gemini-2.5-flash` on 1 December 2026 (the platform's default moved
-  to `gemini-3.5-flash-lite`, after evaluation, on 22 November 2026).
+- Providers set model lifecycles: the AI provider (C-08 P1) shut down the model the platform used until 22 November
+  2026 on 1 December 2026; the platform had moved to its successor, after evaluation, on 22 November 2026. The platform
+  now names models only by the BeeSoft Social API's immutable aliases (`bsa-ai-1`), and a change of alias is a model
+  change: evaluated, notified and logged.
 - Budget: the contract price and the recurrent budget the Product Owner confirms (A-06, A-08).
 - Staging is BeeSoft's, outside Nigeria, and never holds NITDA's live data.
+- Production reaches news, social data and AI only through the BeeSoft Social API, BeeSoft's service on its server at
+  Hetzner, Helsinki, which stores nothing. Before production: a NITDA–BeeSoft processor agreement, the DPO's decision
+  on production data in transit through Finland, and ITD's outbound rule to the service.
 
 # 13. Success criteria
 

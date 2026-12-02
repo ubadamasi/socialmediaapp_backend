@@ -2,25 +2,31 @@
 ref: C-03
 title: Secure Development Evidence Report
 item: "Secure development evidence: code reviews, SAST and DAST results, dependency scans (including the Month 5 security audit), with a record of fixes"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
 classification: "Restricted: NITDA ITSA&G and Contractor"
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Scans of 2 December 2026 over three repositories (section 4.8; the BeeSoft Social API's counts only); open findings updated (a critical console dependency with a fix not yet applied, image findings with no fix, no DAST in this run); record of fixes items 20 and 21; code review state; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
 
-This report gives the security testing done on the release candidate of 22 November 2026, every finding, and what was
-done about it (checklist C-03). It is the first issue of a report repeated for every release and for the Month 5
-security audit (section 8). The security design is in B-03, the SBOM and its vulnerability review in C-04, the
-independent VAPT in D-02.
+This report gives the security testing done on the release candidate of 22 November 2026 and on the code of
+2 December 2026, every finding, and what was done about it (checklist C-03). It is issued for every release and for the
+Month 5 security audit (section 8). Issue 1.1 adds the scans of 2 December 2026 (section 4.8), run on the move of news,
+social data and AI analysis to the BeeSoft Social API (C-02 CL-42 to CL-50), which is implemented and verified locally
+and not yet deployed; the results of 22 November 2026 (sections 4.1 to 4.7) remain as the earlier run, and their DAST
+results (section 4.6) are still the latest. The security design is in B-03, the SBOM and its vulnerability review in C-04,
+the independent VAPT in D-02.
 
 | Checklist element | Section |
 |---|---|
 | Code reviews | 3 |
-| SAST results | 4.1, 4.2 |
-| Dependency scans | 4.3, 4.4 |
-| Secrets scan | 4.5 |
+| SAST results | 4.1, 4.2, 4.8 |
+| Dependency scans | 4.3, 4.4, 4.8 |
+| Secrets scan | 4.5, 4.8 |
 | DAST results | 4.6 |
 | Record of fixes | 5 |
 | Open findings tracked | 6 |
@@ -41,18 +47,34 @@ image and writes the raw reports and a summary to `compliance/evidence/security/
 | Secrets | Gitleaks 8.30.1 | Exactly what a deploy ships (the bundle `make_bundle.sh` builds) |
 | DAST | OWASP ZAP 2.17.0: baseline (spider and passive rules) and API scan (active rules on every OpenAPI operation, signed in as an Analyst) | The release candidate on the production-mode stack (never production) |
 
+Since 2 December 2026 the script also scans the **BeeSoft Social API**, BeeSoft's service through which Sentinel
+reaches the news, social data and AI providers (C-08 P0): Bandit, Semgrep (Python and OWASP Top 10 rule sets),
+pip-audit (its image's lock and its `requirements.txt`), a CycloneDX SBOM of its image (Syft) with Grype over it, and
+Gitleaks over its working tree and every commit of its history. Sentinel's evidence keeps only the service's counts
+(`social-api-counts.json` and the last section of `summary.md`); the service's raw results stay in its own repository,
+available on request.
+
 # 3. Code review
 
 **Current state**: Phase I and the security changes of 22 November 2026 were developed on the main branch by
-BeeSoft's developers without a recorded pull-request review, and neither repository runs CI yet. The changes of
-22 November were reviewed in the course of this work: by the automated checks below, by the production-mode
-verification (C-05 §4), and by a line-by-line review of the drafts against the code (the review found the defects
-listed as items 5, 7, 8, 11, 12 and 14 in section 5; item 9 was found by code review during the AI evaluation, item 10
-by the load test and item 13 by Gitleaks). **From Month 2**: pull-request review by a second engineer for every change
-(security-relevant changes by a named security reviewer), branch protection in the NITDA-controlled repository and CI
-running the tests and these scans (B-03 P12). Reviews will be listed in this report from the next issue.
+BeeSoft's developers without a recorded pull-request review. The move to the BeeSoft Social API was developed on the
+branch `refactor/beesoft-social-api` of the back end and the console, and on the main branch of the BeeSoft Social
+API's repository, also without a recorded pull-request review. None of the three repositories runs CI yet (the
+console's and the BeeSoft Social API's repositories have no remote yet). The changes of 22 November were reviewed in
+the course of this work: by the automated checks below, by the production-mode verification (C-05 §4), and by a
+line-by-line review of the drafts against the code (the review found the defects listed as items 5, 7, 8, 11, 12 and
+14 in section 5; item 9 was found by code review during the AI evaluation, item 10 by the load test and item 13 by
+Gitleaks). The move to the BeeSoft Social API was checked by the scans of section 4.8 and by its local verification
+of 1 to 2 December 2026 (`compliance/evidence/verification/2026-12-02_beesoft-social-api.md`: 322 back-end tests,
+1,197 tests of the BeeSoft Social API, the deploy kits' tests, flows end to end, the service's logs). **From Month 2**:
+pull-request review by a second engineer for every change (security-relevant changes by a named security reviewer),
+branch protection in the NITDA-controlled repository and CI running the tests and these scans (B-03 P12). Reviews will
+be listed in this report from then on.
 
 # 4. Results
+
+Sections 4.1 to 4.7 give the earlier run, on the release candidate of 22 November 2026
+(`compliance/evidence/security/2026-11-22/`); section 4.8 gives the run of 2 December 2026.
 
 ## 4.1 Bandit (Python SAST)
 
@@ -60,7 +82,7 @@ running the tests and these scans (B-03 P12). Reviews will be listed in this rep
 
 | Rule | Count | Assessment |
 |---|---|---|
-| B105/B106 hard-coded password | 26 | 24 are test fixtures (test passwords in `*/tests/`) and 2 are user-facing messages ("Passwords do not match."): not secrets. One is real but inert: a development secret key in the legacy `project_sentinel/settings.py`, a module Django never loads (the `settings/` package takes precedence); removal planned (B-03 P10) |
+| B105/B106 hard-coded password | 26 | 23 are test fixtures (test passwords in `*/tests/`) and 2 are user-facing messages ("Passwords do not match."): not secrets. One is real but inert: a development secret key in the legacy `project_sentinel/settings.py`, a module Django never loads (the `settings/` package takes precedence); removal planned (B-03 P10) |
 | B110/B112 try-except-pass/continue | 6 | Reviewed: best-effort paths (optional parsing, flag routing) that must not stop a flow; each logs or has a fallback |
 | B311 pseudo-random generator | 2 | Shuffling evaluation data and generating synthetic test data: not security uses |
 | B406 XML import | 1 | `xml.sax.saxutils.escape` is used to escape report text, not to parse XML: false positive |
@@ -93,7 +115,8 @@ running the tests and these scans (B-03 P12). Reviews will be listed in this rep
 **No leaks found** in the bundle a deploy ships (2.2 MB scanned). A first scan flagged two matches inside the
 compliance evidence (example text in a vulnerability advisory quoted by the pip-audit report): false positives, but
 they showed that the compliance folder was shipped to the server; it is now excluded from the bundle. Secrets are
-never in the repository: provider keys stay in the deployer's local key file and the server's root-only settings.
+never in the repository: keys stay in the deployer's local key file and the server's root-only settings. From the
+integration release (CL-42) Sentinel holds the BeeSoft Social API's client key and the email key, and no provider key.
 
 ## 4.6 DAST (OWASP ZAP)
 
@@ -155,8 +178,65 @@ final images have **5 critical and 171 high** matches. All 5 critical ones are D
 marks "won't fix" and that the platform does not reach (C-04). Of the high ones, **12** have a fix in a library
 compiled into Caddy or Alpine's `age`, which reaches the images only with a new Caddy release or Alpine package; those in
 Caddy at worst allow a denial of service of the gateway or the edge, and those in `age` concern SSH connections, which
-the backup never opens (C-04 assesses each). The rest have no fix from their
-distribution yet.
+the backup never opens (C-04 assesses each). The rest have no fix from their distribution yet. The API image built
+on 2 December 2026 is in section 4.8.
+
+## 4.8 Scans of 2 December 2026 (the move to the BeeSoft Social API)
+
+`bash compliance/tools/security-scan.sh` ran on 2 December 2026 over three repositories: Sentinel's back end (branch
+`refactor/beesoft-social-api`), the web console, and the BeeSoft Social API (BeeSoft's service, C-08 P0), on the code
+verified locally on 1 to 2 December 2026 (not deployed). Results: `compliance/evidence/security/2026-12-02/`
+(`summary.md`). Not run in this run: DAST, and image scans of Sentinel's images other than the API image; section
+4.6 (22 November 2026) remains the latest DAST.
+
+| Check | Scope | Result |
+|---|---|---|
+| Bandit | Back end | 45 findings, all low (high 0, medium 0) |
+| Semgrep | Back end | **0** findings (191 rules run, 225 files; one rule timed out on two files of the AI evaluation harness) |
+| Semgrep | Web console | **0** findings (113 rules run, 170 files; two rules timed out on two files; the same three files parsed only partly as on 22 November) |
+| pip-audit | Every package of the API image (`constraints.txt`) | **No known vulnerability** in 38 packages |
+| npm audit | Production dependencies of the console | **1 critical**, 0 high, 0 moderate, 0 low: `cross-spawn` (below) |
+| Grype 0.122.1 (vulnerability database of 1 December 2026) | The API image built on 2 December 2026 (its SBOM: C-04 section 3) | 273 matches: critical 3, high 58, medium 114, low 21, negligible 74, unknown 3; no critical or high match has a fix |
+| Gitleaks | The shipped bundle | **No leaks found** |
+
+Table: Sentinel's back end and console, 2 December 2026
+
+Bandit, by rule:
+
+| Rule | Count | Assessment |
+|---|---|---|
+| B105/B106 hard-coded password | 34 | 31 test fixtures (test passwords and test settings in `*/tests/`), the 2 user-facing messages and the legacy settings module's development key, as on 22 November (removal planned, B-03 P10) |
+| B110/B112 try-except-pass/continue | 5 | The same best-effort paths as on 22 November, one fewer: the direct client of the social data provider was removed (CL-42) |
+| B404/B603 subprocess | 2 | New: a test starts the Python interpreter with fixed arguments to check that the production settings refuse a plain-HTTP address for the BeeSoft Social API; no shell and no outside input |
+| B311 pseudo-random generator | 2 | As on 22 November: not security uses |
+| B406 XML import | 1 | As on 22 November: false positive |
+| B101 assert | 1 | As on 22 November |
+
+**Console dependency (open).** `cross-spawn` 7.0.0 to 7.0.6, a transitive dependency of the console, has a critical
+advisory: command injection on Windows when spawning batch files (GHSA-ghv9-86vm-4v8m). A fixed release is available;
+it has not yet been applied. The console's package lock did not change with the move to the BeeSoft Social API, and
+the audit of 22 November reported no finding. The console's image runs on Linux (Debian 12). Plan: section 6.
+
+**API image.** 264 of the 273 matches are in Debian 12 packages and 9 in the base image's Python 3.13.18 interpreter.
+No critical or high match has a fix; Debian marks the 3 critical ones (the C library and SQLite, as on 22 November)
+"won't fix". The 9 matches with a fix (6 medium, 2 low, 1 negligible) are the Python ones, fixed only in later Python
+versions. Against the final scan of 22 November (3 critical, 65 high), 7 high matches are gone and none is new: PAM
+and zlib were updated by the Debian security updates applied at the build, and one OpenSSL advisory is no longer
+matched for the same OpenSSL version. The removal of the provider libraries (14 packages, CL-42 and CL-50; C-04)
+changed no match: none of the image's matches was in a Python package. C-04 section 5 assesses the remaining ones.
+
+**The BeeSoft Social API** (BeeSoft's service; counts only, from `social-api-counts.json`):
+
+| Check | Result |
+|---|---|
+| Bandit | 6 findings: high 0, medium 1, low 5 |
+| Semgrep | **0** findings |
+| pip-audit | **No known vulnerability** in the 35 packages of its image's lock, nor in the 9 of its `requirements.txt` |
+| SBOM of its image (CycloneDX, Syft) | 141 packages |
+| Grype over that SBOM | 273 matches: critical 3, high 58, medium 114, low 21, negligible 74, unknown 3 (its image is built on the same Python 3.13 base image on Debian 12 as Sentinel's API image) |
+| Gitleaks | **No leaks found** over every commit of its history, nor over its working tree |
+
+Table: The BeeSoft Social API, 2 December 2026 (counts only; its raw results stay in its repository, available on request)
 
 # 5. Record of fixes
 
@@ -181,6 +261,8 @@ distribution yet.
 | 17 | The database container started as root with Docker's default capabilities | Image-scan follow-up | Low | Runs as `postgres` with no capabilities and a read-only file system (CL-36) | Fresh and existing volumes; production-mode stack |
 | 18 | List filters, lookups and analytics answered HTTP 500 to malformed values (a UUID, date or number of the wrong form, or a NUL character) | DAST API scan | Low (no data disclosed) | Parameters read strictly, 400 naming the parameter; Django's validation errors answered with 400; NUL characters refused (CL-37) | 7 tests; DAST re-scans |
 | 19 | Write requests failed with 502 when gunicorn recycled a worker under load (all 28 in the second scan within 2 s of a recycle) | DAST API scans | Low | Workers no longer recycled; keep-alive limits aligned: gunicorn 75 s, gateway 60 s (CL-38) | Final DAST API scan |
+| 20 | The social data provider's "@author on X" (or Instagram) title, stored at the start of each post's text, carried the author's handle to the AI provider inside the text, although C-08 and D-06 version 1.0 said handles were never sent | Move to the BeeSoft Social API | Medium (data protection) | The BeeSoft Social API removes the title; Sentinel drops such a leading line before any AI request, also for posts stored earlier (CL-45) | Tests; 0 of 427 posts collected through the service began with the line (local verification of 2 December 2026; not deployed) |
+| 21 | Each new post and article stored the provider's full raw record (for posts, it can include follower counts and an Instagram location tag) | D-06 known gap; B-03 P13 | Low (data protection) | New records keep only the service name and the request ID (CL-45); records stored earlier keep theirs until `scrub_integration_history` is applied (not applied anywhere) | Flows end to end (local verification of 2 December 2026; not deployed) |
 
 # 6. Open findings and planned work
 
@@ -189,26 +271,33 @@ distribution yet.
 | `'unsafe-inline'` in the Content-Security-Policy for scripts and styles | DAST baseline | Medium | Nonce-based policy (B-03 P14, Month 4) |
 | Cross-Origin-Embedder-Policy not set | DAST baseline | Low | Kept off while the Deep Trace preview loads sample avatars from DiceBear (KD-01) |
 | Tokens kept in the browser's localStorage | DAST baseline (informational); design review | Low | Refresh token in an HttpOnly cookie (B-03 section 7) |
-| Image vulnerabilities without a fixed release of the affected component: 5 critical, 171 high in all (C-04 section 5) | Grype | Up to critical; none of the critical ones reachable | ITSA&G's acceptance with this release; fixed in the first build after each fix appears; smaller runtime images (B-03 P15) |
+| Image vulnerabilities without a fixed release of the affected component: 5 critical, 171 high in all on 22 November (C-04 section 5); in the API image of 2 December, 3 critical and 58 high, none with a fix | Grype | Up to critical; none of the critical ones reachable | ITSA&G's acceptance with this release; fixed in the first build after each fix appears; smaller runtime images (B-03 P15) |
 | The legacy settings module | Bandit | Low | Deletion (B-03 P10) |
 | SQL-injection alert on the rate-limited sign-in endpoints | DAST API scan | False positive (section 4.6) | Injection tested again by the independent VAPT (D-02) |
+| `cross-spawn` 7.0.0 to 7.0.6 in the console's dependencies (transitive): critical advisory, fix available, not yet applied | npm audit, 2 December 2026 (section 4.8) | Critical as rated; the advisory concerns Windows, and the console's image runs on Linux | Update the console's lock to the fixed release within the 7 days of section 7; npm audit again |
+| DAST, and image scans of the console, gateway, edge, database and backup images, not run on the code of 2 December 2026 | Scope of the run of 2 December 2026 | Not known until run | Image scans over the integration release's SBOMs, produced at its deploy (C-04 section 6); DAST on the next release candidate on the production-mode stack |
+| The BeeSoft Social API: Bandit 1 medium and 5 low; its image 3 critical and 58 high matches | Its scans, counts only (section 4.8) | BeeSoft's service (C-08 P0) | For BeeSoft to resolve in the service; the findings are in its repository, available on request |
+
 Planned controls: B-03 section 7 (least-privilege database role, inactivity time-out, refresh token in an HttpOnly
 cookie, digest-pinned and signed images, CI).
 
 # 7. Severity scheme and remediation times
 
-Critical 7 days, high 14 days, medium 30 days, low the next release (D-02). In this release no critical or high
-finding is open from the code review, the static analysis, the dependency audits, the secrets scan or the DAST
-(its one high alert, possible SQL injection on the rate-limited sign-in endpoints, is a false positive:
-section 4.6). The image scans leave critical and high findings for which no fixed release of the affected component
-exists yet (C-04 section 5): they are listed for ITSA&G's acceptance with the release, as B-03 section 6 provides, and
-each is fixed in the first build after its fix appears.
+Critical 7 days, high 14 days, medium 30 days, low the next release (D-02). In the release candidate of 22 November
+2026 no critical or high finding was open from the code review, the static analysis, the dependency audits, the
+secrets scan or the DAST (its one high alert, possible SQL injection on the rate-limited sign-in endpoints, is a false
+positive: section 4.6). The scans of 2 December 2026 found one critical dependency finding in the console
+(`cross-spawn`, section 4.8): a fix is available and has not yet been applied, so it is open, with the 7 days this
+scheme sets for a critical finding. The image scans leave critical and high findings for which no fixed release of
+the affected component exists yet (C-04 section 5): they are listed for ITSA&G's acceptance with the release, as B-03
+section 6 provides, and each is fixed in the first build after its fix appears.
 
 # 8. Month 5 security audit and later issues
 
 The Month 5 audit repeats every check above on the release candidate, adds a manual review of authentication,
 authorisation and data-protection code against OWASP ASVS (B-03 Appendix C), and precedes the independent VAPT by a
-NITDA-licensed testing organisation (D-02). Each release thereafter adds an issue of this report (E-05).
+NITDA-licensed testing organisation (D-02). Each release thereafter adds an issue of this report (E-05). Each run also
+scans the BeeSoft Social API, whose counts this report gives (section 2).
 
 # Inputs needed from NITDA
 

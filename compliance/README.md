@@ -15,8 +15,8 @@ compliance/
   evidence/                verification/, security/, ai-eval/, load/, screenshots/ by date; release SBOMs in
                            evidence/releases/<version>/sbom/ (not committed: delivered with the pack)
   research/                the checklist's text, reference facts with sources (references.md)
-  notices/                 advance notices of changes to the Desk Officer (C-08 §6.1), such as N-01; outside docs/,
-                           so the build ignores them
+  notices/                 advance notices of changes to the Desk Officer (C-08 §6.1), such as N-01; built like
+                           the documents (`--only N-01`), listed apart from them
   dist/                    built files (not committed): <engagement>_<Ref>_v<version>.docx and .pdf, INDEX.md
 ```
 

@@ -2,9 +2,12 @@
 ref: A-01
 title: ToR Clarification and Proposed Contract Addendum
 item: ToR clarification and contract addendum
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Proposed clause AD-3.6 amended and flagged for Procurement and the Legal Unit (email and platform-API accounts in NITDA's name; news, social data and AI provided by the Contractor through the BeeSoft Social API on the Contractor's accounts, under a processor agreement; the data stays NITDA's); AD-11.1 covers a change of default model alias; AD-2.6 covers the providers behind the service; notes corrected (author handle in AI requests, CL-45), transit through Finland recorded, providers referred to by C-08 ID; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -18,6 +21,11 @@ This document sets out BeeSoft's proposals for:
 It is a draft for NITDA's Procurement Department, Legal Unit and the Product Owner, submitted through the Desk Officer.
 It has no contractual effect until the parties sign it (section 6). It is not legal advice: the Legal Unit settles the
 final wording.
+
+Issue 1.1 (2 December 2026) follows the move of news, social data and AI to the BeeSoft Social API, BeeSoft's own
+integration service (C-02 CL-42 to CL-50; C-08 P0). It amends proposed clause AD-3.6 (accounts and data), which
+Procurement and the Legal Unit are asked to review again, extends AD-2.6 and AD-11.1, and updates the notes. The move is
+implemented and verified locally; it is not yet deployed to staging or production.
 
 BeeSoft did not hold the ToR text when it prepared this draft. Where a clause changes the ToR, it names the ToR
 section. Procurement adds the paragraph references and the current wording from the signed ToR and from the Phase 2
@@ -112,19 +120,21 @@ whether to drop, defer or replace that platform. The decision is notified to the
 log (C-02) before it is implemented, and the acceptance and payment matrix (B-08) is adjusted on a price adjustment
 rule that Procurement and the Product Owner set."
 
-| Platform | State on 22 November 2026 | Published facts relevant to T-3.4 (read 22 November 2026) |
+| Platform | State on 2 December 2026 | Published facts relevant to T-3.4 (read 22 November 2026) |
 |---|---|---|
-| X | Integrated in Phase I, through a third-party social data API (API Direct) | X Developer Agreement (last updated 27 April 2026): X content may be made available to a government end user only on an Enterprise plan (§XIV.C); surveillance, intelligence gathering and profiling by political affiliation or beliefs are prohibited without X's written approval (§XIV.B). X Terms of Service prohibit scraping without X's prior written consent. |
-| Instagram | Integrated in Phase I, through API Direct | Meta terms: no automated collection without Meta's prior permission; the Meta Platform Terms prohibit processing platform data for surveillance. The Instagram Graph API hashtag search allows 30 unique hashtags per rolling 7 days per account, after App Review. |
+| X | Integrated in Phase I, through a third-party social data API (the social data provider, C-08 P2). From the integration release (implemented and verified locally; not yet deployed) reached only through the BeeSoft Social API | X Developer Agreement (last updated 27 April 2026): X content may be made available to a government end user only on an Enterprise plan (§XIV.C); surveillance, intelligence gathering and profiling by political affiliation or beliefs are prohibited without X's written approval (§XIV.B). X Terms of Service prohibit scraping without X's prior written consent. |
+| Instagram | Integrated in Phase I, through the same social data provider (C-08 P2); as for X from the integration release | Meta terms: no automated collection without Meta's prior permission; the Meta Platform Terms prohibit processing platform data for surveillance. The Instagram Graph API hashtag search allows 30 unique hashtags per rolling 7 days per account, after App Review. |
 | Facebook | Phase II scope; not integrated | The same Meta terms apply. The Meta Content Library is open to researchers at academic and not-for-profit institutions. |
 | YouTube | Phase II scope; not integrated | YouTube Data API v3 default quota: 100 search calls a day, plus 10,000 units a day for other endpoints; more quota by application. |
 | TikTok | Phase II scope; not integrated | TikTok Research API: commercial entities are not eligible; Nigeria is not on the eligible list; government bodies are not mentioned. |
 
 Table: Platforms in scope and the facts that bear on access
 
-*Note.* API Direct's terms (October 2026) make its customer responsible for complying with the terms of the underlying
-platforms, and do not say whether its data comes from official APIs. Collecting through a third party therefore does
-not settle the platforms' terms. B-04 records the written position for each platform.
+*Note.* The social data provider's terms (C-08 P2; October 2026) make its customer responsible for complying with the
+terms of the underlying platforms, and do not say whether its data comes from official APIs. That customer is BeeSoft,
+which holds the account behind the BeeSoft Social API (clause AD-3.6). Collecting through a third party, directly or
+through the BeeSoft Social API, therefore does not settle the platforms' terms. B-04 records the written position for
+each platform.
 
 # 4. Part B: proposed addendum clauses
 
@@ -169,7 +179,9 @@ change of integration (AD-11).
 of becoming aware of it.
 
 **AD-2.6** The Contractor discloses sub-contractors and fourth-party providers, including cloud and AI service
-providers, before it uses them, and keeps the list current (C-08).
+providers and the providers behind the BeeSoft Social API, before it uses them, and keeps the list current (C-08). A
+change of the provider that serves a capability of the BeeSoft Social API, or of where that service runs, is notified
+under AD-2.4.
 
 **AD-2.7** The Contractor submits a monthly progress report against the six-month plan (C-01), by a day of each month
 that Procurement and the Product Owner set, and answers ITD queries on the Phase 3 Clearance pack within 2 working days
@@ -212,15 +224,31 @@ or would oblige NITDA to publish its own code or data.
 a Deliverable, and confirms the position with the Legal Unit. The Contractor grants NITDA a perpetual, irrevocable,
 royalty-free licence to use, copy, modify and have modified that material for NITDA's purposes.
 
-**AD-3.6 Accounts and data.** Provider accounts used in the Production Environment (AI, social data, news, email and
-platform APIs) are opened in NITDA's name. Data collected or produced by the Platform belongs to NITDA.
+**AD-3.6 Accounts and data** (amended in issue 1.1; for review by Procurement and the Legal Unit). Accounts with email
+and platform-API providers used in the Production Environment are opened in NITDA's name. News, social data and AI
+analysis (and enrichment, only if the DPIA approves it) are provided by the Contractor through the BeeSoft Social API,
+the Contractor's own service (C-08 P0), under the Contractor's accounts with the providers behind it (C-08, P1 to P4),
+which are the Contractor's sub-processors, and under the processing agreement of AD-7.1, which covers that service.
+Data collected or produced by the Platform, including data passing through the BeeSoft Social API, belongs to NITDA.
 
 **AD-3.7 Close-out.** At close-out the Contractor returns NITDA's materials and access, and confirms in writing that it
 keeps no residual access (E-07).
 
-*Note.* Current state: the deployment kit takes the production provider keys from NITDA's own accounts (implemented).
-A-05 lists the Phase I repositories and where they are held. BeeSoft is to confirm the Phase I delivery history and IP
-position for AD-3.2.
+*Note on AD-3.6 (for Procurement and the Legal Unit).* Issue 1.0 proposed that every provider account used in
+production, including AI, social data and news, be opened in NITDA's name. The move to the BeeSoft Social API
+supersedes that part (C-02 CL-44, proposed Material change; advance notice N-01 of 2 December 2026, C-08 §6.1, before
+implementation on staging). NITDA is controller; BeeSoft is NITDA's processor for the service; the providers behind it
+are BeeSoft's sub-processors, on BeeSoft's accounts; NITDA holds no account with them. NITDA keeps its own email
+account in production. The service stores nothing (no database, no cache, no payload logs; its logs hold metadata
+only). A NITDA–BeeSoft processor agreement is needed before production: Procurement and the Legal Unit settle it
+(sub-processor list, advance notice, no storage, audit, deletion and return), together with the amended wording of
+AD-3.6 and the commercial treatment of the service (A-06).
+
+*Note.* Current state: from the integration release (implemented and verified locally; not yet deployed), the
+deployment kit places two external-service keys on the production server: the BeeSoft Social API's client key for
+production (`sentinel-production`, issued by BeeSoft at the production gate) and the key of NITDA's own email account.
+The Platform holds no key of the providers behind the service. A-05 lists the Phase I repositories and where they are
+held. BeeSoft is to confirm the Phase I delivery history and IP position for AD-3.2.
 
 ## 4.4 AD-4 SBOM for each release
 
@@ -308,13 +336,21 @@ the number of working days, from NITDA's request, that the DPO sets.
 **AD-7.8** At the end of the contract the Contractor deletes or returns personal data as NITDA instructs, and confirms
 this in writing.
 
-*Note.* Implemented on 22 November 2026: author handles are no longer sent to the AI service; enrichment (author
-profiles, the back end of Deep Trace) is off by default platform-wide, both as a flow step and through the console's
-"Enrich Signal" (the endpoint refuses while enrichment is off, and queued enrichment tasks skip); collected data is
-deleted daily once the DPO sets the retention period; an erasure command removes an author's posts, flags, enrichment
-and stored reports and can suppress further collection, and a suppressed author's posts are also kept out of the run's
-later steps, so their text never reaches the AI service. NITDA decisions: retention period, DPIA approval and filing,
-lawful basis, and the transfer basis for the AI, social data and email providers.
+*Note.* Implemented on 22 November 2026: AI requests carry no separate author field; enrichment (author profiles, the
+back end of Deep Trace) is off by default platform-wide, both as a flow step and through the console's "Enrich Signal"
+(the endpoint refuses while enrichment is off, and queued enrichment tasks skip); collected data is deleted daily once
+the DPO sets the retention period; an erasure command removes an author's posts, flags, enrichment and stored reports
+and can suppress further collection, and a suppressed author's posts are also kept out of the run's later steps, so
+their text never reaches the AI provider. Correction (C-02 CL-45): until the move to the BeeSoft Social API the
+author's handle still reached the AI provider (C-08 P1) inside the post text, because the social data provider
+(C-08 P2) added a title line "@author on X" (or Instagram) that the Platform stored at the start of the text. Issue 1.0
+of this document said that handles were no longer sent; that was wrong in this respect. With the integration release
+(implemented and verified locally on 1 and 2 December 2026: 0 of 427 posts collected began with such a line; not yet
+deployed) the BeeSoft Social API always removes the title, and the Platform drops such a leading line before any AI
+request, which also covers posts stored earlier. The BeeSoft Social API also refuses enrichment for every client.
+NITDA decisions: retention period, DPIA approval and filing, lawful basis, the transfer basis for the BeeSoft Social
+API (Finland, in transit), the AI and social data providers behind it (C-08 P1, P2) and the email provider (C-08 P5),
+and the DPO's decision on production data in transit through Finland (clause AD-12).
 
 ## 4.8 AD-8 ISO/IEC 27001 baseline
 
@@ -340,7 +376,7 @@ apply.
 | Concurrent users | 50 sustained, 100 at peak (B-06 NFR-07) | Load test (C-05, D-03) |
 | Response times at 50 users (95th percentile) | List and detail API at most 1.0 s; dashboard and analytics at most 2.0 s; console pages at most 1.5 s; under 1% of requests failing (NFR-08 to NFR-11) | Load test |
 | Post volumes | 100,000 posts a day sustained and 300,000 on a peak day; about 18 million posts stored over a 180-day retention period (NFR-01, NFR-02, NFR-04) | Load test at the target rate (D-03) |
-| External API limits | Per provider and platform, as recorded in B-04 and B-06 | B-04 confirmations |
+| External API limits | Per provider and platform, and the BeeSoft Social API's limits for the production client, as recorded in B-04 and B-06 | B-04 confirmations |
 | Recovery point objective (RPO) | 24 hours, from the nightly encrypted backup; 1 hour as an option (NFR-20) | Restore test (D-12) |
 | Recovery time objective (RTO) | 4 hours (NFR-21) | Restore test (D-12) |
 | Audit trail retention | At least 12 months (400 days configured) | D-05 |
@@ -376,19 +412,25 @@ acceptance after a stated number of working days without a decision.
 **AD-11 AI model changes.**
 
 **AD-11.1** The Contractor does not change the AI model used in the Production Environment, for all tasks or for one
-task (signal discovery, sentiment or narrative), unless (a) it has evaluated the candidate model with the agreed
-evaluation harness against the targets in B-06 and B-05 (accuracy, fairness, repeatability, signal-discovery quality
-and drift) and submitted the results, (b) it has notified the Desk Officer in writing before the change, and (c) the
-Product Owner agrees.
+task (signal discovery, sentiment or narrative), including a change of default model alias (in the Platform's settings
+or in the BeeSoft Social API's settings for the production client), unless (a) it has evaluated the candidate model
+with the agreed evaluation harness against the targets in B-06 and B-05 (accuracy, fairness, repeatability,
+signal-discovery quality and drift) and submitted the results, (b) it has notified the Desk Officer in writing before
+the change, and (c) the Product Owner agrees.
 
 **AD-11.2** Where a provider retires a model at short notice, the Contractor evaluates the replacement as soon as it can
 and reports the results. NITDA may require another model if the targets are not met.
 
-*Note.* Google shuts down `gemini-2.5-flash` on 1 December 2026 and then routes its requests to
-`gemini-3.5-flash-lite` at the same price. On 22 November 2026 BeeSoft evaluated three models and changed the code's
-default to `gemini-3.5-flash-lite` (A-02, section 3.4). None of the models evaluated meets every proposed fairness
-target; B-05 sets out the mitigations. Every stored AI result records the provider and model that produced it, so
-results from before and after a change of model can be told apart.
+*Note.* Phase I called the AI provider directly (C-08 P1). The provider shut down the Platform's previous default
+model on 1 December 2026 and announced that it would route that model's requests to a newer model at the same price.
+On 22 November 2026 BeeSoft evaluated three models and changed the code's default to that newer model, now served by
+the BeeSoft Social API as alias `bsa-ai-1` (A-02, section 3.4; B-05 names the models). Since the move to the BeeSoft
+Social API (C-02 CL-46; implemented and verified locally, not yet deployed) the Platform names a model only by the
+service's alias. Aliases are immutable: an alias never points to another model, and a new model gets a new alias.
+None of the models evaluated meets every proposed fairness target, and neither did `bsa-ai-1` through the service on
+2 December 2026; B-05 sets out the mitigations. Every stored AI result records the service, the task, the alias and a
+build fingerprint (results stored earlier record the provider and model), so results from before and after a change
+of model can be told apart.
 
 **AD-12 Environments.**
 
@@ -397,6 +439,13 @@ Nigeria (B-02), and only after the DS Clearance Certificate and Deployment Appro
 
 **AD-12.2** The Contractor's Staging Environment (hosted in Finland) is used only for development testing and
 demonstration. It holds no NITDA live data and is not a production environment.
+
+*Note.* The BeeSoft Social API is to run as one instance on BeeSoft's server at Hetzner, Helsinki, the server that hosts
+the Staging Environment and another BeeSoft test system, and to serve both staging and production, each with its own
+client key, capabilities, rate limits and daily quotas. Once production uses it, production's requests and the answers
+pass through that server in transit; the service keeps no copy (C-08 P0; D-06 R15). Whether production data may transit
+Finland in this way is the DPO's decision; the alternative is an instance of the service in Nigeria. The service is not
+yet deployed.
 
 **AD-13 Support and warranty.** The support model, service levels, warranty and hypercare in A-08 (Post-Deployment
 Support Model, Service Levels and Warranty) and E-03 (Hypercare Plan), once agreed, form part of the contract.
@@ -410,7 +459,7 @@ Support Model, Service Levels and Warranty) and E-03 (Hypercare Plan), once agre
 | T-3 | Platform list | A-01; B-04 | B-04; A-05 | Product Owner; Legal Unit (platform terms) | — |
 | AD-1 | Definitions and precedence | none | none | Legal Unit | none |
 | AD-2 | DSGF obligations | Sections 1 and 2; C-01; C-02; C-08; D-13; E-05 | This pack | Legal Unit; Desk Officer | — |
-| AD-3 | IP and Phase I Assets | A-05; D-08; E-07 | A-05; C-04 | Legal Unit; Procurement | — |
+| AD-3 | IP and Phase I Assets; accounts and data | A-05; D-08; E-07 | A-05; C-04; C-08 | Legal Unit; Procurement | — |
 | AD-4 | SBOM | C-04; D-09; E-05 | C-04 | ITSA&G | — |
 | AD-5 | VAPT | C-03; D-02; E-05 | B-03; C-03 | ITSA&G | — |
 | AD-6 | ATSC | B-01 | B-01 | ITSA&G | — |
@@ -462,6 +511,9 @@ From the Legal Unit:
 - Phase I Assets: whether the Contractor transfers them to NITDA or confirms that NITDA already holds the rights, and
   the effective date of any transfer (AD-3.2).
 - Whether the processing agreement is attached as a schedule or signed separately (AD-7.1).
+- With Procurement: the amended wording of AD-3.6 (issue 1.1), and the NITDA–BeeSoft processor agreement for the
+  BeeSoft Social API (sub-processor list, advance notice, no storage, audit, deletion and return), needed before
+  production (AD-3.6, AD-7.1).
 - The names and designations of the Procurement, Legal Unit and NITDA authorised signatories (section 6).
 
 From ITSA&G:
@@ -474,3 +526,5 @@ From ITSA&G:
 From the DPO:
 
 - The number of working days for the Contractor's help with data-subject requests (AD-7.6).
+- The decision on production data in transit through Finland in the BeeSoft Social API, or an instance in Nigeria
+  (AD-7.4; note to AD-12).

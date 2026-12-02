@@ -2,19 +2,24 @@
 ref: D-05
 title: Security and Compliance Evidence
 item: "Security and compliance evidence: NDPA 2023 controls, RBAC matrix, MFA for administrators, audit logging with 12-month retention, encryption at rest and in transit (configuration evidence and screenshots)"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
 classification: "Restricted: NITDA ITSA&G and Contractor"
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Encryption in transit to the BeeSoft Social API and the email API; data minimisation corrected for the author handle (CL-45); scraping refused by the service; the service stores nothing; secrets, dependencies and gaps updated; placeholders removed; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
 
 This document gathers the configuration evidence and screenshots for the controls checklist item D-05 names, as built
 and verified on 22 November 2026 on a production-mode stack (the release candidate deployed with the project's own
-deploy kit in its production configuration; test data only). The design of each control is in B-03; data protection in
-A-09 and D-06; the test results in C-05; security testing in C-03. Each control below gives: what is configured and
-where, the evidence it works, and the screenshot.
+deploy kit in its production configuration; test data only). Issue 1.1 adds the move of news, social data and AI
+analysis to the BeeSoft Social API, BeeSoft's service (C-08 P0; C-02 CL-42 to CL-50), implemented and verified locally
+on 1 to 2 December 2026 and not yet deployed: staging still runs the earlier release. The design of each control is in
+B-03; data protection in A-09 and D-06; the test results in C-05; security testing in C-03. Each control below gives:
+what is configured and where, the evidence it works, and the screenshot.
 
 | Checklist element | Section |
 |---|---|
@@ -27,7 +32,9 @@ where, the evidence it works, and the screenshot.
 | Secure configuration | 8 |
 | Gaps | 9 |
 
-Primary evidence file: `compliance/evidence/verification/2026-11-22_production-mode-stack.md` (cited as **V**).
+Primary evidence file: `compliance/evidence/verification/2026-11-22_production-mode-stack.md` (cited as **V**); for
+the move to the BeeSoft Social API, `compliance/evidence/verification/2026-12-02_beesoft-social-api.md` (cited as
+**V2**).
 Screenshots: `compliance/evidence/screenshots/` (taken with headless Chrome through the production-mode front door).
 
 # 2. Two-step sign-in (MFA) for administrators
@@ -90,7 +97,7 @@ account with HTTP 403), with the guards `test_administrator_cannot_deactivate_th
 | HSTS | `strict-transport-security: max-age=31536000; includeSubDomains` (response headers, V §1) |
 | Redirect and cookies | HTTP redirected to HTTPS (`SECURE_SSL_REDIRECT`); secure, HTTP-only cookies |
 | Content-Security-Policy and other headers | `connect-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, X-Frame-Options DENY, nosniff, Referrer-Policy (V §1); no violation on any console page (V §7) |
-| Providers | HTTPS to every provider API |
+| BeeSoft Social API and email | HTTPS from Sentinel to the BeeSoft Social API (`https://social-api.beesoft.com.ng`) and to the email API. The production settings refuse a BeeSoft Social API address that is not `https://`, except localhost or a Docker network alias (test `common/tests/test_production_settings.py`). On BeeSoft's server, TLS ends in the shared front door, which reaches the service over plain HTTP on that server's Docker network; on staging, an optional fallback (`SENTINEL_BEESOFT_SOCIAL_API_INTERNAL`) reaches it the same way. Sentinel no longer connects to the providers (C-08, P1 to P4) itself (CL-42). Implemented and verified locally (V2); not deployed |
 | Load balancer to VM | In TLS mode `off`, TLS ends at NITDA's load balancer and the hop from the balancer to the VM is plain HTTP inside NITDA's network (the mode is ITD's choice, B-02) |
 | Between containers | Traffic on the internal Docker network is not encrypted: PostgreSQL TLS is off |
 
@@ -102,17 +109,18 @@ account with HTTP 403), with the guards `test_administrator_cannot_deactivate_th
 | Passwords | PBKDF2-SHA256 (Django) | Stored values begin `pbkdf2_sha256$` |
 | Recovery codes | Salted SHA-256 hashes | `mfa_recovery_codes.code_hash` |
 | Backups | age (X25519 + ChaCha20-Poly1305) to the backup custodian's public key; in production from the first backup | `sentinel-20261122T202614Z.dump.age`; restore test passed with the key and refused without it (V §4) |
-| Database volume | Disk encryption of NITDA's VM (hosting requirement, B-02) | [NITDA ITD to confirm on the production VM] |
+| Database volume | Disk encryption of NITDA's VM (hosting requirement, B-02) | To be confirmed by NITDA ITD on the production VM |
 
 # 7. NDPA 2023 controls
 
 | Control | Configuration | Evidence |
 |---|---|---|
-| Data minimisation | AI prompts carry post text and platform only, never the author's handle; alert emails carry no post text or author | Test "AI prompts carry no author handle" (C-05) |
-| Profiling off until the DPIA approves it | `ENRICHMENT_ENABLED = False` (default); flows skip enrichment; "Enrich Signal" refused (HTTP 409) | Tests (C-05); D-06 |
+| Data minimisation | AI prompts carry post text and platform only, with no author handle and no Sentinel identifier. Since CL-45 the BeeSoft Social API removes the social data provider's "@author on X" (or Instagram) title, and Sentinel drops such a leading line before any AI request, also for posts stored earlier. **Correction:** until CL-45 that title, stored at the start of the post text, carried the handle to the AI provider inside the text (D-05 version 1.0 said the handle was never sent). Alert emails carry no post text or author | Tests in `integrations/tests/test_ai_analysis.py` and `flows/tests/test_enrichment_gate.py` (C-05); 0 of 427 posts collected through the service began with an author line (V2 §3). Not deployed: staging runs the earlier release |
+| Profiling off until the DPIA approves it | `ENRICHMENT_ENABLED = False` (default); flows skip enrichment; "Enrich Signal" refused (HTTP 409). The BeeSoft Social API also refuses scraping for every client (not granted to any client key) | Tests (C-05); D-06; a scraping request answered 403 `capability_disabled` (V2 §2) |
 | Retention | `DATA_RETENTION_DAYS` (0 until the DPO sets the period; proposed 180); daily purge 03:00 UTC; `purge_collected_data --dry-run` | Tests; schedule "Collected data retention purge" (V §3) |
 | Erasure and objection | `erase_author --platform --handle [--suppress]`: posts, flags, enrichment and reports naming the author deleted; suppressed authors never collected again, nor passed to the AI; audited | Tests (C-05) |
 | Sensitive data and fairness | AI used for aggregates and human-reviewed alerts; fairness evaluation | B-05, C-05 §6 |
+| Integration service and stored provider data | The BeeSoft Social API (BeeSoft, NITDA's processor for the service; C-08 P0) stores nothing: no database, no cache, no payload logs; its logs hold metadata only. New posts and articles keep only the service name and the request ID, not the provider's raw record (CL-45) | V2 §3 (stored raw data) and §4 (156 log lines, metadata only: no search term, text, prompt or key) |
 | Breach notification | 24 hours to NITDA (contract), 72 hours to the NDPC (NITDA as controller) | D-12 |
 | DPIA | Draft for the NITDA DPO | D-06 |
 
@@ -125,8 +133,13 @@ account with HTTP 403), with the guards `test_administrator_cannot_deactivate_th
   and memory caps (`deploy/compose.yaml`).
 - Rate limits: sign-in 10/min, two-step 10/min, other unauthenticated calls 30/min (HTTP 429 beyond).
 - Secrets: root-only `sentinel.env` (0600) on the server; none in code or images; the shipped bundle scanned with
-  Gitleaks: no leak (C-03).
+  Gitleaks: no leak (C-03; again on 2 December 2026). From the integration release Sentinel holds the BeeSoft Social
+  API's client key and the email key, and no provider key; the provider keys are held by the BeeSoft Social API on
+  BeeSoft's server (C-08 P0).
 - Security patches after the dependency scans: Django 6.0.10, DRF 3.18.3, Next.js 16.4.6 and console packages (C-03).
+- Dependencies: the providers' client libraries and the packages only they required (14) were removed from the API
+  image on 2 December 2026 (C-04); pip-audit found no known vulnerability in its 38 packages. The console has one
+  critical dependency finding (`cross-spawn`; fix available, not yet applied: C-03 section 6).
 
 # 9. Gaps (planned; B-03 §7)
 
@@ -136,9 +149,13 @@ NITDA's VM; the independent VAPT (D-02); audit records of reads and author searc
 (D-06 M6).
 
 The organisational NDPA controls are set out in D-06 and are not yet in place: the lawful basis (M2), the privacy
-notice (M1), the transfer basis and processor agreements (M13), and the data-subject request procedure (M9).
+notice (M1), the transfer basis and processor agreements (M13), including the NITDA–BeeSoft processor agreement for
+the BeeSoft Social API and the DPO's decision on production data in transit through Finland (D-06 R15; B-03 P16), and
+the data-subject request procedure (M9). Records stored before CL-45 keep the provider's raw record until
+`manage.py scrub_integration_history` is applied (not applied anywhere; only on request, after a backup), and their
+post text keeps the author line, which Sentinel drops before any AI request (D-06).
 
 # Inputs needed
 
-- [NITDA ITD] Confirmation of disk encryption on the production VM (section 6).
-- [NITDA decision] Two-step sign-in for every role (section 9).
+- NITDA ITD: confirmation of disk encryption on the production VM (section 6).
+- NITDA: decision on two-step sign-in for every role (section 9).

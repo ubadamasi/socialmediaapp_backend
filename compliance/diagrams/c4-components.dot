@@ -32,11 +32,12 @@ digraph c4_components {
     engine [label="Flow engine\nBaseFlow, FlowStep, FlowContext,\nFlowStateManager"];
     steps [label="Flow steps\nnews_ingestion, signal_discovery, social_listening,\nsentiment_analysis, narrative_analysis, enrichment"];
     alerting [label="alerts.services\ncontent flags, buckets,\nseverity"];
-    registry [label="integrations\nProviderRegistry + providers\n(newsdata, apidirect, gemini, apify)"];
+    registry [label="integrations\nBeeSoft Social API client and services\n(news, social, AI, scraping),\nAI prompts, schemas, output checks"];
     { rank=same; runner; jobs; mail; }
   }
 
-  providers [label="External APIs: NewsData.io, API Direct, Google Gemini, Resend (Apify: off)" fillcolor="#F3F4F6" color="#6B7280"];
+  bsa [label="BeeSoft Social API (news, social data, AI; scraping refused)" fillcolor="#F3F4F6" color="#6B7280"];
+  resend [label="Resend (email API)" fillcolor="#F3F4F6" color="#6B7280"];
 
   gateway -> mw [label="HTTP"];
   mw -> auth;
@@ -60,6 +61,7 @@ digraph c4_components {
   steps -> registry;
   steps -> alerting [label="flags"];
   alerting -> mail [label="queued email" style=dashed];
-  registry -> providers [label="HTTPS"];
-  mail -> providers [label="Resend API"];
+  registry -> bsa [label="HTTPS, client key"];
+  systemapi -> bsa [label="GET /v1/status" style=dashed];
+  mail -> resend [label="HTTPS"];
 }

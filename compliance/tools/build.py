@@ -15,9 +15,10 @@ Every compliance/docs/*.md with front matter like
 
 becomes dist/NITDA-ITD-DSGF-ENG-NSMTAP-2026_<ref>_v<version>.docx and .pdf (the checklist's naming rule: engagement
 reference, item Ref, version), with a document-control table after the title. Diagrams (diagrams/*.dot) are rendered
-first, so documents can include diagrams/out/<name>.png.
+first, so documents can include diagrams/out/<name>.png. Notices to the Desk Officer (compliance/notices/*.md, such as
+N-01) have the same front matter and are built the same way, with their own ref; INDEX.md lists the documents only.
 
-    python3 build.py [--only REF ...] [--no-pdf]
+    python3 build.py [--only REF ...] [--no-pdf]        (REF: a document's or a notice's ref, e.g. B-03 or N-01)
 """
 import argparse
 import datetime as dt
@@ -31,6 +32,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS, DIAGRAMS, TEMPLATES, DIST = ROOT / "docs", ROOT / "diagrams", ROOT / "templates", ROOT / "dist"
+NOTICES = ROOT / "notices"
 ENGAGEMENT = "NITDA/ITD/DSGF-ENG/NSMTAP/2026"
 FILE_PREFIX = "NITDA-ITD-DSGF-ENG-NSMTAP-2026"
 CONTRACTOR = "BeeSoft (Contractor); Project Manager: Ahmad Abbati Bako, +2347031015096, ahmadabbati@beesoft.com.ng"
@@ -88,7 +90,9 @@ def long_date(value):
 def control_block(meta):
     rows = [
         ("Engagement reference", ENGAGEMENT),
-        ("Checklist item", f"{meta['ref']}" + (f" ({meta['item']})" if meta.get("item") else "")),
+        # A notice (N-01, ...) is not a checklist item: its row says so.
+        ("Notice" if str(meta["ref"]).startswith("N-") else "Checklist item",
+         f"{meta['ref']}" + (f" ({meta['item']})" if meta.get("item") else "")),
         ("Document", meta["title"]),
         ("Version", str(meta["version"])),
         ("Date", long_date(meta["date"])),
@@ -133,7 +137,7 @@ def build(path, reference, make_pdf):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", nargs="*", default=None, help="Item refs to build (e.g. B-03 A-09)")
+    parser.add_argument("--only", nargs="*", default=None, help="Item or notice refs to build (e.g. B-03 A-09 N-01)")
     parser.add_argument("--no-pdf", action="store_true")
     args = parser.parse_args()
     DIST.mkdir(exist_ok=True)
@@ -141,17 +145,18 @@ def main():
     render_diagrams()
     print("Documents")
     reference = reference_docx()
-    built = []
-    for path in sorted(DOCS.glob("*.md")):
-        meta, _ = split_front_matter(path.read_text(), path)
-        if args.only and meta["ref"] not in args.only:
-            continue
-        built.append(build(path, reference, not args.no_pdf))
+    built, notices = [], []
+    for folder, done in ((DOCS, built), (NOTICES, notices)):
+        for path in sorted(folder.glob("*.md")):
+            meta, _ = split_front_matter(path.read_text(), path)
+            if args.only and meta["ref"] not in args.only:
+                continue
+            done.append(build(path, reference, not args.no_pdf))
     index = ["Ref | Title | Version | Status | Files", "--- | --- | --- | --- | ---"]
     index += [f"{m['ref']} | {m['title']} | {m['version']} | {m['status']} | {n}.docx, {n}.pdf" for m, n in built]
     if not args.only:
         (DIST / "INDEX.md").write_text("\n".join(index) + "\n")
-    print(f"{len(built)} document(s) in {DIST}")
+    print(f"{len(built)} document(s)" + (f" and {len(notices)} notice(s)" if notices else "") + f" in {DIST}")
 
 
 if __name__ == "__main__":

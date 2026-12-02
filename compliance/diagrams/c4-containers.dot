@@ -11,8 +11,8 @@ digraph c4_containers {
     label="NITDA Linux VM: Docker Compose project \"sentinel\"";
     fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
 
-    edge_c [label="edge\nCaddy 2.10.2\nports 80/443, TLS"];
-    gateway [label="gateway\nCaddy 2.10.2 :8080\nrouting, headers,\n10 MB body cap, /static/"];
+    edge_c [label="edge\nCaddy 2.11.9\nports 80/443, TLS"];
+    gateway [label="gateway\nCaddy 2.11.9 :8080\nrouting, headers,\n10 MB body cap, /static/"];
     web [label="web\nNext.js 16 console\nNode 22 :3000"];
     api [label="api\nDjango 6 + DRF\ngunicorn :8000"];
     worker [label="worker\nDjango-Q2 cluster\nflows, emails, schedules,\nretention purges"];
@@ -23,7 +23,8 @@ digraph c4_containers {
   }
 
   storage [label="NITDA backup storage" fillcolor="#F3F4F6" color="#6B7280"];
-  providers [label="NewsData.io, API Direct,\nGoogle Gemini, Resend\n(Apify: off)" fillcolor="#F3F4F6" color="#6B7280"];
+  bsa [label="BeeSoft Social API\n(BeeSoft; news, social data, AI;\nproviders behind it: C-08)" fillcolor="#F3F4F6" color="#6B7280"];
+  resend [label="Resend\nemail API" fillcolor="#F3F4F6" color="#6B7280"];
 
   browser -> edge_c [label="HTTPS"];
   edge_c -> gateway [label="HTTP, edge network"];
@@ -35,5 +36,7 @@ digraph c4_containers {
   backup -> db [label="pg_dump"];
   backup -> dumps [label="dumps"];
   dumps -> storage [label="copy (NITDA)" style=dashed];
-  worker -> providers [label="HTTPS (outbound)"];
+  worker -> bsa [label="HTTPS (outbound),\nclient key"];
+  api -> bsa [label="status check" style=dashed];
+  worker -> resend [label="HTTPS (outbound)"];
 }

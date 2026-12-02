@@ -1,4 +1,5 @@
 // C4 level 1: system context of Project Sentinel (B-01 section 3). Rendered by compliance/build.sh.
+// Issue 1.1: news, social data and AI through the BeeSoft Social API; the providers behind it are in C-08 (P1 to P4).
 digraph c4_context {
   rankdir=TB;
   graph [fontname="Liberation Sans" fontsize=10 nodesep=0.45 ranksep=0.65 pad=0.2];
@@ -10,10 +11,7 @@ digraph c4_context {
 
   sentinel [label="Project Sentinel\nNITDA Social Media Trends Analytics Platform\nweb console + REST API + background worker\n(production: NITDA Linux VM in Nigeria)" fillcolor="#E6F0EA" color="#006633" penwidth=2];
 
-  newsdata [label="NewsData.io\nnews API"];
-  apidirect [label="API Direct\nsocial data API\n(public X and Instagram posts)"];
-  gemini [label="Google Gemini\nDeveloper API"];
-  apify [label="Apify\nprofile and thread scraping\n(enrichment: off)" style="rounded,filled,dashed"];
+  bsa [label="BeeSoft Social API\nBeeSoft's integration service (processor)\nnews, social data (X, Instagram), AI analysis;\nenrichment refused\nHelsinki, Finland; stores nothing\n(providers behind it: C-08, P1 to P4)"];
   resend [label="Resend\nemail API"];
   recipients [label="Alert recipients\n(email inboxes)"];
   acme [label="Let's Encrypt\n(TLS mode auto only)" style="rounded,filled,dashed"];
@@ -21,10 +19,8 @@ digraph c4_context {
 
   staff -> sentinel [label="HTTPS"];
   admins -> sentinel [label="HTTPS"];
-  sentinel -> newsdata [label="search terms,\ncountry ng"];
-  sentinel -> apidirect [label="keywords,\nhashtags"];
-  sentinel -> gemini [label="article extracts,\npost text + platform"];
-  sentinel -> apify [label="handles, post URLs" style=dashed];
+  sentinel -> bsa [label="HTTPS, client key:\nsearch terms, country,\narticle extracts,\npost text + platform"];
+  bsa -> sentinel [label="articles, public posts,\nJSON results + model alias"];
   sentinel -> resend [label="alert metadata"];
   resend -> recipients [label="email"];
   sentinel -> acme [label="ACME" style=dashed];

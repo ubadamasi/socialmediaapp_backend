@@ -28,16 +28,17 @@ digraph deployment_production {
       tls [label="/opt/sentinel/tls\n(TLS mode files)" shape=folder style=filled];
     }
     storage [label="NITDA backup storage" fillcolor="#F3F4F6" color="#6B7280"];
-    dns [label="NITDA DNS\n[production hostname]" fillcolor="#F3F4F6" color="#6B7280"];
+    dns [label="NITDA DNS\nproduction hostname\n(assigned by NITDA ITD)" fillcolor="#F3F4F6" color="#6B7280"];
   }
 
-  internet [label="Provider APIs over HTTPS\nNewsData.io, API Direct,\nGemini, Resend" fillcolor="#F3F4F6" color="#6B7280"];
+  bsa [label="BeeSoft Social API (HTTPS)\nsocial-api.beesoft.com.ng\nBeeSoft's server at Hetzner, Helsinki;\nin transit only, stores nothing" fillcolor="#F3F4F6" color="#6B7280"];
+  resend [label="Resend (HTTPS)\nNITDA's account" fillcolor="#F3F4F6" color="#6B7280"];
   acme [label="Let's Encrypt\n(TLS mode auto)" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
 
   users -> edge_c [label="HTTPS 443"];
   users -> lb [style=dashed];
   lb -> edge_c [label="HTTP 80" style=dashed];
-  deployer -> state [label="SSH: bundle, keys"];
+  deployer -> state [label="SSH: bundle,\nclient key, email keys"];
   edge_c -> gateway;
   edge_c -> tls [style=dashed];
   gateway -> web;
@@ -47,7 +48,8 @@ digraph deployment_production {
   backup -> db;
   backup -> dumps;
   dumps -> storage [label="copy" style=dashed];
-  worker -> internet [label="HTTPS 443 out"];
+  worker -> bsa [label="HTTPS 443 out (worker; the api's\nstatus check too), client key\nsentinel-production"];
+  worker -> resend [label="HTTPS 443 out"];
   edge_c -> acme [label="ACME" style=dashed];
   users -> dns [style=dotted arrowhead=none];
 }

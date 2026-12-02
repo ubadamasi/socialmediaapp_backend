@@ -2,9 +2,12 @@
 ref: A-09
 title: Data Inventory, Classification and DPIA Screening
 item: "Data classification and DPIA screening: data inventory of sources, fields, volumes and retention"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Sources, locations and flows F1 to F5 through the BeeSoft Social API (Finland, in transit; stores nothing); BeeSoft as processor for the service and the providers as its sub-processors; correction on author handles in AI requests; stored raw records; the service's logs (D18); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -18,6 +21,11 @@ It describes production as designed: NITDA's infrastructure in Nigeria (B-02). S
 holds test data only and is covered where it matters. The classification, the retention periods and the screening
 decision are the DPO's; the lawful basis is NITDA Legal's. This document proposes; it decides nothing and is not legal
 advice.
+
+Issue 1.1 (2 December 2026) records the move to the BeeSoft Social API (C-02 CL-42 to CL-50): news, social data and AI
+analysis now reach the platform only through this BeeSoft service, which runs on BeeSoft's server at Hetzner, Helsinki,
+Finland, and stores nothing (sections 3 and 6). The change is implemented and verified locally; it is not yet deployed,
+and staging still runs the earlier release, which calls the providers directly.
 
 | Checklist A-09 element | Section |
 |:--------------------------------------------------------------|:-----------------|
@@ -42,8 +50,10 @@ advice.
   the DPO judges the political-opinion and harmful-content inferences to be highly sensitive. This document reads the
   checklist's "Restricted" as Level 2 and above.
 - **Consequence for residency**: all stored data stays in Nigeria, which production on NITDA's infrastructure does.
-  External processors abroad (Google Gemini, API Direct, NewsData.io, Resend; Apify if ever enabled) need a transfer
-  basis under the NDPA, and possibly NITDA's authorisation (section 7.4).
+  External processors abroad need a transfer basis under the NDPA, and possibly NITDA's authorisation (section 7.4): the
+  BeeSoft Social API (BeeSoft; Finland: production's requests and answers pass through in memory, nothing is stored)
+  and, behind it on BeeSoft's accounts, Google Gemini, API Direct and NewsData.io (Apify refused for every client);
+  and Resend, which Sentinel uses directly for email.
 - **DPIA screening**: five GAID Art. 28(3) triggers apply (profiling or scoring, systematic monitoring, sensitive data,
   new technology, cross-border transfer). **A full DPIA is required** before processing starts in production. The
   draft is D-06.
@@ -55,7 +65,9 @@ advice.
 |:---------------------------|:-----------------------------------------------------------|:-----------------------------|
 | Controller | NITDA | To be decided by NITDA Legal |
 | Processor (development, deployment, support) | BeeSoft | To be decided by NITDA Legal |
-| External processors and sources | Google (Gemini), API Direct, NewsData.io, Resend, Apify (off); production uses NITDA's own accounts with each | C-08 |
+| Processor for the integration service | BeeSoft, which operates the BeeSoft Social API (C-08 P0): one instance on BeeSoft's server at Hetzner, Helsinki, Finland, serving staging and production with separate client keys; it stores nothing | Proposed (C-02 CL-44); to be decided by NITDA Legal; a NITDA–BeeSoft processor agreement is needed before production (NITDA Procurement and Legal) |
+| Sub-processors behind the service | Google (Gemini Developer API, P1), API Direct (P2), NewsData.io (P3), on BeeSoft's accounts; Apify (P4, enrichment) refused by the service for every client. NITDA holds no account with them (this supersedes v1.0's "NITDA's own accounts") | C-08 |
+| External processor used directly | Resend (P5, email): NITDA's own account in production | C-08 |
 
 Data subjects:
 
@@ -72,16 +84,16 @@ Data subjects:
 
 | ID | Data set (table) and source | Fields | Personal data | Sensitive categories possible (NDPA s.65) |
 |:----|:--------------------------|:-------------------------------------------------------|:--------------------|:----------------------|
-| D1 | News articles (`news_articles`); NewsData.io | Article ID, title, description, content, source name, URL, publication time, category, keywords, image link, the provider's raw record | Rarely: names of public figures and journalists | Possible in the text, about named people |
-| D2 | Social posts (`social_posts`); API Direct (X, Instagram) | Post URL (used as the post ID; the provider gives no author ID), platform, text, author handle, display name (for X, the handle again), publication time, engagement counts, hashtags, mentions, the provider's raw record (X: the author's follower count and verification, language, views; Instagram: media links and possibly a geotag location) | **Yes**: handle and display name identify the author; text and mentions can identify others | **Yes**: political opinions or affiliations, religious beliefs, ethnic origin, health, sex life, as revealed by the text |
+| D1 | News articles (`news_articles`); NewsData.io, through the BeeSoft Social API | Article ID, title, description, content (empty when the source gives no full text; the analysis then uses the description), source name, URL, publication time, category (one of eight neutral values), keywords, image link; stored raw data: since CL-45 only the service name and the request ID (articles stored earlier keep the provider's raw record, section 5) | Rarely: names of public figures and journalists | Possible in the text, about named people |
+| D2 | Social posts (`social_posts`); API Direct (X, Instagram), through the BeeSoft Social API | Post URL (used as the post ID; the author ID is empty when the provider gives none), platform, text, author handle, display name (for X, the handle again), publication time, engagement counts, hashtags, mentions, language (X); stored raw data: since CL-45 only the service name and the request ID. Posts stored earlier keep the provider's raw record (X: the author's follower count and verification, language, views; Instagram: media links and possibly a geotag location) until the clean-up command is applied, and their text begins with the provider's "@author on X" (or Instagram) title line (section 5) | **Yes**: handle and display name identify the author; text and mentions can identify others | **Yes**: political opinions or affiliations, religious beliefs, ethnic origin, health, sex life, as revealed by the text |
 | D3 | Signals (`signals`); AI discovery and analysts | Keyword or hashtag, source, status, sentiment and emotion aggregates, post count, up to three 200-character excerpts of posts per sentiment and per emotion | Indirectly: excerpts are post text; a keyword can name a person | Possible (excerpts) |
-| D4 | Analysis results (`analysis_results`); Gemini | Discovered keywords, hashtags and topics; session sentiment and emotion aggregates; dominant narratives, themes with evidence, entities (people, organisations, places) with mention counts and sentiment; summaries | Limited: named entities, evidence excerpts | Possible (entities with sentiment) |
-| D5 | Content flags (`content_flags`); Gemini and keyword watchlists | Link to the post, flag type (hate speech, harassment, incitement, keyword match), AI probability, severity 0-100, matched terms, the AI's short reason | **Yes**: an evaluation attached to an identifiable author's post | **Yes**: an allegation of hate speech, harassment or incitement; inferences about religion, ethnicity or politics are possible |
+| D4 | Analysis results (`analysis_results`); Gemini, through the BeeSoft Social API | Discovered keywords, hashtags and topics; session sentiment and emotion aggregates; dominant narratives, themes with evidence, entities (people, organisations, places) with mention counts and sentiment; summaries; provenance (the service, the task, the model alias and its build) | Limited: named entities, evidence excerpts | Possible (entities with sentiment) |
+| D5 | Content flags (`content_flags`); Gemini (through the BeeSoft Social API) and keyword watchlists | Link to the post, flag type (hate speech, harassment, incitement, keyword match), AI probability, severity 0-100, matched terms, the AI's short reason | **Yes**: an evaluation attached to an identifiable author's post | **Yes**: an allegation of hate speech, harassment or incitement; inferences about religion, ethnicity or politics are possible |
 | D6 | Alerts (`alerts`); derived from flags | Signal or session, flag type, severity, date, flag count, status, the analyst who acknowledged or resolved it and when, resolution note | Yes: staff; authors through the linked flags | Through the linked flags |
 | D7 | Keyword watchlists (`keyword_watchlists`); Operators | Name, keywords, regular expressions, flag type, base severity, notification email addresses | Staff email addresses; terms can name a person | Possible, if terms name groups |
 | D8 | Sessions, flow executions, schedules (`listening_sessions`, `flow_executions`, `flow_schedules`); analysts | Name, description, configuration (keywords, hashtags, platforms, limits), status, timings, errors, creator | Staff; search terms can name a person | Possible |
 | D9 | Reports (`reporting_report`); generated on request | Stored PDF, CSV or JSON content: metrics, posts, top authors, signals | **Yes**: top authors and posts | Possible |
-| D10 | Enrichment results (`enrichment_results`); Apify; **off** platform-wide: the flows' enrichment step and the signal page's "Enrich Signal" action (refused since 22 November 2026; queued tasks skip; A-05, F-01 closed) | Profiles: platform ID, handle, name, biography, location, website, joining date, avatar link, follower, following and post counts, verification; an influence score. Threads: replies and their authors, participants | **Yes: profiling** | Possible |
+| D10 | Enrichment results (`enrichment_results`); Apify, through the BeeSoft Social API; **off** platform-wide: the flows' enrichment step and the signal page's "Enrich Signal" action (refused since 22 November 2026; queued tasks skip; A-05, F-01 closed); the service also refuses enrichment for every client | Profiles: platform ID, handle, name, biography, location, website, joining date, avatar link, follower, following and post counts, verification; an influence score. Threads: replies and their authors, participants | **Yes: profiling** | Possible |
 | D11 | Author suppressions (`author_suppressions`); the DPO through `erase_author --suppress` | Platform, handle, reason (request reference), date | Yes: people who objected or asked for erasure | No |
 | D12 | Platform users (`admin_users`, roles and permissions, `mfa_totp_devices`, `mfa_recovery_codes`, token tables) | Name, email, role, last sign-in IP address, encrypted authenticator secret, hashed recovery codes, token identifiers | Yes (staff) | No |
 | D13 | Audit trail (`audit_events`, `audit_seals`) | Actor, email, action, outcome, method, path, status, target (for an erasure: platform and handle), IP address, browser, details; seals (hash digests) | Yes (staff; handles of erased authors) | No |
@@ -89,21 +101,22 @@ Data subjects:
 | D15 | Database backups | A full copy of D1 to D13 | As the source | As the source |
 | D16 | Container logs | API access log: client IP address and request line, whose query string can hold a search term or an author filter; application messages (search keywords; handles when enrichment runs) | Yes: staff IP addresses; possibly handles | Unlikely |
 | D17 | Worker task records and database cache (Django-Q2 tables, `sentinel_cache`) | Task names and arguments (record identifiers), results, schedule state; rate-limit counters | Minimal | No |
+| D18 | Logs of the BeeSoft Social API (BeeSoft's server, not Sentinel's) | Metadata only: time, level, request ID, client ID, method, path, status, durations, capability, upstream call count and status, item count, error code. Never request or response bodies, search terms, prompts, post text, usernames, post URLs or keys | No | No |
 
 ## 4.2 Volumes, retention, location and lawful basis
 
 | ID | Volume | Retention: as configured; proposed | Stored; processed abroad | Lawful basis |
 |:----|:----------------------------------|:--------------------------------|:-------------------------------------|:-----------------|
-| D1 | Up to 50 articles per run as configured by default (500 at most); each request returns at most 10 today (A-05, F-07); signal discovery reads up to 20 of them | Kept until the DPO sets a period; 180 days | Nigeria; titles and excerpts to Gemini | To be decided by NITDA Legal |
-| D2 | **100,000 posts a day sustained (planning figure, B-06)** | Kept; 180 days | Nigeria; text and platform to Gemini (no handle) | To be decided by NITDA Legal |
+| D1 | Up to 50 articles per run as configured by default (500 at most); the BeeSoft Social API fetches them from the news provider 10 at a time, up to 100 per request; signal discovery reads up to 20 of them | Kept until the DPO sets a period; 180 days | Nigeria; received from NewsData.io, and titles and excerpts sent to Gemini, both via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |
+| D2 | **100,000 posts a day sustained (planning figure, B-06)** | Kept; 180 days | Nigeria; received from API Direct, and text and platform sent to Gemini (no handle since CL-45: section 6, F3), both via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |
 | D3 | Up to 20 per autonomous run, plus analysts' signals | With its session; 180 days | Nigeria | To be decided by NITDA Legal |
-| D4 | Three per run | With its session; 180 days | Nigeria; produced by Gemini | To be decided by NITDA Legal |
-| D5 | — | With its post; 180 days | Nigeria; AI flags produced by Gemini | To be decided by NITDA Legal |
+| D4 | Three per run | With its session; 180 days | Nigeria; produced by Gemini, via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |
+| D5 | — | With its post; 180 days | Nigeria; AI flags produced by Gemini, via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |
 | D6 | At most one per signal, flag type and day | Kept; 180 days | Nigeria; metadata to Resend | To be decided by NITDA Legal |
 | D7 | A few, set by Operators | Until an Operator deletes it | Nigeria | To be decided by NITDA Legal |
-| D8 | One per run or schedule | Kept; 180 days | Nigeria; search terms to API Direct and NewsData.io | To be decided by NITDA Legal |
+| D8 | One per run or schedule | Kept; 180 days | Nigeria; search terms to API Direct and NewsData.io via the BeeSoft Social API (Finland, in transit) | To be decided by NITDA Legal |
 | D9 | On request | Kept; 180 days | Nigeria | To be decided by NITDA Legal |
-| D10 | None while enrichment is off | With its session; 180 days if ever enabled | Nigeria; handles to Apify only if approved | To be decided by NITDA Legal |
+| D10 | None while enrichment is off | With its session; 180 days if ever enabled | Nigeria; handles to Apify via the BeeSoft Social API, only if approved (refused today) | To be decided by NITDA Legal |
 | D11 | One per objection or erasure | While the objection stands; review period set by the DPO | Nigeria | To be decided by NITDA Legal |
 | D12 | — | While the account exists; period after deactivation set by the DPO | Nigeria | To be decided by NITDA Legal |
 | D13 | One per sign-in step, change, export or download | 400 days (never below 366) | Nigeria | To be decided by NITDA Legal |
@@ -111,6 +124,7 @@ Data subjects:
 | D15 | 14 nightly dumps | 14 days on the server; in NITDA backup storage, as set by ITD | Nigeria (server and NITDA backup storage) | As the source |
 | D16 | 20 MB × 10 files per container | Oldest entries overwritten at the size limit | Nigeria (server) | To be decided by NITDA Legal |
 | D17 | Small | Django-Q2 defaults (recent successful tasks; failed tasks kept) | Nigeria | To be decided by NITDA Legal |
+| D18 | About one line per request to the service, from every client (staging, production, development) | 20 MB × 5 files, oldest entries overwritten at the size limit | Finland (BeeSoft's server) | Not applicable (no personal data) |
 
 D-06 (section 4) sets out the lawful-basis options for NITDA Legal.
 
@@ -127,8 +141,13 @@ D-06 (section 4) sets out the lawful-basis options for NITDA Legal.
   trigger refuses deletion of audit rows younger than 365 days.
 - **What retention does not reach.** Purged data stays in backups for up to 14 days, and in NITDA's backup storage for
   as long as that storage keeps it. Copies held by processors follow their own terms (for example, Google keeps Gemini
-  prompts and outputs for 55 days for abuse monitoring). The suppression list is not purged, so that objections keep
-  being honoured.
+  prompts and outputs for 55 days for abuse monitoring). The BeeSoft Social API keeps no copy: it has no database, no
+  cache and no payload logs, so it holds nothing to purge or erase; its logs hold metadata only (D18). The suppression
+  list is not purged, so that objections keep being honoured.
+- **Records stored before the change.** Posts and articles stored before CL-45 keep the provider's full raw record
+  until `manage.py scrub_integration_history` is applied. A dry run on a copy of the development database found 23,822
+  stored values to change; the command has not been applied anywhere, and is applied only on request, after a backup.
+  It does not change post text, so posts stored earlier keep the "@author on X" line at the start of their text.
 - **Deleted posts.** A post its author later deletes on X or Instagram stays in Sentinel until the retention period
   ends: the platform does not re-check posts.
 
@@ -138,15 +157,30 @@ D-06 (section 4) sets out the lawful-basis options for NITDA Legal.
 
 | # | Flow | Data | Crosses Nigeria's border |
 |:---|:-------------------------------------------|:---------------------------------------------------------|:------------------|
-| F1 | Worker to API Direct and back | Out: search terms (keywords, hashtags). Back: public X and Instagram posts (D2) | Yes. Personal data travels back; search terms are personal only when a term names a person |
-| F2 | Worker to NewsData.io and back | Out: search terms, country `ng`. Back: articles (D1) | Yes |
-| F3 | Worker to Google Gemini and back | Out: post text and platform, in requests of 10; news titles and excerpts of up to 500 characters; never the author's handle, and never the posts of suppressed authors. Back: sentiment, emotion, flag probabilities, keywords, narratives (D3 to D5) | **Yes: post text can carry sensitive data** |
+| F1 | Worker → BeeSoft Social API (Finland) → API Direct and back | Out: search terms (keywords, hashtags). Back: public X and Instagram posts (D2), without the provider's "@author on X" title, which the service removes | Yes. Personal data travels back; search terms are personal only when a term names a person |
+| F2 | Worker → BeeSoft Social API (Finland) → NewsData.io and back | Out: search terms, category, country `ng`. Back: articles (D1) | Yes |
+| F3 | Worker → BeeSoft Social API (Finland) → Google Gemini and back | Out: the task, the prompt and Sentinel's response schema; the prompt holds post text and platform, in requests of 10, or news titles and excerpts of up to 500 characters; never the posts of suppressed authors; no author handle since CL-45 (see below). Back: sentiment, emotion, flag probabilities, keywords, narratives (D3 to D5), with the model alias and build | **Yes: post text can carry sensitive data** |
 | F4 | Worker to Resend, then to staff mailboxes | Recipients' addresses and alert metadata (D14) | Yes |
-| F5 | Worker to Apify and back | Out: author handles, post URLs. Back: profiles and threads (D10). **Only if enrichment is approved** | Yes, if enabled |
+| F5 | Worker → BeeSoft Social API (Finland) → Apify and back | Out: author handles, post URLs. Back: profiles and threads (D10). **Only if enrichment is approved**; the service refuses it for every client today | Yes, if enabled |
 | F6 | Front door to Let's Encrypt | The hostname, for a certificate (only with TLS mode "auto") | Yes; not personal data |
 | F7 | Users to the console and API (HTTPS) | Everything a user is allowed to see | Depends on where users connect from; network exposure is ITD's decision (B-02) |
 | F8 | Database to backup service to NITDA backup storage | Encrypted full dumps (D15) | No: NITDA backup storage in Nigeria |
-| F9 | Production to staging | **Nothing.** Staging (BeeSoft, Finland) uses its own accounts and test data | No |
+| F9 | Production to staging | **Nothing.** Sentinel's staging stack (BeeSoft, Finland) uses its own client key and test data and receives no production data. The BeeSoft Social API runs on the same server and relays production's requests and answers (F1 to F3) in memory only, without storing them | No: staging receives nothing; production's requests cross the border as F1 to F3 |
+
+**The BeeSoft Social API** (C-08 P0) is BeeSoft's service. Once deployed, one instance runs on BeeSoft's server at
+Hetzner in Helsinki, Finland (EU), the server of Sentinel's staging and BeeSoft's EFMS UAT stack, and serves staging
+and production with separate client keys. Flows F1 to F3 (and F5, if ever enabled) pass through it. It stores nothing
+(no database, no cache, no payload logs) and logs metadata only (D18). TLS ends in the shared front door on that
+server, so BeeSoft staff with root access to the server can technically see the data in transit. Production data thus
+transits Finland on a server that also runs test systems (D-06, R15); the alternative is an instance of the service in
+Nigeria.
+
+**Correction on author handles (C-02 CL-45).** Until this change the author's handle did reach Gemini inside the post
+text: API Direct returned each post with an invented title "@author on X" (or Instagram), which Sentinel stored at
+the start of the text. Issue 1.0 of this document said the handle was never sent; that was wrong in this respect. Now
+the service removes that title, and Sentinel drops such a leading line before any AI request, which also covers posts
+stored earlier. This is implemented and verified locally (0 of 427 posts collected through the service began with an
+author line); staging still runs the earlier release until the integration release is deployed.
 
 Where each provider processes data, as the providers publish it: Google's global infrastructure, with no residency
 commitment for the Gemini Developer API; API Direct, a UK company that does not publish where it processes; NewsData.io,
@@ -197,11 +231,11 @@ its purposes are public-discourse analytics, not intelligence.
 
 | Requirement | Level 2 | Level 3 | Sentinel |
 |:------------------------|:------------------------------------------|:-------------------------------------|:-------------------------------------|
-| Where data is hosted | In Nigeria by default. Hosting abroad only with NITDA's prior authorisation, an NDPA transfer mechanism and an adequate jurisdiction (the guideline's table marks this "Highly Recommended"; its section 15.3 allows hosting abroad subject to the NDPA, which is inconsistent with the table) | Primarily a private or secure hybrid cloud in Nigeria; transfers abroad only through NDPA mechanisms (mandatory) | Production on NITDA's infrastructure in Nigeria (B-02): all stored data stays in Nigeria |
+| Where data is hosted | In Nigeria by default. Hosting abroad only with NITDA's prior authorisation, an NDPA transfer mechanism and an adequate jurisdiction (the guideline's table marks this "Highly Recommended"; its section 15.3 allows hosting abroad subject to the NDPA, which is inconsistent with the table) | Primarily a private or secure hybrid cloud in Nigeria; transfers abroad only through NDPA mechanisms (mandatory) | Production on NITDA's infrastructure in Nigeria (B-02): all stored data stays in Nigeria. Production's requests to the BeeSoft Social API and its answers transit BeeSoft's server in Finland, in memory only (section 6) |
 | Disaster recovery and backups | Primary and secondary DR sites both in Nigeria, in different geopolitical zones (Cloud Technical Guideline); an offshore third copy only with NITDA's justification | Backups stay in Nigeria | Encrypted nightly dumps on the server; copy to NITDA backup storage in Nigeria (location and zone to be confirmed by ITD) |
 | Retention | Storage limitation (NDPA s.24) | "Strictly necessary", documented and auditable | `DATA_RETENTION_DAYS`; the DPO sets the period (section 9) |
-| Processing abroad by external processors | An NDPA transfer basis for each (s.41 to 43); NITDA to decide whether a processor abroad counts as hosting that needs its authorisation | The same, more strictly | Gemini, API Direct, NewsData.io, Resend (Apify if enabled): D-06, section 9 |
-| Staging | Test data only; never production data | The same | BeeSoft's staging in Finland holds test data only |
+| Processing abroad by external processors | An NDPA transfer basis for each (s.41 to 43); NITDA to decide whether a processor abroad counts as hosting that needs its authorisation | The same, more strictly | The BeeSoft Social API (Finland, in transit) and, behind it, Gemini, API Direct and NewsData.io (Apify if enabled; refused today); Resend: D-06, section 9 and R15 |
+| Staging | Test data only; never production data | The same | BeeSoft's staging in Finland holds test data only; the BeeSoft Social API on the same server relays production's requests in memory only and stores nothing |
 
 A later change of classification or hosting counts as a significant change and requires the software to be
 recertified (NITDA Software Testing Guideline). The classification should therefore be settled before the VAPT (D-02).
@@ -218,11 +252,11 @@ any processing likely to result in high risk.
 | (c) Systematic monitoring | **Yes** | Scheduled, repeated collection of public posts matching signals. |
 | (d) Sensitive or highly personal data | **Yes** | Post text can reveal political opinions, religion or ethnic origin; sentiment is computed about parties and groups. |
 | (e) Vulnerable data subjects | Possible | Children and other vulnerable people can post publicly; the platform has no age data and cannot exclude them. |
-| (f) Innovative processes or new technology | **Yes** | Classification by a generative AI model (Google Gemini). |
+| (f) Innovative processes or new technology | **Yes** | Classification by a generative AI model (Google Gemini, through the BeeSoft Social API). |
 | (g) Software for communicating with data subjects | No | Sentinel does not contact data subjects; alert emails go to staff. |
 | (h) to (k), (m), (n) Sector cases (finance, health, e-commerce, CCTV, education, hospitality) | No | |
 | (l) A legal instrument or policy processing data about the general public | No | Sentinel is a system, not an instrument. The DPO to confirm. |
-| (o) Cross-border transfer | **Yes** | Post text to Google Gemini (global); staff addresses to Resend (United States); search terms to API Direct and NewsData.io; handles to Apify if enabled. |
+| (o) Cross-border transfer | **Yes** | Search terms, posts and articles, and AI prompts and answers transit the BeeSoft Social API in Finland (EU), in memory only; behind it, post text to Google Gemini (global) and search terms to API Direct and NewsData.io; staff addresses to Resend (United States); handles to Apify only if enabled (refused today). |
 
 **Screening result: a full DPIA is required.** Under GAID Art. 28 it must:
 
@@ -233,7 +267,8 @@ any processing likely to result in high risk.
 
 For AI, GAID Art. 43 also asks the controller to document the technical and organisational parameters with the
 compliance audit return and to assess disparate outcomes. D-06 is the Contractor's draft, structured on Schedule 4,
-with the AI fairness evaluation of 22 November 2026.
+with the AI fairness evaluations of 22 November 2026 and, through the BeeSoft Social API, of 2 December 2026 (B-05,
+sections 5.3 and 5.4).
 
 # 9. Proposed retention for the DPO
 
@@ -243,6 +278,7 @@ with the AI fairness evaluation of 22 November 2026.
 | Audit trail (D13) | **400 days** | At least 12 months (checklist B-03, D-05), with a margin for the annual review | `AUDIT_RETENTION_DAYS=400` |
 | Backups (D15) | **14 days**, on the server and in NITDA backup storage | Purged or erased data leaves the backups within 14 days | `SENTINEL_BACKUP_KEEP_DAYS`; NITDA backup storage settings |
 | Container logs (D16) | Size limit as now (20 MB × 10 files per container) | Logs hold staff IP addresses and request lines; the size limit keeps them short-lived | Docker logging settings |
+| Logs of the BeeSoft Social API (D18) | Size limit as now (20 MB × 5 files) | Metadata only, no personal data | BeeSoft's Docker logging settings for the service |
 | Suppression list (D11) | As long as the objection stands | Needed to keep honouring objections | Not purged |
 | User accounts (D12) | Deactivated when the person leaves; deleted after a period set by the DPO | The audit trail keeps the actor's email after deletion | Administrator action |
 | Staging data | **30 days** (BeeSoft's proposal) | Staging collects real public posts for testing | `DATA_RETENTION_DAYS=30` on staging |
@@ -262,6 +298,7 @@ To be completed at the DPO session, which the Desk Officer books.
 | DPIA required (screening result, section 8) | |
 | DPIA owner at NITDA, accredited DPO and target date | |
 | Conditions before data ingestion in production | |
+| Production data in transit through the BeeSoft Social API in Finland, or an instance in Nigeria (sections 6, 7.4) | |
 | DPO name and signature | |
 | Date | |
 
@@ -274,3 +311,6 @@ To be completed at the DPO session, which the Desk Officer books.
 - NITDA (account holder), with BeeSoft: Resend's retention for NITDA's plan.
 - NITDA ITD: the retention in NITDA backup storage.
 - NITDA ITD: the backup storage location and zone.
+- NITDA Procurement and Legal: the NITDA–BeeSoft processor agreement for the BeeSoft Social API (section 3).
+- NITDA DPO: the decision on production data in transit through the BeeSoft Social API in Finland, or an instance of
+  the service in Nigeria (section 6).

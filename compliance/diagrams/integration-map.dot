@@ -1,4 +1,5 @@
 // Integration map: every external service, what goes out and what comes back (B-01 section 7).
+// Issue 1.1: news, social data and AI through one service, the BeeSoft Social API (providers behind it: C-08).
 digraph integration_map {
   rankdir=LR;
   graph [fontname="Liberation Sans" fontsize=10 nodesep=0.4 ranksep=1.1 pad=0.2];
@@ -13,23 +14,20 @@ digraph integration_map {
     front [label="edge + gateway\n(Caddy)" fillcolor="#E6F0EA" color="#006633"];
     api [label="api\n(REST /api/v1/)" fillcolor="#E6F0EA" color="#006633"];
     worker [label="worker\nflow steps, alert emails" fillcolor="#E6F0EA" color="#006633"];
-    registry [label="ProviderRegistry\nnews | social | ai | scraping" fillcolor="#E6F0EA" color="#006633"];
+    client [label="integrations\nProviderRegistry: News, Social,\nAI analysis, Scraping services\n→ SocialApiClient (httpx)" fillcolor="#E6F0EA" color="#006633"];
   }
 
-  newsdata [label="NewsData.io\nnews API"];
-  apidirect [label="API Direct\nGET /v1/twitter/posts\nGET /v1/instagram/posts"];
-  gemini [label="Google Gemini\nDeveloper API\n(GEMINI_MODEL)"];
-  apify [label="Apify actors\n(enrichment; off)" style="rounded,filled,dashed"];
+  bsa [label="BeeSoft Social API (BeeSoft)\nhttps://social-api.beesoft.com.ng\nPOST /v1/news/latest, /v1/news/search\nPOST /v1/social/search\nPOST /v1/ai/generate (model alias)\nGET /v1/status\nPOST /v1/scraping/*: refused"];
+  providers [label="Providers behind the service\n(BeeSoft's sub-processors,\nBeeSoft's accounts; C-08, P1 to P4)" style="rounded,filled,dashed"];
   resend [label="Resend\nemail API"];
   acme [label="Let's Encrypt\n(ACME; TLS auto)" style="rounded,filled,dashed"];
 
   browser -> front [label="HTTPS; JWT bearer" dir=both];
   front -> api [label="HTTP (internal)"];
-  worker -> registry;
-  registry -> newsdata [label="out: terms, country ng\nback: articles" dir=both];
-  registry -> apidirect [label="out: keyword or hashtag\nback: public posts" dir=both];
-  registry -> gemini [label="out: extracts, post text + platform\nback: JSON analysis" dir=both];
-  registry -> apify [label="out: handles, post URLs\nback: profiles, threads" dir=both style=dashed];
+  worker -> client;
+  api -> client [label="system status" style=dashed];
+  client -> bsa [label="HTTPS; Authorization: Bearer client key; X-Request-ID\nout: terms, country, extracts, post text + platform\nback: articles, public posts, JSON + alias and build" dir=both];
+  bsa -> providers [label="HTTPS (BeeSoft)" dir=both];
   worker -> resend [label="out: recipients, alert metadata\n(no post text, no author)"];
   front -> acme [label="certificate" style=dashed dir=both];
 }

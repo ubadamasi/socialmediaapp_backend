@@ -1,12 +1,13 @@
-// Project Sentinel: production data flows and what crosses Nigeria's border.
-// Used by A-09 (Data Inventory, Classification and DPIA Screening) and D-06 (DPIA draft); B-02 holds the
-// data-residency record and B-01 the full architecture. Sentinel components: green. External parties: grey.
-// Bold amber arrows carry data across the border; their labels sit on the border. Dashed: only when switched on
-// or chosen. Layout notes: rankdir=LR, so nodes of one rank stand in a column; a same-rank edge's head is drawn
-// above its tail.
+// Project Sentinel: production data flows and what leaves Nigeria (disclosure version, issue 1.1).
+// Used by A-09 (Data Inventory, Classification and DPIA Screening), D-06 (DPIA draft) and B-02 section 7; it names
+// the providers behind the BeeSoft Social API (C-08 P1 to P4). The neutral version without them, for B-01, is
+// data-flow-overview.dot: keep the two in step. Sentinel components: green. BeeSoft's service: amber outline.
+// External parties: grey. Bold amber arrows carry production data outside Nigeria. Dashed: only when switched on or
+// chosen. Layout notes: rankdir=LR, so nodes of one rank stand in a column; a same-rank edge's head is drawn above
+// its tail.
 digraph data_flow {
   graph [rankdir=LR, fontname="Liberation Sans", fontsize=11, nodesep=0.18, ranksep=0.25, newrank=true,
-         label="Bold amber arrows carry data across Nigeria's border. Dashed: only when switched on or chosen.\nStaging (BeeSoft, Hetzner, Finland) runs the same software with test data only and receives no production data.",
+         label="Bold amber arrows carry production data outside Nigeria. Dashed: only when switched on or chosen.\nStaging (BeeSoft) runs on the same server in Helsinki with test data only and receives no production data.",
          labelloc=b, labeljust=l];
   node [shape=box style="rounded,filled" fontname="Liberation Sans" fontsize=10];
   edge [fontname="Liberation Sans" fontsize=9 color="#374151" fontcolor="#374151" arrowsize=0.7];
@@ -24,25 +25,44 @@ digraph data_flow {
     worker [label="worker\nflows, alert emails,\nschedules,\nretention purge" fillcolor="#E6F0EA" color="#006633"];
   }
 
-  // Labels of the cross-border flows (they stand between the two clusters, on the border)
+  // Labels of the flows that leave Nigeria (they stand between the clusters, on the border)
   node [shape=plaintext style="" fontsize=9 fontcolor="#B45309"];
-  l_apidirect [label="sends: search terms\nreceives: public posts\n(text, handle, display\nname, engagement,\nraw record)"];
-  l_newsdata [label="sends: search terms,\ncountry ng\nreceives: news articles"];
-  l_gemini [label="sends: post text and\nplatform; news titles\nand excerpts (no\nauthor handles)\nreceives: sentiment,\nemotion, flags,\nkeywords, narratives"];
+  l_bsa [label="HTTPS, POST, client key\nsentinel-production\nsends: search terms, country;\nAI prompts: news titles and\nexcerpts, post text and\nplatform (no author handle)\nreceives: news articles,\npublic posts (text, handle,\ndisplay name, engagement),\nAI answers"];
   l_resend [label="sends: recipients'\naddresses, alert\nmetadata (no post\ntext, no author)"];
-  l_apify [label="sends: author handles,\npost URLs\nreceives: profiles,\nthreads (only if\napproved)"];
   l_letsencrypt [label="hostname only\n(not personal data)" fontcolor="#374151"];
   node [shape=box style="rounded,filled" fontsize=10 fontcolor="black"];
 
   subgraph cluster_abroad {
-    label="Outside Nigeria:\nexternal processors";
+    label="Outside Nigeria";
     style="rounded,dashed"; color="#6B7280"; fontcolor="#374151"; fontsize=11; labelloc=t;
 
-    apidirect [label="API Direct\nX and Instagram search\nUK company; processing\nlocation not published" fillcolor="#F3F4F6" color="#6B7280"];
-    newsdata [label="NewsData.io\nnews articles\nIndia company; AWS,\nGCP, DigitalOcean" fillcolor="#F3F4F6" color="#6B7280"];
-    gemini [label="Google Gemini API\nAI analysis; global\ninfrastructure, no\nresidency commitment" fillcolor="#F3F4F6" color="#6B7280"];
+    subgraph cluster_helsinki {
+      label="Helsinki, Finland: BeeSoft's server at Hetzner\n(shared front door, where TLS ends;\nalso runs test systems)";
+      style="rounded"; color="#B45309"; fontcolor="#B45309"; fontsize=10; labelloc=t;
+
+      bsa [label="BeeSoft Social API\n(BeeSoft, processor)\nin transit, not stored;\nlogs: metadata only" fillcolor="#FEF3C7" color="#B45309" penwidth=1.5];
+      staging [label="Sentinel staging\n(BeeSoft)\ntest data only; no\nproduction data" fillcolor="#F3F4F6" color="#6B7280"];
+    }
+
+    // Labels of the onward flows from the service to its sub-processors
+    node [shape=plaintext style="" fontsize=9 fontcolor="#B45309"];
+    l_apidirect [label="sends: query, platform\nreceives: public posts"];
+    l_newsdata [label="sends: keywords,\ncountry, category\nreceives: news articles"];
+    l_gemini [label="sends: prompt and\nresponse schema\nreceives: structured\nanswers"];
+    l_apify [label="author handles, post\nURLs: refused for\nevery client; only if\nthe DPIA approves"];
+    node [shape=box style="rounded,filled" fontsize=10 fontcolor="black"];
+
+    subgraph cluster_subprocessors {
+      label="BeeSoft's sub-processors\n(BeeSoft's accounts)";
+      style="rounded,dashed"; color="#6B7280"; fontcolor="#374151"; fontsize=10; labelloc=t;
+
+      apidirect [label="API Direct\nX and Instagram search\nUK company; processing\nlocation not published" fillcolor="#F3F4F6" color="#6B7280"];
+      newsdata [label="NewsData.io\nnews articles\nIndia company; AWS,\nGCP, DigitalOcean" fillcolor="#F3F4F6" color="#6B7280"];
+      gemini [label="Google Gemini API\nAI analysis; global\ninfrastructure, no\nresidency commitment" fillcolor="#F3F4F6" color="#6B7280"];
+      apify [label="Apify\nauthor profiles, threads\nEU and US; refused and\noff until the DPIA approves" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
+    }
+
     resend [label="Resend\nalert emails to\nNITDA staff\nUnited States" fillcolor="#F3F4F6" color="#6B7280"];
-    apify [label="Apify\nauthor profiles, threads\nEU and US; off until\nthe DPIA approves" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
     letsencrypt [label="Let's Encrypt\nTLS certificates\n(TLS mode 'auto'\nonly)" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
   }
 
@@ -56,22 +76,34 @@ digraph data_flow {
   // Column 2: the worker, beside the database.
   db -> worker [dir=both];
 
-  // Columns 3 and 4: labels, then the external processors, top to bottom in this order.
-  { rank=same; apidirect; newsdata; gemini; resend; apify; letsencrypt; }
-  letsencrypt -> apify -> resend -> gemini -> newsdata -> apidirect [style=invis];
+  // Column 4: the service and staging (Helsinki), then Resend and Let's Encrypt, top to bottom.
+  { rank=same; bsa; staging; resend; letsencrypt; }
+  letsencrypt -> resend -> staging -> bsa [style=invis];
+  // Column 5: the onward labels; column 6: the sub-processors, top to bottom in the same order.
+  { rank=same; l_apidirect; l_newsdata; l_gemini; l_apify; }
+  l_apify -> l_gemini -> l_newsdata -> l_apidirect [style=invis];
+  { rank=same; apidirect; newsdata; gemini; apify; }
+  apify -> gemini -> newsdata -> apidirect [style=invis];
   worker -> l_letsencrypt [style=invis];
 
-  // Across the border ("sends" leaves Nigeria, "receives" comes back)
-  worker -> l_apidirect [dir=back color="#B45309" penwidth=2];
-  l_apidirect -> apidirect [color="#B45309" penwidth=2];
-  worker -> l_newsdata [dir=back color="#B45309" penwidth=2];
-  l_newsdata -> newsdata [color="#B45309" penwidth=2];
-  worker -> l_gemini [dir=back color="#B45309" penwidth=2];
-  l_gemini -> gemini [color="#B45309" penwidth=2];
+  // Leaving Nigeria ("sends" leaves, "receives" comes back)
+  worker -> l_bsa [dir=back color="#B45309" penwidth=2];
+  l_bsa -> bsa [color="#B45309" penwidth=2];
   worker -> l_resend [dir=none color="#B45309" penwidth=2];
   l_resend -> resend [color="#B45309" penwidth=2];
-  worker -> l_apify [dir=back color="#B45309" penwidth=2 style=dashed];
-  l_apify -> apify [color="#B45309" penwidth=2 style=dashed];
   webapi -> l_letsencrypt [dir=back style=dashed constraint=false];
   l_letsencrypt -> letsencrypt [style=dashed];
+
+  // Staging uses the same service with its own client key, and never production data.
+  staging -> bsa [xlabel="own client key\n(sentinel-staging) " color="#6B7280" fontcolor="#6B7280"];
+
+  // Onward from the service to BeeSoft's sub-processors, and back
+  bsa -> l_apidirect [dir=back color="#B45309" penwidth=2];
+  l_apidirect -> apidirect [color="#B45309" penwidth=2];
+  bsa -> l_newsdata [dir=back color="#B45309" penwidth=2];
+  l_newsdata -> newsdata [color="#B45309" penwidth=2];
+  bsa -> l_gemini [dir=back color="#B45309" penwidth=2];
+  l_gemini -> gemini [color="#B45309" penwidth=2];
+  bsa -> l_apify [dir=none color="#B45309" penwidth=2 style=dashed];
+  l_apify -> apify [color="#B45309" penwidth=2 style=dashed];
 }

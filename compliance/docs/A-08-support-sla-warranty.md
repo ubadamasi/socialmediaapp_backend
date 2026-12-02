@@ -2,9 +2,12 @@
 ref: A-08
 title: Post-Deployment Support Model, Service Levels and Warranty
 item: Ownership, service levels and recurrent budget for support after deployment
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "BeeSoft operates the BeeSoft Social API and holds the provider accounts (responsibilities, tiers); an outage of the service itself counts toward the service levels, only outages of the providers behind it may be excluded; model switching by alias; service report and recurrent budget follow A-06 (data and AI services billed monthly by BeeSoft); providers referred to by C-08 ID; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -16,6 +19,8 @@ Officer records the confirmation. Once agreed, these terms go into the support a
 Pack (D-12).
 
 It applies to the production environment only. BeeSoft's staging environment is not covered by the service levels.
+The BeeSoft Social API, BeeSoft's service through which production reaches news, social data and AI, is covered: an
+outage of the service itself counts toward the service levels (section 4.5).
 
 | Element named in checklist items A-08 and D-12 | Answered in |
 |---|---|
@@ -34,7 +39,7 @@ Table: Checklist items and where this document answers them
 
 NITDA owns the system. The Product Owner is the system owner on the business side and holds the recurrent budget. ITD
 runs the infrastructure and first-line operations. BeeSoft provides application support and maintenance under the
-support agreement.
+support agreement, and operates the BeeSoft Social API as NITDA's processor (C-02 CL-44).
 
 | Area | NITDA Product Owner | NITDA ITD | NITDA DPO | BeeSoft |
 |---|---|---|---|---|
@@ -44,7 +49,8 @@ support agreement.
 | User administration: accounts, roles, two-step sign-in resets (in the console) | Approves roles | NITDA administrators do it | | Advises |
 | Application defects, maintenance and releases | Approves priorities | Approves changes (E-05) | | Owns |
 | Deployment to production | Informed | Approves BeeSoft's deployment, or deploys with BeeSoft's support, as the Product Owner and ITD decide | | Deploys with ITD's approval, or supports ITD's deployment, as the Product Owner and ITD decide |
-| Provider accounts and bills (AI, social data, news, email, platform APIs) | Owns the budget | Holds the accounts | | Advises on usage |
+| Data and AI services through the BeeSoft Social API (news, social data, AI) | Owns the budget | Allows outbound HTTPS from the production VM to the service | | Operates the service and holds the provider accounts; bills monthly with a usage statement per client key (A-06) |
+| Email account and platform API agreements | Owns the budget | Holds the accounts | | Advises on usage |
 | Data-protection decisions: retention, data-subject requests | Informed | Runs the tools if asked | Owns | Runs the tools if asked; advises |
 | Security or supply-chain incidents | Informed | Joint response | Informed; notifies the NDPC of a personal-data breach within 72 hours | Notifies NITDA within 24 hours; leads the application response |
 | Backup encryption key custody | | Holds the private key, through a custodian it names | | No access to the private key |
@@ -59,8 +65,8 @@ Table: Responsibilities after deployment
 |---|---|---|
 | 0: self-help | Users | User manual, administrator guide and training material (C-07, D-11) |
 | 1: service desk and first line | NITDA ITD | Logs and prioritises tickets; answers how-to questions; resets passwords and two-step sign-in from the console; first checks from the runbooks (D-12): service health, restarting a service, backup freshness. Not the console's System page: it shows fixed sample values until that defect is fixed (C-01 KD-03) |
-| 2: application support | BeeSoft | Diagnoses defects, configuration problems, failed flows, provider errors and data issues; gives workarounds |
-| 3: engineering | BeeSoft | Code fixes, releases, security patches; works with the providers (Google, API Direct, NewsData.io, Resend) through their support channels |
+| 2: application support | BeeSoft | Diagnoses defects, configuration problems, failed flows, errors from the BeeSoft Social API and data issues; gives workarounds |
+| 3: engineering | BeeSoft | Code fixes, releases, security patches; operates the BeeSoft Social API and works with the providers behind it (C-08, P1 to P4), as account holder, and with the email provider, through their support channels |
 
 Table: Support tiers
 
@@ -145,11 +151,11 @@ Table: Targets
 ## 4.5 Exclusions
 
 The following do not count against the availability or resolution targets. BeeSoft still responds and helps restore
-the service, for example by re-running flows, switching to a fallback, or moving to a provider's replacement model after
+the service, for example by re-running flows, switching to a fallback, or moving to another model alias after
 evaluation.
 
-1. Outages, degradation, or changes in terms, quotas or prices of third-party services: the Google Gemini API, API
-   Direct, NewsData.io, Resend and the official platform APIs.
+1. Outages, degradation, or changes in terms, quotas or prices of third-party services: the providers behind the
+   BeeSoft Social API (C-08, P1 to P4), the email service (Resend) and the official platform APIs.
 2. A social platform withdrawing or restricting access.
 3. NITDA's infrastructure: VM(s), storage, network, DNS, firewall, load balancer, TLS certificates NITDA supplies,
    power and backup storage.
@@ -158,9 +164,17 @@ evaluation.
 6. Users' devices and internet access.
 7. Force majeure.
 
+The BeeSoft Social API itself is BeeSoft's service, not a third party: an outage or degradation of the service is not
+excluded and counts toward the service levels (flows failing at the news, social or AI step for every session are a
+P2). The same applies to its limits for the production client (rate limits and daily quotas, which are BeeSoft's
+settings) and to BeeSoft's own accounts with the providers behind it (keys, payment, the size of its plans) (proposed;
+to be confirmed by Procurement). Only an outage of a provider behind the service may be excluded under item 1; BeeSoft
+shows it from the service's logs, which record each request's upstream status and error code, and lists it in the
+service report (section 8).
+
 When a third-party service fails, the console, the stored data and the reports stay available. Flows that fail can be
 run again once the service returns. The outage itself is excluded, but a fix within BeeSoft's control, such as moving
-to another model when a provider retires one, is measured against the P2 target (as D-12 also states).
+to another model alias when a provider retires a model, is measured against the P2 target (as D-12 also states).
 
 ## 4.6 Emergency changes
 
@@ -183,8 +197,8 @@ percentage point of availability below 99.5%, and for each P1 resolved late, wit
 - **Covered, at no charge**: defects, meaning behaviour that differs from the baselined PRD (A-04) and SRS (B-06) and
   from the accepted UAT; security vulnerabilities in the code BeeSoft delivered and in its dependencies (patched as
   section 7.1 sets); documentation errors.
-- **Model lifecycle**: when the AI provider retires a model during the warranty, BeeSoft evaluates the replacement and
-  makes the change at no charge (to be confirmed by Procurement).
+- **Model lifecycle**: when the AI provider retires a model during the warranty, BeeSoft evaluates the replacement
+  under a new alias and makes the change at no charge (to be confirmed by Procurement).
 - **Not covered**: new features or changed requirements (change requests); defects caused by changes others make;
   NITDA's infrastructure; new platform integrations; changes forced by a third party beyond keeping an existing
   integration working with the same provider (to be confirmed by Procurement); misuse.
@@ -231,28 +245,33 @@ The Hypercare Plan (E-03) sets the detail. In summary:
 
 No change of AI model in production without an evaluation first (A-01 clause AD-11; B-05 AI Governance).
 
-1. **Watch.** Check the provider's deprecation notices every month and on any provider notice. Record retirement dates
-   in the risk log.
-2. **Evaluate.** Run the evaluation harness (`evaluate_ai`, with repeat runs) on the current and the candidate models:
-   sentiment accuracy and macro-F1, repeatability, fairness on the counterfactual set, signal-discovery quality, and
-   drift against the last accepted run.
+1. **Watch.** BeeSoft, as holder of the AI provider account (C-08 P1), checks the provider's deprecation notices every
+   month and on any provider notice. Record retirement dates in the risk log.
+2. **Evaluate.** Run the evaluation harness (`evaluate_ai`, with repeat runs) through the BeeSoft Social API on the
+   current alias and on the candidate alias (`evaluate_ai --model <alias>`): sentiment accuracy and macro-F1,
+   repeatability, fairness on the counterfactual set, signal-discovery quality, and drift against the last accepted
+   run.
 3. **Compare** with the targets in B-06 and B-05, and file the report with the evidence.
 4. **Notify** the Desk Officer in writing before the change (C-02). The Product Owner agrees.
-5. **Switch** by setting the model explicitly (`GEMINI_MODEL`, or the per-task settings `GEMINI_DISCOVERY_MODEL`,
-   `GEMINI_SENTIMENT_MODEL` and `GEMINI_NARRATIVE_MODEL`), never by relying on the provider's automatic routing.
-   Record the change. Every stored AI result records the provider and model that produced it, so results from before
-   and after the switch can be told apart.
+5. **Switch** by alias, never by relying on the provider's automatic routing: in the platform (`SENTINEL_AI_MODEL`, or
+   the per-task settings `SENTINEL_AI_DISCOVERY_MODEL`, `SENTINEL_AI_SENTIMENT_MODEL` and
+   `SENTINEL_AI_NARRATIVE_MODEL`), or by changing the production client's default alias in the BeeSoft Social API
+   (BeeSoft's setting). Aliases are immutable: an alias never points to another model, and a new model gets a new
+   alias. Record the change (C-02). Every stored AI result records the service, the task, the alias and a build
+   fingerprint that changes if the provider serves another version under the same alias, so results from before and
+   after the switch can be told apart.
 6. **Monitor** for 4 weeks (proposed): alert precision and analyst agreement (A-07 K4,
    K7), and a drift check in the monthly evaluation.
-7. **Short notice.** If a model stops answering (the AI steps fail with "model is no longer available"), BeeSoft
-   restores AI processing within the P2 target as an emergency change (E-05): it moves to the model that passed the
-   last evaluation or, failing that, to the provider's named replacement. It then evaluates the model in use within
-   2 working days (proposed) and reports; the Product Owner decides whether it stays.
+7. **Short notice.** If a model stops answering (the BeeSoft Social API reports the model unavailable and the AI
+   steps fail), BeeSoft restores AI processing within the P2 target as an emergency change (E-05): it moves to the
+   alias that passed the last evaluation or, failing that, to a new alias for the provider's named replacement. It then
+   evaluates the alias in use within 2 working days (proposed) and reports; the Product Owner decides whether it stays.
 
-The current case: Google shuts down `gemini-2.5-flash` on 1 December 2026 and routes its requests to
-`gemini-3.5-flash-lite`. On 22 November 2026 BeeSoft evaluated three models and changed the code's default to
-`gemini-3.5-flash-lite` (A-02 section 3.4). None of the models evaluated meets every proposed fairness target; B-05
-sets out the mitigations, including the option of a different model for sentiment only.
+The last case: the AI provider (C-08 P1) shut down the model the platform used until 22 November 2026 on 1 December
+2026. On 22 November 2026 BeeSoft evaluated three models and changed the default to the successor (A-02 section 3.4),
+now alias `bsa-ai-1`; on 2 December 2026 it re-evaluated `bsa-ai-1` through the BeeSoft Social API, with the same
+labels as before on the seed set. None of the models evaluated meets every proposed fairness target; B-05 sets out the
+mitigations, including the option of alias `bsa-ai-2` for sentiment only.
 
 ## 7.4 Backups, retention and restore tests
 
@@ -268,8 +287,9 @@ sets out the mitigations, including the option of a different model for sentimen
 
 ## 7.5 Providers and platforms
 
-- Provider and platform terms reviewed every quarter (proposed); B-04 (Social Platform API Access
-  Plan) and C-08 (Sub-contractor Disclosure) updated, and changes notified before they are made.
+- Provider and platform terms reviewed every quarter (proposed): the terms of the providers behind the BeeSoft Social
+  API by BeeSoft, as account holder; B-04 (Social Platform API Access Plan) and C-08 (Sub-contractor Disclosure)
+  updated, and changes notified before they are made (C-08 section 6.1).
 - Capacity reviewed every quarter: disk, database size, and memory and CPU against the per-container caps.
 - Yearly VAPT re-test and SBOM refresh (E-05).
 
@@ -283,8 +303,10 @@ A monthly service report goes to the Desk Officer and the Product Owner. It cove
 - changes and releases, with SBOM references, including emergency changes;
 - security: patches applied, open vulnerabilities by severity, scan results;
 - backups and restore tests, and the monthly audit-chain verification;
-- AI: model in use, evaluation and drift results, alert precision;
-- provider usage and cost against A-06: AI tokens, social data API pages, news credits, emails;
+- AI: alias in use and its build, evaluation and drift results, alert precision;
+- use and cost of the data and AI services against A-06, from BeeSoft's monthly usage statement for the production
+  client key (social search pages, news use, AI use by alias), and emails;
+- any outage of the BeeSoft Social API, and any provider outage behind it claimed as an exclusion;
 - capacity;
 - data protection: purge runs and the number of erasure requests carried out (counts only, no personal data);
 - the monthly KPIs in A-07 (Cost-Benefit Analysis Inputs and KPI Framework).
@@ -299,7 +321,7 @@ A-06 (Itemised Bill of Quantities and Assumptions) gives the figures and their b
 | Line | Basis | Indicative amount | Payer |
 |---|---|---|---|
 | Support and maintenance after the warranty | This document | — | NITDA |
-| Provider fees: AI, social data API, news API, email | A-06 section 13, base scenario, prices of 22 November 2026 | US$302.07 a month (US$3,624.84 a year); low US$243.47, high US$383.15 a month; at the B-06 planning volume of 100,000 posts a day with every post analysed, US$2,373.44 a month | NITDA's own accounts |
+| Provider fees: AI, social search and news through the BeeSoft Social API; email | A-06 sections 5 and 13, base scenario, list prices of 22 November 2026 | US$302.07 a month (US$3,624.84 a year); low US$243.47, high US$383.15 a month; at the B-06 planning volume of 100,000 posts a day with every post analysed, US$2,373.44 a month; plus BeeSoft's service fee (A-06 line B8) | NITDA: the data and AI services billed monthly by BeeSoft with a usage statement per client key; email from NITDA's own account |
 | Official platform access: X Enterprise, Meta, YouTube | B-04 | — | NITDA |
 | Yearly VAPT re-test | E-05 | — | Contractor or NITDA, as Procurement decides |
 | Hosting and backup storage | NITDA's infrastructure | — | NITDA |
@@ -315,7 +337,8 @@ support is funded before the Phase 3 decision (D-12).
 From the Product Owner and ITD:
 
 - Who deploys to production: BeeSoft with ITD's approval, or ITD with BeeSoft's support (section 2).
-- The account holder in NITDA for the provider accounts, and the backup key custodian.
+- The account holder in NITDA for the email account, and the backup key custodian.
+- ITD's outbound rule from the production VM to the BeeSoft Social API (HTTPS).
 - The monitoring tool and the probe interval (1 minute proposed).
 - The maintenance notice (5 working days proposed), the maintenance window and the maintenance hours a month.
 - The NITDA hosting cost.
@@ -328,6 +351,8 @@ From Procurement:
 - The warranty period (12 months proposed) and the warranty start: go-live or accepted handover.
 - Whether the warranty covers the model lifecycle and third-party changes (section 5).
 - Quotes for official platform access, the yearly VAPT quote and its payer: the Contractor or NITDA.
+- Whether the BeeSoft Social API's outages and BeeSoft's provider accounts count toward the service levels, as proposed
+  (section 4.5), and the NITDA–BeeSoft processor agreement for the service (with the Legal Unit).
 
 From ITSA&G:
 

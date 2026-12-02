@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the DSGF compliance pack: compliance/docs/*.md -> compliance/dist/<engagement>_<Ref>_v<version>.docx and .pdf
+# Build the DSGF compliance pack: compliance/docs/*.md and compliance/notices/*.md ->
+# compliance/dist/<engagement>_<Ref>_v<version>.docx and .pdf
 # (compliance/README.md). Runs in a Docker tooling image (pandoc, LibreOffice, Graphviz); nothing to install here.
 #   bash compliance/build.sh                       every document
 #   bash compliance/build.sh --only B-03 A-09      some documents

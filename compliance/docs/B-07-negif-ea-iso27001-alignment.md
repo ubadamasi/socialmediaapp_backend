@@ -2,14 +2,17 @@
 ref: B-07
 title: Ne-GIF, Enterprise Architecture and ISO/IEC 27001 Alignment
 item: Ne-GIF and Enterprise Architecture compliance, ISO/IEC 27001 baseline reference
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "The BeeSoft Social API in the compliance statement and the EA views; client key (7.9, 8.31) and outbound rule (5.4, 8.23); supplier controls 5.14, 5.19 to 5.23; handle correction (5.34, 8.11); model aliases (4.2, 5.22); new gap G-13 (transit through BeeSoft's shared server); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
 
-This document is the Contractor's compliance statement and mapping for checklist item B-07 (DSGF reference Ph2 E). It shows how Project Sentinel, the NITDA Social Media Trends Analytics Platform (AI), as built on 22 November 2026, aligns with the Nigeria e-Government Interoperability Framework (Ne-GIF), with the Nigerian Government Enterprise Architecture (NGEA), and with the controls of ISO/IEC 27001:2022 Annex A, used as the baseline reference for security.
+This document is the Contractor's compliance statement and mapping for checklist item B-07 (DSGF reference Ph2 E). It shows how Project Sentinel, the NITDA Social Media Trends Analytics Platform (AI), as built on 2 December 2026, aligns with the Nigeria e-Government Interoperability Framework (Ne-GIF), with the Nigerian Government Enterprise Architecture (NGEA), and with the controls of ISO/IEC 27001:2022 Annex A, used as the baseline reference for security.
 
 The checklist asks the Contractor to "provide the compliance statement and mapping", and the Desk Officer to "obtain the ITSA&G review outcome". The ITSA&G review outcome is **pending**.
 
@@ -22,20 +25,20 @@ The checklist asks the Contractor to "provide the compliance statement and mappi
 | Gaps and actions | §7 |
 | ITSA&G review outcome | §8 (pending) |
 
-Related documents: A-09 Data Inventory, Classification and DPIA Screening; B-01 High-Level and Low-Level Design; B-02 Hosting Options and Data-Residency Record; B-03 Security Design and Threat Model; B-05 AI Governance; B-06 Software Requirements Specification; C-04 SBOM Report; D-06 DPIA; D-07 Technical Documentation; D-12 Operational Readiness Pack.
+Related documents: A-09 Data Inventory, Classification and DPIA Screening; B-01 High-Level and Low-Level Design; B-02 Hosting Options and Data-Residency Record; B-03 Security Design and Threat Model; B-05 AI Governance; B-06 Software Requirements Specification; C-02 Change Log; C-04 SBOM Report; C-08 Sub-contractor and Fourth-Party Provider Disclosure; D-06 DPIA; D-07 Technical Documentation; D-12 Operational Readiness Pack.
 
-Status words: **implemented and verified** (with the evidence: automated tests or the run of 22 November 2026 on a local production-mode stack; not yet in production), **implemented** (not yet verified in production), **partly**, **planned** (owner, date), **NITDA** (an organisational control or decision of NITDA) and **hosting** (NITDA ITD's infrastructure).
+Status words: **implemented and verified** (with the evidence: automated tests, the run of 22 November 2026 on a local production-mode stack, or the local runs through the BeeSoft Social API of 1 to 2 December 2026; not yet in production, and the move to the BeeSoft Social API not yet on staging), **implemented** (not yet verified in production), **partly**, **planned** (owner, date), **NITDA** (an organisational control or decision of NITDA) and **hosting** (NITDA ITD's infrastructure).
 
 # 2. Compliance statement
 
-BeeSoft states that Project Sentinel, as built on 22 November 2026:
+BeeSoft states that Project Sentinel, as built on 2 December 2026:
 
 1. is designed to align with Ne-GIF version 1.2 (NITDA, August 2019) and with NGEA version 1.0 (NITDA, March 2019), both issued in the enforcement category "Recommended", as described in §4 and §5, with the deviations listed in §7;
 2. uses ISO/IEC 27001:2022 Annex A as its baseline reference for security controls: §6 maps each of the 93 controls to the platform, to NITDA or to the hosting environment.
 
 This statement is not a certification and claims no approval. ISO/IEC 27001 certification applies to an organisation's information security management system (ISMS); it is a matter for NITDA (and, for its own operations, for BeeSoft), not for a software product. The platform provides technical controls and evidence that support NITDA's ISMS. Controls that depend on NITDA's organisation, people or premises are marked as such. The ITSA&G review outcome is pending.
 
-Production runs on NITDA's infrastructure in Nigeria (B-02). Staging, on BeeSoft's infrastructure in Finland, is for testing and demonstration only and holds no NITDA live data; the alignment described here is that of the production design.
+Production runs on NITDA's infrastructure in Nigeria (B-02). Staging, on BeeSoft's infrastructure in Finland, is for testing and demonstration only and holds no NITDA live data; the alignment described here is that of the production design. News, social data and AI reach the platform through one external service, the BeeSoft Social API: BeeSoft's own service, operated by BeeSoft as NITDA's processor, on BeeSoft's server at Hetzner, Helsinki, Finland. It serves staging and production with separate client keys and stores nothing; the providers behind it are BeeSoft's sub-processors (C-08; C-02 CL-42 to CL-50). This change is implemented and verified locally (1 to 2 December 2026) and not yet deployed: staging still runs the earlier release, which calls the providers directly.
 
 # 3. Reference frameworks
 
@@ -63,21 +66,21 @@ Production runs on NITDA's infrastructure in Nigeria (B-02). Staging, on BeeSoft
 |:----------------|:---------------------------------------------------------------------------------------------|:-------------|
 | Openness | Open standards and formats only; the API is specified in an OpenAPI file delivered to NITDA, which describes every implemented route (94 paths; B-01 §10.4); the source code, deploy kit and documentation are deposited in NITDA's repository (D-08) | Implemented |
 | Portability | Containers run on any Linux host with Docker; no cloud-specific service is used; PostgreSQL is standard; data can be exported (CSV, JSON, standard `pg_dump` dumps) | Implemented |
-| Transparency | Audit trail of every sign-in step, change, export and download, with a hash chain that shows tampering; every AI result records the provider and model that produced it; AI prompts and evaluation results in the repository (B-05); SBOM for every release (C-04); design and operating documents (B-01, D-07) | Implemented |
-| Flexibility | Providers behind interfaces and a registry, replaceable without changing the flow steps; behaviour set by configuration (AI model per task, retention, two-step sign-in level, enrichment switch, schedules) | Implemented |
+| Transparency | Audit trail of every sign-in step, change, export and download, with a hash chain that shows tampering; every AI result records the service, task, model alias and build that produced it; AI prompts and evaluation results in the repository (B-05); SBOM for every release (C-04); design and operating documents (B-01, D-07) | Implemented |
+| Flexibility | One integration service, the BeeSoft Social API, behind interfaces and a registry; the providers behind it can change without a change to Sentinel (with advance notice, C-08 §6.1); behaviour set by configuration (AI model alias per task, retention, two-step sign-in level, enrichment switch, schedules) | Implemented |
 | Accessibility | Browser-based console built on accessible UI primitives (Radix UI). Conformance with WCAG 2.1 AA, the minimum for citizen-facing systems, has not been assessed; the console is an internal staff tool | Partly |
-| Reusability | The REST API can serve other NITDA systems; modular Django applications; provider adapters and the deploy kit are reusable | Implemented |
+| Reusability | The REST API can serve other NITDA systems; modular Django applications; the integration services and the deploy kit are reusable | Implemented |
 | Security | Security designed in (B-03; §6 of this document) | See §6 |
 | Privacy | NDPA 2023 controls in the platform: minimisation, profiling off by default, retention purge, erasure and suppression, audit of data-subject actions (D-06). Lawful basis, DPIA approval and retention period are NITDA decisions | Partly; NITDA decisions pending |
 | Scalability | Vertical scaling by configuration (container caps, gunicorn processes and threads, worker count); queue-based background processing. Spreading the stack over several servers is a design change | Partly |
-| Heterogeneity | Any modern browser; any Linux host with Docker; any client able to call HTTPS and read JSON; heterogeneous providers behind one interface each | Implemented |
+| Heterogeneity | Any modern browser; any Linux host with Docker; any client able to call HTTPS and read JSON; several providers behind one integration service and one interface per capability | Implemented |
 
 ## 4.3 Levels of interoperability
 
 | Level | Sentinel |
 |:-------------|:--------------------------------------------------------------------------------------------------|
 | Technical | HTTPS (TLS 1.2 and 1.3); REST over HTTP; JSON in UTF-8; OpenAPI 3.1 description; JWT bearer authentication; CSV, PDF and JSON downloads; page-number pagination with a fixed envelope (`count`, `next`, `previous`, `results`) |
-| Semantic | Schemas of every request and response in the OpenAPI file; controlled vocabularies as enumerations (platform, flow type and status, signal source and status, sentiment, emotion, flag type and source, alert status, severity band, role level); ISO 8601 dates in UTC; UUID identifiers for domain objects; provider data normalised into one model per kind (article, post, analysis result) |
+| Semantic | Schemas of every request and response in the OpenAPI file; controlled vocabularies as enumerations (platform, news category (eight neutral values), flow type and status, signal source and status, sentiment, emotion, flag type and source, alert status, severity band, role level); ISO 8601 dates in UTC; UUID identifiers for domain objects; provider data normalised into one model per kind (article, post, analysis result) |
 | Organisational | Roles and responsibilities in the platform (RBAC) and in the engagement (DSGF roles, D-12); change notification and approval (C-02, E-05); incident notification; service levels (D-12) |
 
 ## 4.4 Ne-GIF technical recommendations
@@ -111,7 +114,7 @@ Production runs on NITDA's infrastructure in Nigeria (B-02). Staging, on BeeSoft
 | Element | Sentinel |
 |:------------------------|:------------------------------------------------------------------------------------------|
 | Data entities | Sessions, articles, posts, signals, analysis results, enrichment results, content flags, alerts, watchlists, reports, users and roles, audit events and seals (B-01 §11.1) |
-| Ownership | NITDA is the controller of the data; BeeSoft operates the platform under NITDA's instructions |
+| Ownership | NITDA is the controller of the data; BeeSoft operates the platform under NITDA's instructions, and the BeeSoft Social API as NITDA's processor; the providers behind it are BeeSoft's sub-processors (C-08) |
 | Classification | Proposed in A-09; decided by the NITDA DPO; hosting follows the classification (B-02) |
 | Retention | Collected data: set by the DPO (proposal 180 days); audit events 400 days; backups 14 days (B-01 §11.7) |
 | Exchange formats | JSON over HTTPS; CSV, PDF and JSON exports; ISO 8601 dates in UTC; UUID identifiers |
@@ -122,9 +125,9 @@ Production runs on NITDA's infrastructure in Nigeria (B-02). Staging, on BeeSoft
 
 | Element | Sentinel |
 |:------------------------|:------------------------------------------------------------------------------------------|
-| Application components | Web console (Next.js), REST API (Django), background worker (Django-Q2), provider adapters, database (B-01 §4, §5) |
+| Application components | Web console (Next.js), REST API (Django), background worker (Django-Q2), the client and services of the BeeSoft Social API, database (B-01 §4, §5) |
 | Application services | 94 REST paths under 17 tags of the OpenAPI file (B-01 §10) |
-| Integration pattern | External services through adapters behind interfaces; no shared database with another system; the REST API is the integration point for other NITDA systems |
+| Integration pattern | News, social data and AI through one external service, the BeeSoft Social API (POST JSON over HTTPS with a client key; its contract published as an OpenAPI file), behind interfaces; email directly; no shared database with another system; the REST API is the integration point for other NITDA systems |
 | Identity | Local accounts (email and password, TOTP for administrators). Integration with a NITDA identity provider is not implemented | 
 
 ## 5.4 Technology view (IRM)
@@ -133,7 +136,7 @@ Production runs on NITDA's infrastructure in Nigeria (B-02). Staging, on BeeSoft
 |:------------------------|:------------------------------------------------------------------------------------------|
 | Hosting | One Linux VM with Docker in NITDA's infrastructure in Nigeria (B-02) |
 | Platform components | Python 3.13, Django 6.0.10, Node.js 22, Next.js 16.4.6, PostgreSQL 16, Caddy 2.11.9; each declared with version, licence and category for mapping to the ATSC (B-01 §9) |
-| Network | Ports 80 and 443 only; outbound HTTPS to the providers (D-07 §5.2) |
+| Network | Ports 80 and 443 only, inbound; outbound HTTPS to the BeeSoft Social API at `social-api.beesoft.com.ng` (one outbound rule from ITD for news, social data and AI), to the email API and, at each release, to the package registries (D-07 §5.2; B-02 §6.4) |
 | Operations | One deploy kit; nightly encrypted backups; health checks; SBOM per release (D-07) |
 
 ## 5.5 Security view (SecRM)
@@ -147,11 +150,11 @@ The security architecture, threat model, RBAC, two-step sign-in, audit and encry
 | Partnership and Collaboration | Delivered with NITDA ITD through the DSGF single channel; knowledge transfer (D-10); code and documents deposited with NITDA (D-08) |
 | Interoperability and Data Exchange | REST and JSON with an OpenAPI description; standard exports; provider abstraction (§4) |
 | Simplicity | One VM, one Docker Compose project, one deploy command, one settings file (D-07) |
-| Efficiency | Reuses the Phase I platform; open-source components without licence fees; pay-per-use providers; runs on a NITDA-provided VM |
+| Efficiency | Reuses the Phase I platform; open-source components without licence fees; pay-per-use providers, reached through the BeeSoft Social API; runs on a NITDA-provided VM |
 | Capability | Documentation, runbooks, administrator guide and training build NITDA's capacity to operate the platform (C-07, D-07, D-10, D-11) |
-| Local Content and Context | Production hosted in Nigeria (B-02); news filtered to Nigeria; AI evaluation sets include Nigerian Pidgin, code-mixed posts and Nigerian ethnic groups, religions, states and parties (B-05). |
+| Local Content and Context | Production hosted in Nigeria (B-02; production requests to the BeeSoft Social API transit Finland, not stored: B-03 T28, D-06 R15); latest news filtered to Nigeria (country `ng` by default; keyword searches are not filtered by country); AI evaluation sets include Nigerian Pidgin, code-mixed posts and Nigerian ethnic groups, religions, states and parties (B-05). |
 | Alignment | Serves NITDA's own social-media framework (2019, s.2.11) and follows the DSGF checklist; mapping of KPIs to NDEPS and SRAP in A-07 |
-| Sustainability | Mainstream, maintained components with pinned versions and SBOMs; documented deploy kit; source deposit; support model (A-08, D-12); replaceable providers |
+| Sustainability | Mainstream, maintained components with pinned versions and SBOMs; documented deploy kit; source deposit; support model (A-08, D-12); providers replaceable behind the BeeSoft Social API |
 
 \newpage
 
@@ -181,23 +184,23 @@ Each of the 93 controls is listed with a status and a short note on how the plat
 | 5.4 | Management responsibilities | NITDA | NITDA management |
 | 5.5 | Contact with authorities | NITDA | NITDA, as controller, reports personal-data breaches to the NDPC within 72 hours; BeeSoft notifies NITDA of security incidents within 24 hours |
 | 5.6 | Contact with special interest groups | NITDA | NITDA; BeeSoft follows the security advisories of the components it uses (C-03) |
-| 5.7 | Threat intelligence | Partly | Releases are checked against public vulnerability databases (pip-audit, npm audit, Grype; scripted, C-03); provider changes are tracked (for example the retirement of `gemini-2.5-flash`). Organisational threat intelligence: NITDA |
+| 5.7 | Threat intelligence | Partly | Releases are checked against public vulnerability databases (pip-audit, npm audit, Grype; scripted, C-03); provider changes are tracked (for example the AI provider's shutdown of the earlier default model on 1 December 2026, handled by a change on 22 November 2026). Organisational threat intelligence: NITDA |
 | 5.8 | Information security in project management | Implemented | DSGF checklist; security design and threat model before development (B-03); secure-development evidence (C-03) |
 | 5.9 | Inventory of information and other associated assets | Partly | Data inventory (A-09); software components per release (SBOM, C-04); every container and volume declared (B-01). Infrastructure asset register: NITDA ITD |
 | 5.10 | Acceptable use of information and other associated assets | NITDA | NITDA's acceptable-use rules for staff; the user manual repeats them (C-07, D-11) |
 | 5.11 | Return of assets | Planned | At close-out (E-07): BeeSoft returns NITDA materials and access and confirms no residual access; its accounts are deactivated. Owner: BeeSoft and NITDA; date: close-out |
 | 5.12 | Classification of information | NITDA | Classification proposed in A-09; decided by the NITDA DPO; hosting follows it (B-02) |
 | 5.13 | Labelling of information | Partly | Documents carry a classification in their control table. Reports and exports carry no classification label: NITDA decides the scheme (A-09); BeeSoft adds labels to PDF and CSV outputs if required |
-| 5.14 | Information transfer | Partly | All transfers over TLS (browser, providers, email API); alert emails carry no post text and no author; every export and download is recorded. The legal basis for transfers to providers outside Nigeria is a NITDA decision (B-02, D-06) |
+| 5.14 | Information transfer | Partly | All transfers over TLS (browser, the BeeSoft Social API, email API; TLS to the BeeSoft Social API ends in the front door of BeeSoft's shared server, B-03 T28); POST bodies, so search terms and text never appear in URLs; alert emails carry no post text and no author; every export and download is recorded. The legal basis for transfers outside Nigeria, including production requests in transit through the BeeSoft Social API in Finland, is a NITDA decision (B-02, D-06) |
 | 5.15 | Access control | Implemented and verified | Role-based access checked on the server for every request; automated tests (C-05); design in B-03 |
 | 5.16 | Identity management | Implemented | Named accounts (email as user name) created by administrators; a deactivated account is refused at once, including its existing tokens; one bootstrap administrator kept for emergencies. Joiner, mover and leaver process: NITDA |
 | 5.17 | Authentication information | Implemented and verified | Passwords of at least 12 characters with Django's checks, stored as PBKDF2-SHA256 hashes; TOTP secrets encrypted; recovery codes hashed; the initial administrator password shown once and kept root-only; 17-check sign-in test (D-05) |
 | 5.18 | Access rights | Partly | Roles assigned by administrators and recorded in the audit trail. Periodic access review (from the Users list and the audit export): NITDA process |
-| 5.19 | Information security in supplier relationships | Partly | Fourth parties disclosed (C-08); provider terms and data locations researched (B-02, D-06). Supplier agreements: 5.20 |
-| 5.20 | Addressing information security within supplier agreements | NITDA | Contract addendum with BeeSoft (A-01); processor agreements with providers that process personal data (NDPA s.29): NITDA Legal and Procurement |
-| 5.21 | Managing information security in the ICT supply chain | Implemented and verified | Pinned dependencies and a frozen lock (Python), package lock (console); official base images; CycloneDX SBOM for every image of every release, made offline (SBOMs of all 6 images made on 22 November 2026); dependency and image scans; secrets scan of the shipped bundle; bundles refuse secrets (C-03, C-04) |
-| 5.22 | Monitoring, review and change management of supplier services | Partly | Provider changes handled as configuration changes after evaluation (the Gemini model change of 22 November 2026, B-05). Formal supplier reviews: NITDA |
-| 5.23 | Information security for use of cloud services | NITDA | Production on NITDA's VM in Nigeria (B-02). The AI, social-data, news and email providers are cloud services outside Nigeria; their use with NITDA data is decided in B-02 and D-06 |
+| 5.19 | Information security in supplier relationships | Partly | Fourth parties disclosed (C-08): the BeeSoft Social API as BeeSoft's service (P0), with the providers behind it as BeeSoft's sub-processors on BeeSoft's accounts; provider terms and data locations researched (B-02, D-06). Supplier agreements: 5.20 |
+| 5.20 | Addressing information security within supplier agreements | NITDA | Contract addendum with BeeSoft (A-01); the NITDA–BeeSoft processor agreement for the BeeSoft Social API (sub-processor list, advance notice, no storage, audit, deletion and return), needed before production; BeeSoft's processor terms with the providers behind it, as account holder; NITDA's processor agreement with its email provider (NDPA s.29): NITDA Legal and Procurement |
+| 5.21 | Managing information security in the ICT supply chain | Implemented and verified | Pinned dependencies and a frozen lock (Python), package lock (console); official base images; CycloneDX SBOM for every image of every release, made offline (SBOMs of all 6 images made on 22 November 2026); dependency and image scans; secrets scan of the shipped bundle; bundles refuse secrets (C-03, C-04); the providers' client libraries removed from Sentinel on 2 December 2026, and since then the scans also cover the BeeSoft Social API's repository and image (C-03) |
+| 5.22 | Monitoring, review and change management of supplier services | Partly | Model changes handled as configuration changes after evaluation (the AI model change of 22 November 2026, B-05); since 2 December 2026 the model is named by an immutable alias of the BeeSoft Social API, and a change of alias is evaluated, notified and logged (B-05, C-08 §6.1, C-02); a change of the provider behind a capability, or of where the service runs, is notified in advance (C-08 §6.1). Formal supplier reviews: NITDA |
+| 5.23 | Information security for use of cloud services | NITDA | Production on NITDA's VM in Nigeria (B-02). The BeeSoft Social API (BeeSoft's server at Hetzner, Helsinki) and the AI, social-data, news and email providers are services outside Nigeria; their use with NITDA data is decided in B-02 and D-06 |
 | 5.24 | Information security incident management planning and preparation | Partly | Runbooks (D-07), support priorities (D-12), notification within 24 hours. NITDA's incident management process applies |
 | 5.25 | Assessment and decision on information security events | Partly | Inputs: audit trail, chain check, container logs, health checks; priorities P1 to P3 (D-12). Decision: NITDA's process |
 | 5.26 | Response to information security incidents | Partly | Runbooks for audit export, broken chain, restore, two-step reset and account deactivation (D-07). NITDA leads the response |
@@ -208,7 +211,7 @@ Each of the 93 controls is listed with a status and a short note on how the plat
 | 5.31 | Legal, statutory, regulatory and contractual requirements | Partly | NDPA 2023 controls in the platform; DSGF checklist. Lawful basis, DPIA approval and platform terms (B-04): NITDA decisions pending |
 | 5.32 | Intellectual property rights | Partly | Third-party licences declared per component (B-01 §9, C-04). IP position on Phase I and Phase II code: NITDA Legal (A-01, A-05, D-08) |
 | 5.33 | Protection of records | Implemented | Audit events kept 400 days (never below 366) and protected against change; seals kept for good; backups 14 days, encrypted. Retention of collected data: DPO decision |
-| 5.34 | Privacy and protection of PII | Partly | Minimisation (no author handles to the AI; no post text or author in emails); profiling off by default, in the flows and in the signal-level action alike; retention purge; erasure and suppression (a suppressed author's posts are neither stored nor passed to a run's later steps); audit of data-subject actions. DPIA approval, retention period and lawful basis: NITDA decisions (D-06) |
+| 5.34 | Privacy and protection of PII | Partly | Minimisation (no author handles to the AI: since 2 December 2026 also the leading line naming the author, which until then reached the AI provider inside the post text, CL-45; no post text or author in emails; the BeeSoft Social API stores nothing; new records no longer store the provider's raw record); profiling off by default, in the flows and in the signal-level action alike; retention purge; erasure and suppression (a suppressed author's posts are neither stored nor passed to a run's later steps); audit of data-subject actions. DPIA approval, retention period and lawful basis: NITDA decisions (D-06) |
 | 5.35 | Independent review of information security | Planned | Independent VAPT by a NITDA-licensed testing organisation (D-02); ITSA&G review of this pack (pending). Owner: BeeSoft and NITDA |
 | 5.36 | Compliance with policies, rules and standards for information security | Partly | DSGF checklist tracked by the Desk Officer; verification against OWASP ASVS at the level NITDA assigns (B-03). Periodic compliance reviews: NITDA |
 | 5.37 | Documented operating procedures | Implemented | Deployment manual and runbooks (D-07); deploy kit README; operational readiness (D-12) |
@@ -238,7 +241,7 @@ Each of the 93 controls is listed with a status and a short note on how the plat
 | 7.6 | Working in secure areas | Hosting | NITDA ITD data centre |
 | 7.7 | Clear desk and clear screen | NITDA | NITDA's screen-lock policy. The console has no inactivity lock of its own; access tokens expire after 1 hour and refresh tokens after 1 day |
 | 7.8 | Equipment siting and protection | Hosting | NITDA ITD data centre |
-| 7.9 | Security of assets off-premises | Partly | Deployer workstations hold no production data; NITDA's provider keys exist outside the VM only in the deployer's `.env.production`, never committed; backup copies are encrypted with `age` |
+| 7.9 | Security of assets off-premises | Partly | Deployer workstations hold no production data; the production client key of the BeeSoft Social API and NITDA's email key exist outside the VM only in the deployer's `.env.production`, never committed (the service itself holds only a hash of the client key); backup copies are encrypted with `age` |
 | 7.10 | Storage media | Hosting | NITDA ITD. Backups are encrypted; the database volume relies on the VM's disk encryption |
 | 7.11 | Supporting utilities | Hosting | NITDA ITD data centre |
 | 7.12 | Cabling security | Hosting | NITDA ITD data centre |
@@ -256,10 +259,10 @@ Each of the 93 controls is listed with a status and a short note on how the plat
 | 8.5 | Secure authentication | Implemented and verified | Rate limits on sign-in and two-step endpoints; lock for 15 minutes after 5 wrong codes; short-lived, rotated and blacklisted tokens; replayed codes refused; challenge tokens bound to the password (D-05). Sign-out revokes the refresh token on the server and is recorded in the audit trail (since 22 November 2026; known defect KD-10, C-01, closed; automated test, C-05). No inactivity time-out yet (planned, B-03) |
 | 8.6 | Capacity management | Partly | Memory and CPU caps per container; sizing proposal (D-07); metrics endpoint; dashboard and analytics aggregates computed in the database and cached (`DASHBOARD_CACHE_SECONDS`); load test against the SRS targets (D-03). Capacity monitoring: NITDA ITD |
 | 8.7 | Protection against malware | Hosting | Host protection: NITDA ITD. In the platform: read-only containers without Linux capabilities (the edge excepted, by necessity: B-01 §4); no endpoint accepts file uploads; request bodies capped at 10 MB |
-| 8.8 | Management of technical vulnerabilities | Partly | Scripted static analysis, dependency audits, image scans and dynamic testing, run for the release candidate of 22 November 2026, with fixes (for example Django 6.0.10, DRF 3.18.3 and Next.js 16.4.6) (C-03); to run in CI from Month 2 (planned, D-08). Independent VAPT (D-02) and yearly re-test (E-05): planned |
+| 8.8 | Management of technical vulnerabilities | Partly | Scripted static analysis, dependency audits, image scans and dynamic testing, run for the release candidate of 22 November 2026, with fixes (for example Django 6.0.10, DRF 3.18.3 and Next.js 16.4.6), and again on 2 December 2026 for the back end, the console and the BeeSoft Social API, without the dynamic test (open: a critical finding in a transitive console dependency, whose fix is not yet applied, and image findings that have no fix yet) (C-03); to run in CI from Month 2 (planned, D-08). Independent VAPT (D-02) and yearly re-test (E-05): planned |
 | 8.9 | Configuration management | Implemented | Compose files, Dockerfiles and proxy configurations in the repository; settings in one root-only file, every one of them passed to the containers; idempotent deploy scripts; Django's deployment checks stop a release on any warning; each release identified by its commits |
 | 8.10 | Information deletion | Partly | Retention purge (period set by the DPO), audit purge after 400 days, erasure command, backups expire after 14 days. Gaps: retention period not yet set; post extracts kept in summaries (B-01 O-6) |
-| 8.11 | Data masking | Partly | Author handles never sent to the AI (automated test); alert emails without post text or author. Handles are visible to authorised roles; no pseudonymisation in storage |
+| 8.11 | Data masking | Partly | Author handles kept out of AI requests (automated tests; since 2 December 2026 the leading line naming the author is dropped too, CL-45); alert emails without post text or author. Handles are visible to authorised roles; no pseudonymisation in storage |
 | 8.12 | Data leakage prevention | Partly | Exports limited to Analysts and above and recorded; CSV formula neutralisation; the Content-Security-Policy's `connect-src 'self'` stops an injected script from sending tokens to another site; minimised emails. Network DLP: NITDA |
 | 8.13 | Information backup | Implemented and verified | Nightly dumps, checked, encrypted with `age` to an offline key (in production from the first dump), kept 14 days; restore test passed with the key and refused without it, on test data (C-05, D-12). Off-server copy to NITDA's backup storage: hosting |
 | 8.14 | Redundancy of information processing facilities | NITDA | One VM without standby; automatic restarts only. Redundancy and disaster-recovery site: NITDA decision (B-02, D-12) |
@@ -269,9 +272,9 @@ Each of the 93 controls is listed with a status and a short note on how the plat
 | 8.18 | Use of privileged utility programs | Partly | Management commands run only as root on the VM; those that change data record themselves in the audit trail (erasure, two-step reset, retention purge). Django's shell is not recorded: root access and its logging are NITDA's |
 | 8.19 | Installation of software on operational systems | Implemented | Software reaches the VM only as images built by the deploy kit from a release bundle; containers have read-only file systems. Host packages: NITDA ITD |
 | 8.20 | Networks security | Partly | Only the edge publishes ports 80 and 443; internal Docker networks; the database is unreachable from outside; `/admin` and `/api-auth` are not served. Firewalls and network zones: hosting |
-| 8.21 | Security of network services | Implemented and verified | TLS 1.2 and 1.3 at the edge, HSTS, security headers including a Content-Security-Policy (checked through the front door, and the console run under the policy without violations, C-05); provider APIs over HTTPS with keys. A web application firewall in front of the VM: NITDA decision |
+| 8.21 | Security of network services | Implemented and verified | TLS 1.2 and 1.3 at the edge, HSTS, security headers including a Content-Security-Policy (checked through the front door, and the console run under the policy without violations, C-05); the BeeSoft Social API over HTTPS with the environment's client key (implemented; verified only locally, on a local port, as the service is not yet deployed), and the email API over HTTPS with its key. A web application firewall in front of the VM: NITDA decision |
 | 8.22 | Segregation of networks | Partly | The database is on the stack's internal network only; the gateway alone joins the front door's network. The VM's network zone: hosting |
-| 8.23 | Web filtering | Hosting | NITDA's outbound allow-list, limited to the destinations in D-07 §5.2 |
+| 8.23 | Web filtering | Hosting | NITDA's outbound allow-list, limited to the destinations in D-07 §5.2; for news, social data and AI a single rule, HTTPS to `social-api.beesoft.com.ng` (ITD decision) |
 | 8.24 | Use of cryptography | Implemented | TLS; PBKDF2-SHA256 password hashes; Fernet for TOTP secrets; salted SHA-256 recovery codes; HMAC-SHA256-signed tokens; SHA-256 hash chain; `age` (X25519) for backups. Keys generated on the server and kept root-only; the backup private key offline. Disk encryption: hosting |
 | 8.25 | Secure development life cycle | Partly | Automated tests (C-05), static analysis, dependency audits, image scans, secrets scan, dynamic testing, SBOM per release, all scripted (C-03). Not yet in place: review by pull request and CI (Phase I and the changes of 22 November 2026 were made on the main branch without recorded review). Planned: every change through a reviewed pull request, with branch protection and CI running the tests and scans. Owner: BeeSoft; date: Month 2 (D-08) |
 | 8.26 | Application security requirements | Implemented | Security requirements and threat model (B-03); verification against OWASP ASVS at NITDA's level; non-functional requirements in the SRS (B-06) |
@@ -279,7 +282,7 @@ Each of the 93 controls is listed with a status and a short note on how the plat
 | 8.28 | Secure coding | Implemented | Django ORM (parameterised queries); escaped PDF output; CSV formula neutralisation; schema validation of input and of AI output; static-analysis results reviewed (C-03) |
 | 8.29 | Security testing in development and acceptance | Partly | Automated security tests (sign-in, two-step, audit trigger and chain, PDF and CSV safety); dynamic testing (C-03); UAT (C-06). Independent VAPT (D-02): planned |
 | 8.30 | Outsourced development | NITDA | BeeSoft develops under the DSGF checklist and the contract; NITDA reviews (ITSA&G), holds the code (D-08) and approves changes (C-02, E-05) |
-| 8.31 | Separation of development, test and production environments | Implemented | Development on workstations (SQLite, development settings); staging on BeeSoft's server with test data and BeeSoft's keys; production on NITDA's VM with NITDA's keys; production data never on staging. Production not yet provisioned |
+| 8.31 | Separation of development, test and production environments | Implemented | Development on workstations (SQLite, development settings); staging on BeeSoft's server with test data and the `sentinel-staging` client key; production on NITDA's VM with the `sentinel-production` client key and NITDA's email key; each client key has its own capabilities, rate limits and daily quotas in the BeeSoft Social API; production data never stored on staging (production requests pass through the BeeSoft Social API on the same server, in memory only). Production not yet provisioned |
 | 8.32 | Change management | Implemented | Git history (review by pull request planned from Month 2, 8.25); releases identified by their commits; migration gate; rollback; written notice before any change (C-02); NITDA change and release management (E-05) |
 | 8.33 | Test information | Implemented | Synthetic test and evaluation data (AI evaluation sets, load-test seed data); staging holds test data only |
 | 8.34 | Protection of information systems during audit testing | Partly | Dynamic scans and load tests are run only against stacks BeeSoft owns, never production; VAPT scope and timing agreed with ITSA&G (D-02) |
@@ -299,9 +302,10 @@ Each of the 93 controls is listed with a status and a short note on how the plat
 | G-7 | Post extracts in summaries not removed by erasure (B-01 O-6) | ISO 8.10 | BeeSoft | — |
 | G-8 | One VM without standby; disaster-recovery site | ISO 5.30, 8.14 | NITDA decision (B-02, D-12) | — |
 | G-9 | Independent VAPT and yearly re-test | ISO 5.35, 8.8, 8.29 | BeeSoft (commission), NITDA (approve the tester) | — |
-| G-10 | Lawful basis, DPIA approval, retention period, transfer basis for providers outside Nigeria, platform terms | ISO 5.31, 5.34; NDPA | NITDA decisions (D-06, B-02, B-04) | — |
+| G-10 | Lawful basis, DPIA approval, retention period, transfer basis for the services outside Nigeria, platform terms | ISO 5.31, 5.34; NDPA | NITDA decisions (D-06, B-02, B-04) | — |
 | G-11 | Central log collection, continuous monitoring, web application firewall | ISO 8.15, 8.16, 8.21 | NITDA (hosting) | — |
 | G-12 | Control counts and titles to be checked against NITDA's licensed copy of ISO/IEC 27001:2022 | ISO | NITDA ITD | — |
+| G-13 | Production requests pass through the BeeSoft Social API on BeeSoft's server in Finland, shared with test systems, where BeeSoft staff with root can see them in transit (B-03 T28, D-06 R15): the NITDA–BeeSoft processor agreement; the DPO's decision on the transit, or an instance in Nigeria; ITD's outbound rule | ISO 5.14, 5.20, 5.23; NDPA | NITDA decisions (Procurement and Legal; DPO; ITD); BeeSoft for an instance in Nigeria, if chosen | Before production |
 
 # 8. ITSA&G review
 
@@ -322,4 +326,8 @@ The ITSA&G review outcome is pending. BeeSoft asks ITSA&G, in particular, to con
 # 9. Inputs needed from NITDA
 
 - NITDA ITD: check of the control counts and titles against NITDA's licensed copy of ISO/IEC 27001:2022 (§3, G-12).
+- NITDA ITD: the outbound rule from the production VM to `social-api.beesoft.com.ng` (HTTPS) (8.23, G-13).
+- NITDA Procurement and Legal: the NITDA–BeeSoft processor agreement for the BeeSoft Social API (5.20, G-13).
+- NITDA DPO: decision on production data in transit through the BeeSoft Social API in Finland, or an instance in
+  Nigeria (G-13).
 - ITSA&G Division, through the Desk Officer: review outcome, reviewer, date and any conditions (§8).

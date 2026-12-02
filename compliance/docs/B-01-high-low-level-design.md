@@ -2,14 +2,19 @@
 ref: B-01
 title: High-Level and Low-Level Design
 item: High-level and low-level design (C4 diagrams, data flows, integration map, technology stack mapped to the ATSC, API specification)
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "System context, data flows (neutral overview figure), integration map, deployment views, technology stack and low-level design describe the BeeSoft Social API and Sentinel's client of it (operations, client key, timeouts, retries, error mapping, model aliases, provenance); provider libraries removed; correction on author handles in AI requests; stored raw records; open items O-2 to O-4 and O-9 updated, O-10 to O-12 added; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
 
-This document is the Contractor's design pack for checklist item B-01 (DSGF reference Ph2 B). It describes Project Sentinel, the NITDA Social Media Trends Analytics Platform (AI), as built on 22 November 2026. It covers the system context, the containers and the components (C4 model), the data flows, the integration map, the deployment views, the declared technology stack and the API specification. It then gives the low-level design: data model, flow engine, provider registry, alerting, two-step sign-in and audit, retention and scheduling.
+This document is the Contractor's design pack for checklist item B-01 (DSGF reference Ph2 B). It describes Project Sentinel, the NITDA Social Media Trends Analytics Platform (AI), as built on 2 December 2026. It covers the system context, the containers and the components (C4 model), the data flows, the integration map, the deployment views, the declared technology stack and the API specification. It then gives the low-level design: data model, flow engine, integration client and services, alerting, two-step sign-in and audit, retention and scheduling.
+
+Since issue 1.1 (2 December 2026), Sentinel reaches news, social data and AI analysis through one BeeSoft service, the **BeeSoft Social API** (C-02 CL-42 to CL-50), and no longer calls the providers behind it (C-08, P1 to P4) or holds their keys. The change is implemented and verified locally (1 to 2 December 2026); it is not yet deployed: staging still runs the earlier release, which calls the providers directly, until the integration release is deployed after advance notice N-01 (C-08 §6.1) (§13, O-10). Production uses the service only after NITDA's decisions (§13, O-11).
 
 The platform was delivered in Phase I. BeeSoft, the Phase II contractor, hardens and extends it in Phase II. Production runs on NITDA's infrastructure in Nigeria, on a Linux virtual machine (VM) provided by NITDA ITD (B-02). Staging runs on BeeSoft's infrastructure and is used for development testing and demonstration only. Staging holds no NITDA live data and is not production.
 
@@ -27,11 +32,11 @@ The checklist asks the Contractor to "submit the design pack; declare every comp
 | Low-level design | §11 |
 | Design decisions, limits and open items | §12, §13 |
 
-Related documents: A-09 Data Inventory, Classification and DPIA Screening; B-02 Hosting Options and Data-Residency Record; B-03 Security Design and Threat Model; B-05 AI Governance; B-06 Software Requirements Specification; C-04 SBOM Report; D-06 DPIA; D-07 Technical Documentation (deployment manual and runbooks); D-12 Operational Readiness Pack.
+Related documents: A-09 Data Inventory, Classification and DPIA Screening; B-02 Hosting Options and Data-Residency Record; B-03 Security Design and Threat Model; B-05 AI Governance; B-06 Software Requirements Specification; C-02 Change Log; C-04 SBOM Report; C-08 Sub-contractor and Fourth-Party Provider Disclosure (the BeeSoft Social API and the providers behind it, P0 to P4); D-06 DPIA; D-07 Technical Documentation (deployment manual and runbooks); D-12 Operational Readiness Pack.
 
 Status words follow the convention of the whole pack: **implemented and verified** (with the evidence), **implemented** (not yet verified in production), **planned** (owner, date) and **NITDA decision**.
 
-Sources: the backend repository (`project_sentinel`), the web console repository (`project-sentinel-web`), the deploy kit (`deploy/`), the settings modules (`project_sentinel/settings/base.py` and `production.py`) and the verification run of 22 November 2026 on a local production-mode stack (test and security evidence: C-05, D-05).
+Sources: the backend repository (`project_sentinel`, branch `refactor/beesoft-social-api`), the web console repository (`project-sentinel-web`), the deploy kit (`deploy/`), the settings modules (`project_sentinel/settings/base.py` and `production.py`), the BeeSoft Social API's contract (its `docs/openapi.json`, release 1.0.0), the verification run of 22 November 2026 on a local production-mode stack (test and security evidence: C-05, D-05) and the verification of the move to the BeeSoft Social API of 1 to 2 December 2026 (`compliance/evidence/verification/2026-12-02_beesoft-social-api.md`).
 
 # 2. System overview
 
@@ -39,7 +44,7 @@ Sources: the backend repository (`project_sentinel`), the web console repository
 
 Sentinel monitors public digital discourse in Nigeria for NITDA. It ingests news, uses AI to find the topics people discuss, collects public social-media posts that match those topics, and analyses the posts for sentiment, emotion, narratives and harmful content. Analysts review the resulting alerts, dashboards and reports. Each monitoring run is a **Sentinel Flow**, executed by a background worker.
 
-- **Autonomous flow**: news ingestion (NewsData.io) → AI signal discovery (Gemini: keywords, hashtags, topics) → social listening (API Direct: X and Instagram posts that match the signals) → sentiment, emotion and content flags (Gemini) → narrative analysis (Gemini) → enrichment (optional; switched off, §2.4).
+- **Autonomous flow**: news ingestion → AI signal discovery (keywords, hashtags, topics) → social listening (X and Instagram posts that match the signals) → sentiment, emotion and content flags (AI) → narrative analysis (AI) → enrichment (optional; switched off, §2.4). Every external step goes through the BeeSoft Social API: its news, social and AI capabilities (behind them, the news provider, the social data provider and the AI provider: C-08 P3, P2 and P1).
 - **Directed flow**: the same from social listening onwards, with keywords and hashtags supplied by an analyst.
 - Flows can be scheduled (daily, weekly or monthly) and cancelled while they run. Each run is a `FlowExecution` linked one-to-one to a `ListeningSession`.
 
@@ -68,24 +73,24 @@ The full role matrix (module × action) is in B-03.
 | Reporting (`reporting/`) | Dashboard aggregates, analytics, PDF and CSV reports and exports |
 | Users and access (`users/`, `mfa/`) | Accounts, roles, permissions, two-step sign-in |
 | Audit (`audit/`) | Append-only audit trail with a tamper-evident hash chain, administrator view and CSV export |
-| System (`system/`) | Health, service status, metrics |
-| Integrations (`integrations/`) | Provider interfaces, registry, providers, AI prompts and schemas, AI evaluation harness |
+| System (`system/`) | Health, service status (including the BeeSoft Social API), metrics |
+| Integrations (`integrations/`) | Client of the BeeSoft Social API, service interfaces and services (news, social, AI, scraping), AI prompts and schemas, AI evaluation harness |
 | Web console (`project-sentinel-web`) | Dashboard, Sessions, Flows, Schedules, Signals, Alerts, Analytics, Reports, Deep Trace, Users, Audit Log, System, Account & security |
 
 ## 2.4 Scope boundaries as built
 
 - **Platforms**: X and Instagram only (`SocialPost.platform`). Facebook, YouTube and TikTok are Phase II scope, subject to platform access (B-04).
 - **Deep Trace** (author-network analysis) is a Phase II capability. Its console page is a preview with static sample data. It is not connected to collected data. The page carries no on-screen "preview" label; its sample data names real public figures with illustrative "threat levels"; its "Add Target" form is inactive; and its avatars load from DiceBear in the viewer's browser. The page is kept as it is in the Phase I console. BeeSoft recommends changing it before further demonstrations; the decision is BeeSoft's and the Product Owner's (D-06, M5).
-- **Enrichment** (author profiles, follower counts and threads, scraped through Apify; the back end of Deep Trace) is high-risk profiling under the NDPA 2023. It is switched off platform-wide (`ENRICHMENT_ENABLED`, default off) until the NITDA DPO approves it in the DPIA (D-06). The switch holds both the flow's enrichment step and the signal-level "Enrich" action (§13, item O-2, closed). Production should also hold no Apify key until the DPIA approves enrichment (D-07 §5.3).
-- **AI**: Sentinel trains no model. It calls the Google Gemini API with prompts kept in the repository (B-05).
+- **Enrichment** (author profiles, follower counts and threads, scraped by the enrichment provider, C-08 P4, through the BeeSoft Social API; the back end of Deep Trace) is high-risk profiling under the NDPA 2023. It is switched off platform-wide (`ENRICHMENT_ENABLED`, default off) until the NITDA DPO approves it in the DPIA (D-06). The switch holds both the flow's enrichment step and the signal-level "Enrich" action (§13, item O-2, closed). In addition, the BeeSoft Social API refuses scraping for every client (switched off in the service and granted to no client key), so no Sentinel deployment can reach the enrichment provider until the DPIA approves enrichment.
+- **AI**: Sentinel trains no model. It sends its prompts, kept in the repository, and its response schemas to the BeeSoft Social API's AI capability, which runs them on the AI provider's model (C-08 P1) named by an immutable model alias (`bsa-ai-1`; B-05).
 
 ## 2.5 Design principles
 
 1. One origin: the console and the API share one hostname, so the browser needs no cross-origin access.
 2. One way in: only the front door publishes ports; everything else is reachable only inside the stack.
 3. Long work in the background: flows, emails and purges run in the worker, so the API stays responsive.
-4. Replaceable providers: every external service sits behind an interface and a registry (§11.3).
-5. Data minimisation by design: the AI never receives author handles; alert emails carry no post text and no author.
+4. One integration service: news, social data, AI and scraping go through one client of the BeeSoft Social API, behind service interfaces (§11.3). Sentinel holds one client key per environment and no provider key; the providers behind the service can change without a change to Sentinel, with advance notice to NITDA (C-08 §6.1).
+5. Data minimisation by design: AI requests carry post text and platform only, never the author's handle (fully so since CL-45; see the correction in §11.4); alert emails carry no post text and no author.
 6. Human review: AI output never acts on a person. Flags become alerts that analysts review.
 7. Secure defaults: secrets only from the environment, read-only containers, JSON-only API, deployment checks that stop a release on any warning.
 8. Everything as code: compose files, Dockerfiles, proxy configurations and scripts are in the repository.
@@ -100,14 +105,13 @@ The full role matrix (module × action) is in B-03.
 |:----------------|:----------|:--------------------------|:----------------------------------|:----------------|
 | NITDA staff (Viewer, Analyst, Operator) | Person | Use the web console over HTTPS | Sessions, signals, posts, alerts, reports | Implemented |
 | NITDA administrators | Person | Manage users, roles, audit and system; two-step sign-in | Accounts, roles, audit events | Implemented and verified (17-check sign-in test, D-05) |
-| NewsData.io | External system | News search | Search terms and country `ng` out; articles back | Implemented |
-| API Direct | External system | Search of public X and Instagram posts | Keywords and hashtags out; public posts back | Implemented |
-| Google Gemini Developer API | External system | AI analysis | Article extracts, post text and platform out; JSON results back | Implemented |
-| Apify | External system | Profile and thread scraping for enrichment | Author handles and post URLs out; profiles and threads back | Off (§2.4) |
+| BeeSoft Social API (BeeSoft's integration service; one instance on BeeSoft's server at Hetzner, Helsinki; stores nothing) | External system | News search, search of public X and Instagram posts, AI analysis by model alias; scraping for enrichment refused for every client. The providers behind it are BeeSoft's sub-processors on BeeSoft's accounts (C-08, P1 to P4) | Search terms and country, article extracts, post text and platform out; articles, public posts (with handles and display names) and JSON results back (§7) | Implemented and verified locally; not yet deployed (§1) |
 | Resend | External system | Alert email delivery | Recipient addresses and alert metadata out | Implemented |
 | Alert recipients | Person | Receive alert emails | Severity, flag type, date, count, alert ID | Implemented |
 | Let's Encrypt | External system | TLS certificate for the edge (TLS mode `auto` only) | Hostname | Production option |
 | NITDA ITD infrastructure | External system | VM, DNS, network, TLS option, backup storage | Hosting; backup copies | NITDA decision (B-02) |
+
+Sentinel has no connection to the providers behind the BeeSoft Social API. Phase I, and staging until the integration release is deployed, called them directly (C-08, P1 to P4).
 
 Images and packages are downloaded at build time from Docker Hub, PyPI, the npm registry and the Alpine and Debian package repositories (security updates are applied at every build), and the console's fonts from Google Fonts. Nothing from the platform is sent to them. The Deep Trace preview page (§2.4) makes the viewer's browser load its sample avatars from DiceBear, which receives the viewer's IP address and the sample names in the image addresses; no collected data is sent.
 
@@ -144,7 +148,7 @@ The default caps suit staging. Production raises them with the `SENTINEL_{DB,API
 | backup | newest dump younger than 26 hours | 5 min |
 | edge | Caddy's local admin endpoint answers | 15 s |
 
-**Networks and volumes.** All services share the project's internal network. Only the gateway joins the external network `edge`, where the front door reaches it as `sentinel-gateway:8080`. The database is never on the `edge` network. Volumes: `db-data` (database), `static` (Django static files, written by `migrate`, read-only for the gateway), `edge-data` and `edge-config` (edge certificates and state). Host folders: `/opt/sentinel/backups` (dumps) and, in TLS mode `files`, `/opt/sentinel/tls` (read-only).
+**Networks and volumes.** All services share the project's internal network. Only the gateway joins the external network `edge`, where the front door reaches it as `sentinel-gateway:8080`. (On staging only, a fallback setting also puts the api and the worker on `edge` to reach the BeeSoft Social API there; §8.2.) The database is never on the `edge` network. The api and the worker call the BeeSoft Social API over outbound HTTPS (§7). Volumes: `db-data` (database), `static` (Django static files, written by `migrate`, read-only for the gateway), `edge-data` and `edge-config` (edge certificates and state). Host folders: `/opt/sentinel/backups` (dumps) and, in TLS mode `files`, `/opt/sentinel/tls` (read-only).
 
 **Request routing in the gateway** (`deploy/gateway/Caddyfile`):
 
@@ -180,8 +184,8 @@ The gateway adds `Strict-Transport-Security` (one year, subdomains), `X-Content-
 | enrichment | Profile and thread enrichment results | `enrichment_results` | read through flow progress |
 | alerts | Keyword watchlists, content flags, alerts, severity, email notification | `keyword_watchlists`, `content_flags`, `alerts` | `/api/v1/alerts/` |
 | reporting | Dashboard aggregates, analytics, report generation, PDF and CSV | `reporting_report` | `/api/v1/dashboard/` |
-| system | Health, service status, host metrics | none | `/api/v1/system/`, `/health/` |
-| integrations | Provider interfaces, registry, providers, prompts, output schemas, evaluation harness | none | none |
+| system | Health, service status (database, cache, task queue, BeeSoft Social API), host metrics | none | `/api/v1/system/`, `/health/` |
+| integrations | Client of the BeeSoft Social API, service interfaces and services, prompts, output schemas, evaluation harness | none | none |
 
 ## 5.2 Request processing in the API
 
@@ -209,7 +213,7 @@ The worker is a Django-Q2 cluster. Its queue is a table in PostgreSQL (the ORM b
 | `flows.tasks_runner.execute_flow` | Flow initiation (API or schedule) | Runs one flow execution (§11.2) |
 | `flows.tasks_runner.run_scheduled_flow` | The Django-Q2 schedule paired with a flow schedule | Creates the session and execution, then queues `execute_flow` |
 | `alerts.notifications.send_alert_email` | `alerts.services` when an alert is created or its severity band rises (score 40 or more) | Sends the alert email through the configured email backend (Resend) |
-| `signals.tasks.enrich_signal_posts` | `POST /api/v1/signals/{id}/enrich/` (Analyst and above), only while `ENRICHMENT_ENABLED` is on; otherwise the API refuses the request (HTTP 409) | Scrapes author profiles and threads through Apify; a task queued before the switch was turned off does nothing |
+| `signals.tasks.enrich_signal_posts` | `POST /api/v1/signals/{id}/enrich/` (Analyst and above), only while `ENRICHMENT_ENABLED` is on; otherwise the API refuses the request (HTTP 409) | Asks the BeeSoft Social API for author profiles and threads (refused for every client: §2.4); a task queued before the switch was turned off does nothing |
 | `audit.tasks.seal_pending_events` | Schedule "Audit seal", every 10 minutes | Seals the audit events recorded since the last seal into the hash chain (§11.6) |
 | `audit.tasks.purge_expired_events` | Daily schedule, 02:30 UTC | Deletes audit events older than the audit retention (at least 366 days) |
 | `listening.retention.purge_expired_collections` | Daily schedule, 03:00 UTC | Deletes collected data older than `DATA_RETENTION_DAYS` (0: nothing) |
@@ -226,7 +230,9 @@ The console is a Next.js 16 application (React 19), built into a standalone Node
 
 This section describes how data moves through the platform. The data inventory, classification and personal-data assessment are in A-09 and D-06.
 
-![Figure 4. Data flows](data-flow.png){width=100%}
+![Figure 4. Data flows](data-flow-overview.png){width=100%}
+
+Figure 4 shows the flows through the BeeSoft Social API; the providers behind it, and where each processes data, are disclosed in C-08 and shown in the data-flow figure of A-09 and D-06.
 
 ## 6.1 Overview
 
@@ -234,7 +240,7 @@ This section describes how data moves through the platform. The data inventory, 
 |:-----|:-----------------------------------|:-------------------------------|:-----------------------------|:-------------------------|
 | DF1 | Sign-in | User | `admin_users`, MFA tables, `audit_events`, token tables | none |
 | DF2 | Flow initiation | Operator, or a schedule | `listening_sessions`, `flow_executions`, task queue | none |
-| DF3 | Flow execution (six steps) | Worker | Collection and results tables | NewsData.io, API Direct, Gemini (Apify off) |
+| DF3 | Flow execution (six steps) | Worker | Collection and results tables | BeeSoft Social API: news, social data, AI (scraping refused) |
 | DF4 | Alerting | Flow steps | `content_flags`, `alerts` | Resend |
 | DF5 | Reporting and export | Analyst | `reporting_report`, `audit_events` | none |
 | DF6 | Retention and erasure | Schedule, or administrator command | All collected data; `audit_events` | none |
@@ -261,20 +267,22 @@ Flow configuration keys (code defaults in brackets): `news_categories`, `news_ke
 
 ## 6.4 DF3: flow steps
 
-Each step receives the shared `FlowContext`, reads the database, calls providers through the registry (§11.3), writes its results and returns the context. The table lists the steps in order. The directed flow starts at social listening.
+Each step receives the shared `FlowContext`, reads the database, calls the BeeSoft Social API through the integration services (§11.3), writes its results and returns the context. The table lists the steps in order. The directed flow starts at social listening.
 
 | Step | Inputs | Processing | Outputs (tables) | External call: data out → data back | On failure |
 |:--------------|:-----------------|:-------------------------------------|:------------------|:-----------------------------|:-------------------|
-| 1. `news_ingestion` (autonomous) | Configuration: categories, keywords, country `ng`, up to 50 articles | One call per category and per keyword; without either, the latest Nigerian news; duplicates removed by article ID | `news_articles` (new articles only) | NewsData.io: category or search term, country, page size up to 10 → articles (title, description, content, source, URL, date, category, keywords, image URL, raw record) | Each failed call is recorded in the context and the step continues; a missing key fails the flow |
-| 2. `signal_discovery` (autonomous) | The first 20 articles: title, description, content | Gemini proposes up to 20 keywords, 10 hashtags and topics with relevance; malformed terms are dropped; the top 10 keywords and top 10 hashtags become signals (source `ai_discovered`) | `analysis_results` (signal discovery), `signals` | Gemini: titles and content extracts of up to 500 characters → JSON | AI failure: up to 10 capitalised words from news titles become signals (source `news_extracted`); the failure is recorded |
-| 3. `social_listening` (both) | Discovered signals; configured keywords and hashtags (stored as manual signals) | For each term, X search and Instagram search; duplicates removed; posts by suppressed authors neither stored nor passed to the later steps, so their text never reaches the AI provider; each new post matched against active keyword watchlists | `social_posts`, `signals`, `content_flags`, `alerts` | API Direct: one search term per call → public posts (post URL used as ID, text, author handle and display name, time, engagement counts, hashtags, mentions, language, raw record) | Each failed call is recorded and the step continues; a missing key fails the flow |
-| 4. `sentiment_analysis` (both) | Up to 500 posts of the session, grouped by signal, up to 50 per signal | Gemini in requests of 10 posts; per post: sentiment and confidence, aspects, emotion vector (anger, joy, sadness, surprise), content-flag probabilities (hate speech, harassment, incitement), a short reason; results paired with posts by post number; per-signal and session aggregates; flags at probability 0.5 or more become content flags | `signals` (sentiment, emotion, breakdowns, post count), `analysis_results` (sentiment), `content_flags`, `alerts` | Gemini: post number, platform and text (never the author handle) → JSON | A failed signal is recorded and skipped; the step continues |
-| 5. `narrative_analysis` (both) | Up to 20 article extracts (500 characters) and up to 50 posts | Gemini identifies dominant narratives, themes with prevalence and supporting evidence, entities with mention counts, and a summary | `analysis_results` (narrative) | Gemini: extracts, post platform and text → JSON | A failed result is stored with the error; the step continues |
-| 6. `enrichment` (both; optional) | Posts of the session | Runs only when `ENRICHMENT_ENABLED` is on and the flow allows it: profiles of up to 5 authors whose post engagement is at least 100; threads of up to 3 posts with at least 10 replies; influence score 0-1 | `enrichment_results` | Apify: author handle or post URL → profile or thread | Optional step: failures never fail the flow. Switched off platform-wide |
+| 1. `news_ingestion` (autonomous) | Configuration: categories (eight neutral values, CL-48), keywords, country `ng`, up to 50 articles | One call per category and per keyword; without either, the latest Nigerian news; duplicates removed by article ID | `news_articles` (new articles only) | BeeSoft Social API `POST /v1/news/latest` (country, category, limit) or `POST /v1/news/search` (search term, limit) → articles (title, description, content, source, URL, date, category, keywords, image URL). Stored raw data: the service name and the request ID only (CL-45) | Each failed call is recorded in the context and the step continues; a deployment without the service's address or client key fails the flow |
+| 2. `signal_discovery` (autonomous) | The first 20 articles: title, description, content (the description when an article has no full text, CL-49) | The AI proposes up to 20 keywords, 10 hashtags and topics with relevance; malformed terms are dropped; the top 10 keywords and top 10 hashtags become signals (source `ai_discovered`) | `analysis_results` (signal discovery, with the model alias and build that answered), `signals` | BeeSoft Social API `POST /v1/ai/generate` (task `discovery`): titles and content extracts of up to 500 characters, with the response schema → JSON | AI failure: up to 10 capitalised words from news titles become signals (source `news_extracted`); the failure is recorded |
+| 3. `social_listening` (both) | Discovered signals; configured keywords and hashtags (stored as manual signals) | For each term, X search and Instagram search; duplicates removed; posts by suppressed authors neither stored nor passed to the later steps, so their text never reaches the AI provider; each new post matched against active keyword watchlists | `social_posts`, `signals`, `content_flags`, `alerts` | BeeSoft Social API `POST /v1/social/search`: platform, one search term, sort order, one page → public posts (post URL used as ID, text, author handle and display name, time, engagement counts, hashtags, mentions, language). The service removes the social data provider's "@author on X" title from the text (CL-45). Stored raw data: the service name and the request ID only | Each failed call is recorded and the step continues; a deployment without the service's address or client key fails the flow |
+| 4. `sentiment_analysis` (both) | Up to 500 posts of the session, grouped by signal, up to 50 per signal | AI in requests of 10 posts; per post: sentiment and confidence, aspects, emotion vector (anger, joy, sadness, surprise), content-flag probabilities (hate speech, harassment, incitement), a short reason; results paired with posts by post number; per-signal and session aggregates; flags at probability 0.5 or more become content flags | `signals` (sentiment, emotion, breakdowns, post count), `analysis_results` (sentiment), `content_flags`, `alerts` | BeeSoft Social API `POST /v1/ai/generate` (task `sentiment`): post number, platform and text, never the author handle (a leading "@author on X" line in posts stored earlier is dropped first) → JSON | A failed signal is recorded and skipped; the step continues |
+| 5. `narrative_analysis` (both) | Up to 20 article extracts (500 characters) and up to 50 posts | The AI identifies dominant narratives, themes with prevalence and supporting evidence, entities with mention counts, and a summary | `analysis_results` (narrative) | BeeSoft Social API `POST /v1/ai/generate` (task `narrative`): extracts, post platform and text → JSON | A failed result is stored with the error; the step continues |
+| 6. `enrichment` (both; optional) | Posts of the session | Runs only when `ENRICHMENT_ENABLED` is on and the flow allows it: profiles of up to 5 authors whose post engagement is at least 100; threads of up to 3 posts with at least 10 replies; influence score 0-1 | `enrichment_results` | BeeSoft Social API `POST /v1/scraping/profile` or `/v1/scraping/thread`: author handle or post URL → profile or thread. The service refuses both for every client (HTTP 403 `capability_disabled`) | Optional step: failures never fail the flow. Switched off platform-wide |
+
+With the service unreachable, each call is retried twice (after 5 s, then 10 s) before it fails; the step then goes on as for any failed call (§7.2; verified locally on 2 December 2026: an autonomous run with the service stopped ended "completed" with no data).
 
 ## 6.5 DF4: alerting
 
-1. Social listening matches each new post against the active keyword watchlists (case-insensitive substrings and regular expressions). A match creates a content flag of source `keyword`.
+1. Social listening matches each new post against the active keyword watchlists (case-insensitive substrings and regular expressions; since CL-45 an entry written as "@handle" also matches the post's author). A match creates a content flag of source `keyword`.
 2. Sentiment analysis turns each AI flag probability of 0.5 or more into a content flag of source `ai` (hate speech, harassment or incitement).
 3. Each content flag gets a severity score from 0 to 100 (§11.5) and is attached to an alert bucket: one alert per signal, flag type and day (UTC). The alert's severity is the highest of its flags.
 4. When an alert is created or its severity band rises, and its score is 40 or more, the worker sends an email. It carries severity, flag type, date, number of flags, the signal keyword or session name and the alert ID. It never carries post text or the author.
@@ -306,9 +314,10 @@ Every night at 01:30 UTC, and at start-up when the newest dump is older than a d
 | Authenticator (TOTP) secrets | Fernet (AES-128-CBC with HMAC-SHA256), key `FIELD_ENCRYPTION_KEY` | Shown once to the user during enrolment |
 | Passwords; recovery codes | PBKDF2-SHA256 hashes; salted SHA-256 hashes | Over HTTPS only |
 | Backups | `age` (X25519) encryption to an offline key (production, from the first backup) | Copy to NITDA storage by NITDA's method |
-| Settings and secrets | `/opt/sentinel/state/sentinel.env`, root only (mode 0600) | Provider keys sent once over SSH |
+| Settings and secrets | `/opt/sentinel/state/sentinel.env`, root only (mode 0600) | The BeeSoft Social API client key and the email keys sent over SSH (first installation, or `deploy.sh --keys`) |
 | Browser and platform | Access token in the browser's storage | HTTPS (TLS at the edge, or at NITDA's load balancer in mode `off`), HSTS |
-| Platform and providers | Provider-side, per the providers' terms (§7) | HTTPS |
+| Platform and the BeeSoft Social API | Nothing stored by the service: no database, cache or payload logs; its logs hold metadata only (§7.2) | HTTPS to `social-api.beesoft.com.ng`; TLS ends in the front door on BeeSoft's server, which reaches the service over the host's Docker network |
+| The BeeSoft Social API and the providers behind it | Provider-side, per the providers' terms (C-08, P1 to P4) | HTTPS, from BeeSoft's server |
 
 \newpage
 
@@ -320,33 +329,58 @@ Every night at 01:30 UTC, and at start-up when the newest dump is older than a d
 
 | Service | Purpose | Protocol and interface | Authentication | Status |
 |:---------------|:------------------|:-----------------------------------------------------|:--------------------|:----------------|
-| NewsData.io | News ingestion | HTTPS REST through the `newsdataapi` client 0.1.29 (latest news, news search) | API key, which the client sends in the request URL | Implemented |
-| API Direct | X and Instagram post search | HTTPS `GET https://apidirect.io/v1/twitter/posts` and `/v1/instagram/posts` with httpx 0.28.1 | API key in the `X-API-Key` header | Implemented |
-| Google Gemini Developer API | Signal discovery, sentiment, emotion, flags, narratives | HTTPS through the `google-genai` client 1.56.0; JSON output constrained by a response schema | API key | Implemented; model set by `GEMINI_MODEL` (code default `gemini-3.5-flash-lite`), with optional per-task models (§11.4) |
-| Apify | Enrichment: profiles and threads | HTTPS through `apify-client` 2.3.0; runs of the actors `apidojo/twitter-user-scraper`, `apidojo/twitter-scraper`, `apify/instagram-profile-scraper`, `apify/instagram-post-scraper` | API token | Off (`ENRICHMENT_ENABLED`); §13 O-4 |
+| BeeSoft Social API (BeeSoft's service, release 1.0.0, contract v1) | News, X and Instagram post search, AI analysis (signal discovery, sentiment, emotion, flags, narratives); scraping for enrichment (refused) | HTTPS to `https://social-api.beesoft.com.ng` (setting `BEESOFT_SOCIAL_API_URL`; the production settings refuse an address that is not `https://`, except localhost or a Docker network alias); JSON bodies sent by `POST`, so search terms and text never appear in URLs or proxy logs; one error envelope with neutral codes; operations in the table below. The contract is the service's `docs/openapi.json` and its examples, which are copied into `integrations/tests/contract/`, where a test flags any drift | One client key per environment (`BEESOFT_SOCIAL_API_KEY`; clients `sentinel-staging` and `sentinel-production`), issued by BeeSoft and sent as `Authorization: Bearer`; every request also carries a new `X-Request-ID`, which the service echoes and logs | Implemented and verified locally; not yet deployed (§1) |
 | Resend | Alert email | HTTPS API through `django-anymail` 13.0 | API key | Implemented; production needs NITDA's account and a verified sending domain |
 | Let's Encrypt | Edge certificate (TLS mode `auto`) | ACME, managed by Caddy; validation on ports 80 and 443 | ACME account managed by Caddy | Production option |
 | NITDA load balancer | TLS termination in TLS mode `off` | HTTP to the edge with `X-Forwarded-Proto: https` | Network trust (private address ranges) | Production option; needs `SENTINEL_NUM_PROXIES` = 3 (§13 O-5, closed) |
+
+**Operations of the BeeSoft Social API as Sentinel uses them.** Sentinel's timeout for each call is the service's own time budget plus 30 seconds, so the service always answers first, with its own error if need be. The containers use the code's values (the deploy kit passes no timeout setting), which change only together with the service's contract.
+
+| Operation | Called by | What Sentinel sends | What comes back | Timeout (service's budget) |
+|:----------------------------|:----------------------------|:--------------------------------------------|:------------------------------------|:---------------|
+| `POST /v1/news/latest` | `NewsService.fetch_latest` (news ingestion: per category, or the latest news) | `country` (lower-case ISO code; empty means `ng`), `category` (one of the eight neutral values, CL-48), `keywords` (at most 10), `limit` (1 to 100) | Articles, their count, whether the list was cut, the retrieval time | 75 s (45 s) |
+| `POST /v1/news/search` | `NewsService.fetch_by_query` (news ingestion: per news keyword) | `query` (1 to 512 characters), `limit`; `country` and `category` only when given (the flow sends no country, so the search covers every country, as before); no date range | As above | 75 s (45 s) |
+| `POST /v1/social/search` | `SocialService.search_twitter`, `search_instagram` (social listening) | `platform` (`twitter` or `instagram`), `query` (1 to 256 characters), `sort` (ignored for Instagram), `pages` (1 to 10; the flow asks for 1) | Public posts, their count, the retrieval time | 75 s (35 s) |
+| `POST /v1/ai/generate` | `AIAnalysisService` (signal discovery, sentiment, narrative; the evaluation harness) | `task` (`discovery`, `sentiment` or `narrative`), `prompt`, `response_schema` (Sentinel's JSON schema), and `model` (an alias) only when one is chosen (§11.4) | The JSON answer, `model{alias, build}`, token and timing counts | 330 s (300 s) |
+| `GET /v1/status` | The system status (`/api/v1/system/status/`) and the services' health check | Nothing | The service's version, the client ID and, per capability, whether it is configured and enabled for this client, and its state (`ok`, `degraded`, `unconfigured`, `disabled`, `unknown`) | 5 s, one attempt |
+| `GET /v1/ai/models` | Not called by Sentinel's code (the contract test reads its example) | Nothing | The aliases offered to the client and its defaults per task | — |
+| `POST /v1/scraping/profile`, `POST /v1/scraping/thread` | `ScrapingService` (enrichment step, "Enrich Signal"), only while `ENRICHMENT_ENABLED` is on | `platform` and `username`; or `platform`, `post_url` and `max_replies` | Refused for every client: HTTP 403 `capability_disabled` (§2.4) | 210 s (180 s) |
+
+The service rejects unknown request fields, so Sentinel leaves out every field it has no value for, and refuses to send a request the service would reject (an empty query, a date range, an unknown category, a country that is not a two-letter code). The service's other paths (`GET /healthz`, a public liveness check) are not called by Sentinel.
 
 ## 7.2 External services: data and failure handling
 
 | Service | Data sent | Data received | Failure handling and limits |
 |:---------------|:------------------------------------|:------------------------------------|:-------------------------------------------------|
-| NewsData.io | Category or search term, country `ng`, page size (up to 10) | Articles and their fields; raw record kept | Client errors become integration errors; each failed call is recorded in the flow context and the step continues; a missing key fails the flow. In production its client's log is silenced because its messages carry the request URL with the key. The free plan is labelled for testing and personal projects; production needs a paid plan (A-06). Its terms require attribution: the console's dashboard news card shows "Powered by NewsData.io API"; PDF reports that list news articles do not yet (A-05 F-07, open) |
-| API Direct | One search term per call; one page; sort order (X) | Public posts with author handle and display name, engagement counts, hashtags, mentions | HTTP 429 raises a rate-limit error (no automatic retry); other HTTP errors raise an API error; 30 s timeout; each failure recorded, step continues. Provider limits: 5,000 requests per hour per address and 10 concurrent requests per endpoint |
-| Google Gemini | Prompts with article titles and extracts (up to 500 characters each); post number, platform and text; never author handles | JSON matching the schema | 120 s timeout per request; up to 3 retries with exponential back-off (2, 4, 8 s) on HTTP 429 or `RESOURCE_EXHAUSTED`; other errors raise; each step has its own fallback (§6.4). Paid tier: prompts and responses are not used to improve Google's products; kept 55 days for abuse monitoring. No data-residency commitment (B-02) |
-| Apify | Author handle or post URL | Profile (counts, verification, bio, location, website) or thread (replies and their authors) | Per-item failures logged; the flow step is optional. Processing primarily in the EU and the US |
+| BeeSoft Social API | Search terms and country; article titles and extracts (up to 500 characters each); post number, platform and text, never the author's handle or Sentinel's IDs; Sentinel's response schemas; the model alias when one is chosen | Articles; public posts with author handle and display name, engagement counts, hashtags, mentions, language; JSON results with the alias and build that answered. Sentinel stores, as each article's and post's raw data, only the service name and the request ID (CL-45) | Errors are mapped as in the table below; each failed call is recorded in the flow context and the step continues (§6.4); without the address or the client key, the steps that need the service fail. Limits are set per client key in the service: a rate limit per capability and daily quotas of requests and AI prompt characters (HTTP 429 when reached; C-08). The service stores nothing (no database, cache or payload logs; responses carry `Cache-Control: no-store`) and logs metadata only (time, request ID, client ID, method, path, status, durations, capability, upstream status, item counts, error code), rotated at 20 MB × 5 files. BeeSoft holds the news licence and is responsible for the attribution its plan requires: the console's dashboard shows "News: BeeSoft Social API" (CL-47; BeeSoft to confirm that its plan permits this wording) |
 | Resend | Recipient addresses (watchlist list, or `ALERT_NOTIFICATION_EMAILS`); subject and body with alert metadata only | Acceptance of the message | A failed send is recorded as a failed task and not retried; the alert is not marked as emailed, so the next band rise sends again. Account data stored in the US. API limit: 10 requests per second per team |
 
-The system status endpoint (`/api/v1/system/status/`, Administrators) reports each provider as configured or not configured (key present). It makes no call to the provider.
+**Error mapping and retries** (`integrations/client.py`, `integrations/exceptions.py`). Sentinel maps the error envelope's `code` first, then the HTTP status:
 
-**Model lifecycle.** Google shuts down `gemini-2.5-flash` on 1 December 2026 and then routes its requests to `gemini-3.5-flash-lite`, at the same price ($0.30 input, $2.50 output per million tokens). On 22 November 2026, after evaluating the candidate models with the platform's evaluation harness (B-05; results in `compliance/evidence/ai-eval/`), BeeSoft changed the code default to `gemini-3.5-flash-lite`, so the change is made deliberately rather than by Google's routing. Staging used `gemini-2.5-flash` until then. The model is a setting (`GEMINI_MODEL`, and optionally one model per task); a later change of model is a configuration change, evaluated first and notified to NITDA before it is made (§13 O-3; D-07 runbook R-09).
+| The BeeSoft Social API answers | Sentinel raises | Retried by Sentinel |
+|:-----------------------------------------------------------|:-------------------------------|:--------------------|
+| Nothing: the connection fails or is not made within 5 s | `ServiceUnavailableError` | Yes: after 5 s, then 10 s (three attempts in all) |
+| HTTP 502, 503 or 504 without the service's error envelope (the front door's answer while the service is down or restarting) | `ServiceUnavailableError` (504: `ServiceTimeoutError`) | Yes: after 5 s, then 10 s |
+| No answer within the timeout (75, 330 or 210 s) | `ServiceTimeoutError` | No |
+| 401 `unauthorized`; 403 `forbidden` (client key or address refused) | `ServiceAuthError` | No |
+| 403 `capability_disabled` (capability not granted to the client key, or switched off) | `CapabilityDisabledError` | No |
+| 429 `rate_limited` (the client's rate limit or daily quota) or `upstream_rate_limited` | `RateLimitError`, with the seconds to wait from `Retry-After` | No |
+| 400, 413, 422 `invalid_request` (for example reason `unknown_model`) or `payload_too_large`; 404 `not_found`; 500 `internal_error`; 502 `upstream_error` | `APIResponseError` | No |
+| 503 `upstream_unavailable` | `ServiceUnavailableError` | No |
+| 504 `upstream_timeout` (the service's time budget was exceeded) | `ServiceTimeoutError` | No |
+| Address or client key not set, or the address is not an HTTP(S) URL | `ServiceConfigurationError` (no call is made) | — |
 
-**Platform terms.** Collection through a third-party data API does not remove the platforms' own terms. X makes content available to a government end user only on an Enterprise plan and prohibits surveillance and monitoring uses without its written approval; Meta prohibits automated collection and surveillance uses. Written platform confirmations are checklist item B-04.
+An answer that carries the service's envelope is never retried by Sentinel: the service handles any retry towards a provider within its own time budget. All these errors derive from `IntegrationError`. Their message is Sentinel's own fixed wording: it names the BeeSoft Social API, the capability, the contract's error code and reason, the HTTP status and the request ID, which BeeSoft can trace in the service's log; it never names a provider and never repeats the service's own text, which goes only to the error's detail and Sentinel's log. The client never logs request or response bodies, search terms or the client key.
+
+The system status endpoint (`/api/v1/system/status/`, Administrators) reports the service as one entry, `beesoft_social_api`, from one request to its `GET /v1/status` (which calls no provider): `unconfigured` (address or client key not set), `unhealthy` (client key or address refused), `unavailable` (not reachable, or no proper answer), `healthy` (every capability enabled for this deployment is working, or not yet used since the service started) or `degraded` (an enabled capability failing). Its message lists the state of each capability and the service's version. Flow errors and the system status never name a provider.
+
+**Model lifecycle.** Sentinel names an AI model only by the BeeSoft Social API's model alias (§11.4). Aliases are immutable: an alias never points to another model, and a new model gets a new alias; B-05 and C-08 name the model behind each alias. Each answer also returns a build fingerprint, which changes when the provider serves another version under the same alias. On 22 November 2026, ahead of the AI provider's shutdown (on 1 December 2026) of the model then in use, BeeSoft changed the default model after evaluating the candidates with the platform's evaluation harness (B-05; results in `compliance/evidence/ai-eval/`; C-02 CL-09). That model is the one behind `bsa-ai-1`, the default for every client of the service; staging used the earlier model until 22 November 2026. A change of alias, in Sentinel's settings or of a client's default in the service, is a model change: evaluated first (`evaluate_ai --model`), notified to NITDA before it is made (C-08 §6.1) and logged (C-02) (§13 O-3; D-07 runbook R-09).
+
+**Platform terms.** Collection through a third-party data API, now behind the BeeSoft Social API (the social data provider, C-08 P2), does not remove the platforms' own terms. X makes content available to a government end user only on an Enterprise plan and prohibits surveillance and monitoring uses without its written approval; Meta prohibits automated collection and surveillance uses. Written platform confirmations are checklist item B-04.
 
 ## 7.3 Provider abstraction
 
-Each capability has an interface in `integrations/base/`, and the active provider per capability is chosen in `settings.PROVIDER_CONFIG`: `news` = `newsdata`, `social` = `apidirect`, `ai` = `gemini`, `scraping` = `apify`. Flow steps ask the registry for "the news provider" or "the AI provider" and receive normalised data classes. A provider can therefore be replaced (for example, an official platform API as the B-04 fallback) without changing the flow steps (§11.3).
+Each capability keeps its interface in `integrations/base/` (news, social listening, AI analysis, scraping). Flow steps ask `ProviderRegistry` for "the news provider" or "the AI provider" and receive normalised data classes, as before. Since CL-42 every interface is implemented by a service over the one client of the BeeSoft Social API (`integrations/services/`, `integrations/ai/analysis.py`), so there is no provider to choose in Sentinel: the provider setting and the provider SDKs were removed. Which provider serves a capability is decided inside the BeeSoft Social API by BeeSoft, with advance notice to NITDA (C-08 §6.1). A replacement there (for example, an official platform API as the B-04 fallback) needs no change to Sentinel's flow steps while the service's contract holds (§11.3).
 
 \newpage
 
@@ -357,6 +391,8 @@ Each capability has an interface in `integrations/base/`, and the active provide
 ![Figure 6. Production deployment on NITDA's VM](deployment-production.png){width=100%}
 
 Production is one Linux VM in NITDA's infrastructure in Nigeria (B-02), running Docker Engine with the Compose v2 plugin. The deploy kit runs `compose.yaml` and `compose.standalone.yaml` together (`SENTINEL_FRONT_DOOR=standalone`). The `edge` service publishes ports 80 and 443 and forwards to the gateway. Nothing else on the host is changed.
+
+Production reaches news, social data and AI only through the BeeSoft Social API, at `https://social-api.beesoft.com.ng` (outbound HTTPS from the VM; the outbound rule is ITD's decision), with its own client key (`sentinel-production`, issued by BeeSoft at the production gate). The service runs on BeeSoft's server at Hetzner, Helsinki, so production requests and their answers pass through Finland in transit; the service stores nothing (§6.9; transfer basis and residency: B-02, D-06). Alert emails go from the VM to Resend on NITDA's own account.
 
 The TLS mode is chosen by NITDA (`SENTINEL_TLS`):
 
@@ -387,11 +423,13 @@ Status: `deploy/environments/production.env` holds placeholders until NITDA ITD 
 
 ## 8.2 Staging: BeeSoft's shared server
 
-![Figure 7. Staging deployment on BeeSoft's server](deployment-staging.png){width=100%}
+![Figure 7. Staging deployment on BeeSoft's server, with the BeeSoft Social API (to be deployed)](deployment-staging.png){width=100%}
 
-Staging runs on BeeSoft's infrastructure: a Hetzner Cloud server in Helsinki, Finland (location hel1), Ubuntu 26.04 LTS, 2 vCPU, about 4 GB RAM and a 75 GB disk, shared with BeeSoft's EFMS UAT stack. Its address is https://sentinel.beesoft.com.ng. It is for development testing and demonstration only. It is not for operational use and holds no NITDA live data. It uses BeeSoft's provider accounts.
+Staging runs on BeeSoft's infrastructure: a Hetzner Cloud server in Helsinki, Finland (location hel1), Ubuntu 26.04 LTS, 2 vCPU, about 4 GB RAM and a 75 GB disk, shared with BeeSoft's EFMS UAT stack. Its address is https://sentinel.beesoft.com.ng. It is for development testing and demonstration only. It is not for operational use and holds no NITDA live data. Staging still runs the earlier release, which calls the providers directly on BeeSoft's accounts (C-08, P1 to P4). From the integration release (not yet deployed; §1), staging reaches them only through the BeeSoft Social API, with the `sentinel-staging` client key.
 
 The server's only front door on ports 80 and 443 is the EFMS stack's Caddy, which holds the Let's Encrypt certificates. Sentinel is served through it by a small hook in two EFMS files: the Caddyfile imports `/etc/caddy/sites.d/*.caddy`, and EFMS's Caddy mounts `/opt/edge/sites.d` and joins the `edge` network. Sentinel's site file sends `sentinel.beesoft.com.ng` to `sentinel-gateway:8080`. Every deploy validates the complete new configuration in throwaway containers before it touches EFMS, and puts everything back if EFMS's own site stops answering.
+
+**The BeeSoft Social API on the same server** (to be deployed; C-02 CL-43; Figure 7). The service is to run as one instance in its own Docker Compose project, `beesoft-social`, installed with its own kit, on the `edge` network as `beesoft-social-api:8080` (no published port). It serves staging and NITDA production, each with its own client key, capabilities, rate limits and daily quotas, and stores nothing. Its site file (`social-api.beesoft.com.ng` to `beesoft-social-api:8080`) reaches the shared front door through Sentinel's kit: the service's kit hands it over in `/opt/edge/sites.pending/`, and Sentinel's deploy accepts it only if it holds exactly one site block for an allow-listed host bound to one upstream; anything else is refused into `/opt/edge/rejected/`. Staging's api and worker call the service at its public HTTPS address; if the server's containers cannot reach that address through the host's own public address, a staging-only fallback (`SENTINEL_BEESOFT_SOCIAL_API_INTERNAL`) lets them call it by its alias over the `edge` network, in plain HTTP that never leaves the host. Production always uses the public HTTPS address. TLS ends in the front door on this server, so BeeSoft staff with root access to it can technically see data in transit, staging's and production's (D-06).
 
 ## 8.3 Staging and production compared
 
@@ -401,7 +439,8 @@ The server's only front door on ports 80 and 443 is the EFMS stack's Caddy, whic
 | Purpose | Development testing, demonstration | Operational use, after clearance and the Go-Live Gate |
 | Data | Test data only | NITDA's live data |
 | Front door | EFMS's Caddy (shared), Let's Encrypt | Sentinel's `edge`; TLS mode chosen by NITDA |
-| Provider accounts and keys | BeeSoft's | NITDA's own |
+| News, social data and AI | From the integration release: the BeeSoft Social API, client key `sentinel-staging` (until then the earlier release calls the providers directly, on BeeSoft's accounts) | The BeeSoft Social API, client key `sentinel-production` (issued at the production gate); the providers behind it on BeeSoft's accounts (C-02 CL-44); NITDA holds no provider account |
+| Email account | BeeSoft's | NITDA's own |
 | Container sizes | Defaults (shared server) | Raised for a dedicated VM |
 | Backup encryption | Optional | Required, from the first backup (`SENTINEL_BACKUP_AGE_RECIPIENT` in `production.env`) |
 | Deploy command | `bash deploy/deploy.sh staging` | `bash deploy/deploy.sh production` |
@@ -412,8 +451,8 @@ The server's only front door on ports 80 and 443 is the EFMS stack's Caddy, whic
 The deployment manual is in D-07. In short:
 
 1. `deploy/make_bundle.sh`, on the deployer's workstation (macOS or Linux; it works with the `tar` of either), packs both repositories into one archive. It includes committed files and changes that git does not ignore; never `.env` files, databases, `node_modules` or build output. The file `BUNDLE` records both commits; a version ending in `-dirty` contains uncommitted changes. The script refuses a bundle that would carry secrets or local data.
-2. `deploy/deploy.sh <environment>` uploads the bundle over SSH. The first time, or with `--keys`, it also sends the named provider and email keys into a root-only file. The first time it also passes the front door, the TLS mode and the backup public key to `setup.sh`, so that the first backup is already encrypted. It starts the server-side step detached from the connection and streams its log.
-3. On the server, `setup.sh` (first time) or `update.sh` (every later time), one at a time under a lock: unpack (the replaced code is kept in `previous/`) → merge settings, generating missing secrets once → build the images one by one while the running version keeps serving → run `migrate`; **if it fails, the run stops and the running version is untouched** → restart every service on the new images → wait until each is healthy → write the release's SBOMs → check the administrator account → (staging) check the front-door hook → wait until `/login` and `/health/` answer over HTTPS.
+2. `deploy/deploy.sh <environment>` uploads the bundle over SSH. The first time, or with `--keys`, it also sends the BeeSoft Social API client key, any model alias pins (`SENTINEL_AI_*`) and the email keys from the environment's keys file into a root-only file. The keys file is authoritative for these names: one it lacks is removed from the server's settings, and `--keys` refuses a keys file without the client key unless its removal is meant. The first time it also passes the front door, the TLS mode and the backup public key to `setup.sh`, so that the first backup is already encrypted. It starts the server-side step detached from the connection and streams its log.
+3. On the server, `setup.sh` (first time) or `update.sh` (every later time), one at a time under a lock: unpack (the replaced code is kept in `previous/`) → merge settings, generating missing secrets once → build the images one by one while the running version keeps serving → run `migrate`; **if it fails, the run stops and the running version is untouched** → restart every service on the new images → wait until each is healthy → write the release's SBOMs → check the administrator account → (staging) check the front-door hook and apply vetted site files handed over by other BeeSoft services → wait until `/login` and `/health/` answer over HTTPS → (update) remove from the settings file the provider settings no release reads any more → warn if the client key or the email key is missing (CL-50).
 4. The SBOMs are copied back to the workstation, into `compliance/evidence/releases/<version>/sbom/` (C-04).
 
 Rollback re-runs `update.sh` with one of the last three bundles. Migrations are not reversed.
@@ -422,7 +461,7 @@ Rollback re-runs `update.sh` with one of the last three bundles. Migrations are 
 
 # 9. Technology stack and ATSC mapping
 
-The approved technology standards catalogue (ATSC) is not public, and ITD has not yet shared it with BeeSoft. Each component is therefore declared below with its version, its licence and its category. The column "ATSC mapping" gives the category; the ATSC entry is added once ITD shares the catalogue. Versions are those pinned in the repositories on 22 November 2026: `requirements.txt` and the frozen lock `constraints.txt` (Python), `package-lock.json` (console) and the Dockerfiles. Base-image tags such as `python:3.13-slim-bookworm` move to the latest patch release when an image is rebuilt; the exact version of every package in every image of a release is in that release's SBOM (C-04).
+The approved technology standards catalogue (ATSC) is not public, and ITD has not yet shared it with BeeSoft. Each component is therefore declared below with its version, its licence and its category. The column "ATSC mapping" gives the category; the ATSC entry is added once ITD shares the catalogue. Versions are those pinned in the repositories on 2 December 2026: `requirements.txt` and the frozen lock `constraints.txt` (Python; refrozen from the api image that day), `package-lock.json` (console) and the Dockerfiles. Base-image tags such as `python:3.13-slim-bookworm` move to the latest patch release when an image is rebuilt; the exact version of every package in every image of a release is in that release's SBOM (C-04).
 
 ## 9.1 Runtime platform and infrastructure
 
@@ -453,18 +492,15 @@ The approved technology standards catalogue (ATSC) is not public, and ITD has no
 | django-q2 | 1.9.0 | MIT | Task queue and scheduler | Job scheduling and queuing: pending |
 | django-anymail | 13.0 | BSD-3-Clause | Email through Resend | Messaging integration: pending |
 | psycopg (binary) | 3.3.2 | LGPL-3.0 | PostgreSQL driver | Database driver: pending |
-| newsdataapi | 0.1.29 | MIT | NewsData.io client | Integration client: pending |
-| httpx | 0.28.1 | BSD-3-Clause | HTTP client (API Direct) | Integration client: pending |
-| google-genai | 1.56.0 | Apache-2.0 | Gemini client | AI service client: pending |
+| httpx | 0.28.1 | BSD-3-Clause | HTTP client of the BeeSoft Social API (`integrations/client.py`) | Integration client: pending |
 | pydantic | 2.12.5 | MIT | Schemas for structured AI output | Data validation library: pending |
-| apify-client | 2.3.0 | Apache-2.0 | Apify client | Integration client: pending |
 | reportlab | 4.4.3 | BSD-style (ReportLab open-source licence) | PDF reports | Document generation: pending |
 | psutil | 7.2.1 | BSD-3-Clause | Host metrics | Monitoring library: pending |
 | pyotp | 2.12.1 | MIT | TOTP (two-step sign-in) | Identity and authentication library: pending |
 | segno | 1.6.6 | BSD-3-Clause | QR codes for enrolment | Utility library: pending |
 | cryptography | 50.0.2 | Apache-2.0 or BSD-3-Clause | Fernet field encryption | Cryptographic library: pending |
 
-The lock `constraints.txt` pins 52 packages in total (these and their transitive dependencies, for example asgiref, sqlparse, PyJWT, requests and urllib3). The image installs exactly these versions.
+The lock `constraints.txt` pins 38 packages in total (these and their transitive dependencies, for example asgiref, sqlparse, PyJWT, requests and urllib3). The image installs exactly these versions. The three provider client libraries of the direct integration and their dependencies (14 pins) were removed on 2 December 2026 with the move to the BeeSoft Social API (C-02 CL-42, CL-50); the lock pinned 52 packages before.
 
 ## 9.3 Web console libraries (`package-lock.json`)
 
@@ -493,10 +529,7 @@ The console's lock lists 645 packages in total. The full list, with licences, is
 
 | Service | Version or plan | Role | ATSC mapping |
 |:----------------------|:------------------------------------|:-----------------------------------|:-----------------------------|
-| Google Gemini Developer API | Model `gemini-3.5-flash-lite` (code default since 22 November 2026; `gemini-2.5-flash` before, shut down on 1 December 2026); paid tier | AI analysis | AI service (SaaS): pending; residency: B-02 |
-| NewsData.io API | Plan chosen by NITDA | News ingestion | Data service (SaaS): pending |
-| API Direct | Pay per request | Social data (X, Instagram) | Data service (SaaS): pending; platform terms: B-04 |
-| Apify | Only if the DPIA approves enrichment | Enrichment scraping | Data service (SaaS): pending |
+| BeeSoft Social API | Release 1.0.0 (contract v1), operated by BeeSoft; client keys per environment; AI model alias `bsa-ai-1` by default (B-05 names the model) | News, social data (X, Instagram), AI analysis; enrichment refused | Integration service (BeeSoft-operated): pending; providers behind it: C-08 P1 to P4; residency and transit: B-02; platform terms: B-04 |
 | Resend | Plan chosen by NITDA | Alert email | Messaging service (SaaS): pending |
 | Let's Encrypt | ACME | Certificates (TLS mode `auto`) | Certificate authority: pending |
 
@@ -521,7 +554,7 @@ The console's lock lists 645 packages in total. The full list, with licences, is
 
 ## 10.1 The specification file
 
-The API is specified in OpenAPI 3.1.0 in `docs/openapi.yaml` (version 1.0.0 of the specification, 94 paths, 17 tags; updated on 22 November 2026 to describe every implemented route). Its servers are NITDA's production (the host name is a variable, assigned by NITDA ITD), BeeSoft's staging and the development server; it states the rate limits of §10.2. The file is delivered with this document, and an identical copy is kept in the console's repository for its developers. The DAST scan of C-03 uses the same file to drive an authenticated scan of every operation.
+The API is specified in OpenAPI 3.1.0 in `docs/openapi.yaml` (version 1.0.0 of the specification, 94 paths, 17 tags; updated on 22 November 2026 to describe every implemented route, and on 2 December 2026 for the eight neutral news categories and the `beesoft_social_api` entry of the system status). Its servers are NITDA's production (the host name is a variable, assigned by NITDA ITD), BeeSoft's staging and the development server; it states the rate limits of §10.2. The file is delivered with this document, and an identical copy is kept in the console's repository for its developers. The DAST scan of C-03 uses the same file to drive an authenticated scan of every operation.
 
 ## 10.2 Conventions
 
@@ -584,10 +617,10 @@ Most domain tables inherit `BaseModel`: a UUID primary key and indexed `created_
 | `listening_sessions` | name, description, flow type, status, configuration, start and end times, error | created by a user; 1:1 flow execution | Indirect | `DATA_RETENTION_DAYS` |
 | `flow_executions` | flow type, status, current step, completed steps with times, progress, configuration, Django-Q2 task ID, error and error step | 1:1 session; optional schedule; initiated by a user | Indirect | With its session |
 | `flow_schedules` | name, flow type, configuration, frequency, time of day (UTC), weekday or day of month, active flag, overlap policy, paired Django-Q2 schedule ID, last and next run | 1:N executions | No | Until deleted |
-| `news_articles` | article ID (unique), title, description, content, source, URL, publication time, category, keywords, image URL, raw record | N:1 session | Rarely (public figures) | With its session |
-| `social_posts` | post ID (unique per platform and session), platform, text, author ID, handle and display name, time, URL, engagement, hashtags, mentions, raw record (with API Direct the post ID is the post URL, the author ID is empty and, for X, the display name repeats the handle) | N:1 session; optional N:1 signal | **Yes** (handles, display names; text may reveal sensitive data) | With its session; erasure on request |
+| `news_articles` | article ID (unique), title, description, content (empty when the source gives no full text), source, URL, publication time, category (one of the eight neutral values for new articles, CL-48; flow configurations and schedules holding older values are mapped to them when a flow runs), keywords, image URL, raw data (since CL-45 only the service name and the request ID; articles stored earlier keep the provider's record, §13 O-12) | N:1 session | Rarely (public figures) | With its session |
+| `social_posts` | post ID (unique per platform and session), platform, text, author ID, handle and display name, time, URL, engagement, hashtags, mentions, raw data (since CL-45 only the service name and the request ID; posts stored earlier keep the provider's full record, which can include the author's follower count and an Instagram location tag, and their text still begins with the "@author on X" line, §13 O-12). With the social data provider (C-08 P2) the post ID is the post URL, the author ID is empty when the provider gives none and, for X, the display name repeats the handle | N:1 session; optional N:1 signal | **Yes** (handles, display names; text may reveal sensitive data) | With its session; erasure on request |
 | `signals` | keyword, hashtag, source, status, relevance, sentiment and confidence and breakdown, dominant emotion and breakdown, post count, metadata | N:1 session; 1:N posts | Indirect (aggregates; example extracts, §13 O-6) | With its session |
-| `analysis_results` | type (signal discovery, sentiment, narrative), sentiment and emotion aggregates, narratives, themes, entities, discovered keywords, hashtags and topics, summary, raw result (with the provider and model that produced it) | N:1 session | Derived | With its session |
+| `analysis_results` | type (signal discovery, sentiment, narrative), sentiment and emotion aggregates, narratives, themes, entities, discovered keywords, hashtags and topics, summary, raw result (with the service, task, model alias and build that produced it, CL-46; §11.4) | N:1 session | Derived | With its session |
 | `enrichment_results` | type (profile, thread), platform, target (handle or URL), profile or thread data, counts, verification, influence score, raw result | N:1 session; optional N:1 post | **Yes** (profiling) | With its session; feature off |
 | `keyword_watchlists` | name, keywords, regular expressions, flag type, base severity, active flag, notification emails | 1:N flags | Staff emails | Until deleted |
 | `content_flags` | flag type, source (AI or keyword), confidence, severity, matched terms, metadata (AI reason) | N:1 post; optional N:1 watchlist; N:M alerts | Linked to a post | With its post |
@@ -627,34 +660,38 @@ A step that is running when its flow is terminated finishes its current work; th
 
 To add a step: write a module in `flows/tasks/` with `execute_step(context) -> context`, and add a `FlowStep` to the relevant flow's `_setup_steps()`. A new step that calls a new external service is a change to integrations and is notified to NITDA before it is implemented (C-02).
 
-## 11.3 Provider registry
+## 11.3 Integration client and services
 
-- **Interfaces** (`integrations/base/`): `NewsProviderInterface` (`fetch_latest`, `fetch_by_query`), `SocialListeningProviderInterface` (`search_twitter`, `search_instagram`), `AIAnalysisProviderInterface` (`discover_signals`, `analyze_sentiment`, `analyze_narrative`) and `ScrapingProviderInterface` (`scrape_profile`, `scrape_thread`). All inherit `BaseProvider`: a `ProviderConfig` (API key, optional base URL, timeout 30 s, retries 3, extra options), `_validate_config()`, `health_check()` and `from_settings()`, which reads the provider's key from the settings and refuses to build the provider without it.
-- **Normalised data classes**: `NewsArticleData`; `SocialPostData` with `EngagementMetrics`; `SignalDiscoveryResult` with topics; `SentimentResult` with aspects, emotions, flags and `post_index`; `NarrativeResult` with themes and entities; `ScrapedProfileData`; `ScrapedThreadData` with replies.
-- **Registry** (`integrations/registry.py`): `ProviderRegistry` is a single shared object. `IntegrationsConfig.ready()` registers the providers at start-up (`newsdata`, `apidirect`, `gemini`, `apify`). `get_news_provider()`, `get_social_provider()`, `get_ai_provider()` and `get_scraping_provider()` resolve the name from `PROVIDER_CONFIG`, build the provider once per process and cache it. An unknown name raises `ProviderNotFoundError`.
-- **Errors** (`integrations/exceptions.py`): `IntegrationError`, `ProviderConfigurationError`, `ProviderNotFoundError`, `RateLimitError`, `APIResponseError`.
+- **Client** (`integrations/client.py`): `SocialApiClient`, built on httpx, one per process (`get_client()`, rebuilt when the settings change). It reads `BEESOFT_SOCIAL_API_URL` and `BEESOFT_SOCIAL_API_KEY` and raises `ServiceConfigurationError` when either is missing. Every call sends the client key as `Authorization: Bearer`, a new `X-Request-ID` and `User-Agent: project-sentinel/<version>`; `POST` bodies are JSON without empty fields. Timeouts: 75 s for news and social search (`BEESOFT_SOCIAL_API_TIMEOUT`), 330 s for AI, 210 s for scraping, 5 s for the status request; 5 s to connect. Retries, error mapping and logging: §7.2.
+- **Interfaces** (`integrations/base/`): `NewsProviderInterface` (`fetch_latest`, `fetch_by_query`), `SocialListeningProviderInterface` (`search_twitter`, `search_instagram`), `AIAnalysisProviderInterface` (`discover_signals`, `analyze_sentiment`, `analyze_narrative`) and `ScrapingProviderInterface` (`scrape_profile`, `scrape_thread`). All inherit `BaseProvider`, which binds a service to the client; its `health_check()` asks the service's `GET /v1/status` whether the capability is enabled for this deployment and working.
+- **Services** (since CL-42): `NewsService`, `SocialService` and `ScrapingService` (`integrations/services/`) and `AIAnalysisService` (`integrations/ai/analysis.py`) implement the interfaces over the client (operations in §7.1). `NewsService` holds the eight neutral news categories, the map from older stored values (for example `business` to `economy`) and the country rule (lower case; empty means `ng`). Each article and post keeps as raw data only the service name and the request ID.
+- **Normalised data classes**: `NewsArticleData`; `SocialPostData` with `EngagementMetrics`; `SignalDiscoveryResult` with topics; `SentimentResult` with aspects, emotions, flags and `post_index`; `NarrativeResult` with themes and entities; `ScrapedProfileData`; `ScrapedThreadData` with replies. They are unchanged by the move to the BeeSoft Social API, so the flow steps are too.
+- **Registry** (`integrations/registry.py`): `ProviderRegistry().get_news_provider()`, `get_social_provider()`, `get_ai_provider()` and `get_scraping_provider()` each return a new service bound to the process's client (a new AI service per step, because it records which model answered). They raise `ServiceConfigurationError` when the service is not configured.
+- **Errors** (`integrations/exceptions.py`): `SocialApiError` (a subclass of `IntegrationError`) and its subclasses `ServiceConfigurationError`, `ServiceAuthError`, `CapabilityDisabledError`, `RateLimitError`, `APIResponseError`, `ServiceUnavailableError` and `ServiceTimeoutError` (§7.2).
+- **Contract tests** (`integrations/tests/`): the service's published request and response examples are copied into `integrations/tests/contract/`; tests parse every example with the services and check that Sentinel sends only the fields the examples use (the service rejects any other). No test can reach a real service: `manage.py test` forces the address and key empty, and tests answer through a stub transport (`integrations/testing.py`).
 
-To add or replace a provider: implement the interface; register it in `integrations/apps.py`; select it in `PROVIDER_CONFIG`; add its key to the settings, to the containers' environment in `deploy/compose.yaml` and to the key list of `deploy/deploy.sh`; disclose the provider (C-08) and notify the change (C-02).
+To add or change a capability: change the BeeSoft Social API's contract first (its `docs/openapi.json` and examples, in its own repository), copy the examples into `integrations/tests/contract/`, then adapt the client and the services here. Sentinel never calls a provider directly and installs no provider SDK. A change of the provider behind a capability, or of where the service runs, is made in the service by BeeSoft, disclosed in C-08 and notified in advance (C-08 §6.1; C-02).
 
 ## 11.4 AI processing
 
 Governance, model documentation and evaluation are in B-05. The design points are:
 
-- **Prompts** are in `integrations/ai/prompts.py`, versioned in git. The sentiment prompt carries a neutrality instruction, added on 22 November 2026 after the first fairness evaluation.
-- **Structured output**: each request sets a JSON response schema (pydantic models in `integrations/ai/schemas.py`) with value ranges of 0 to 1.
+- **Prompts** are in `integrations/ai/prompts.py`, versioned in git and unchanged byte for byte by the move to the BeeSoft Social API. The sentiment prompt carries a neutrality instruction, added on 22 November 2026 after the first fairness evaluation.
+- **Structured output**: each request to the BeeSoft Social API (`POST /v1/ai/generate`) carries the task, the prompt and a JSON response schema (pydantic models in `integrations/ai/schemas.py`, with value ranges of 0 to 1). The service passes the prompt through unchanged, runs it on the model named by the alias, and returns the answer with the alias and build that produced it. The prompts, the schemas and the clean-up of the answers stay in Sentinel; the service only runs the model.
 - **Sentiment in requests of 10 posts**. Each post is numbered; each answer carries the post number; answers are paired with posts by that number, never by list position. Answers with a missing, out-of-range or repeated number are dropped, so a skipped post can never shift results onto another author's post.
 - **Clean-up of discovered terms**: entries holding several terms are split; duplicates are removed regardless of case; a hashtag must be one word of 2 to 40 Latin letters (accented letters included, as in Yoruba, Igbo and Hausa), digits or underscores; a keyword at most 60 characters and 8 words. Anything else is treated as a malformed answer and dropped, so it never becomes a signal or a wasted search.
-- **Minimisation**: the prompt for posts carries the post number, the platform and the text only. The author's handle is never sent (verified by an automated test).
+- **Minimisation**: the prompt for posts carries the post number, the platform and the text only: never the author's handle, display name or Sentinel's IDs (verified by automated tests). A leading "@handle on X" (or Instagram) line is dropped from the text before any AI request.
+- **Correction (CL-45).** Until 2 December 2026 the social data provider (C-08 P2) returned each post with an invented title of the form "@author on X" (or Instagram), which Sentinel stored at the start of the post text. So the author's handle reached the AI provider inside the post text, although version 1.0 of this document said it was never sent (the prompt had carried no separate author field since 22 November 2026). Now the BeeSoft Social API always removes that title, and Sentinel drops such a leading line before any AI request, which also covers posts stored earlier (implemented and verified locally: 0 of 427 posts collected through the service began with an author line). Staging runs the earlier release, with the earlier behaviour, until the integration release is deployed (§1).
 - **Flag threshold**: a content-flag probability of 0.5 or more becomes a content flag (`AI_FLAG_THRESHOLD`).
-- **Model selection**: each task asks the provider for its model (`GeminiProvider.model_for(task)`): `GEMINI_DISCOVERY_MODEL`, `GEMINI_SENTIMENT_MODEL` or `GEMINI_NARRATIVE_MODEL` when set, otherwise `GEMINI_MODEL`, otherwise the code default `gemini-3.5-flash-lite` (since 22 November 2026; chosen with the evaluation harness, B-05). A per-task model lets NITDA use, for example, a more consistent model for sentiment only.
-- **Traceability**: every stored AI result (signal discovery, sentiment, narrative) records in its raw result the provider, the model and the task that produced it, so an analysis can always be attributed to a model after models change.
-- **Evaluation harness**: `python manage.py evaluate_ai` measures accuracy, fairness (counterfactual variants), output quality, repeatability and drift on fixed evaluation sets in `integrations/evaluation/data/` (B-05, C-05).
+- **Model selection** (`AIAnalysisService.model_for(task)`): Sentinel names a model only by one of the BeeSoft Social API's immutable aliases (`bsa-ai-1`, `bsa-ai-2`; B-05 names the model behind each). First match wins: the alias given to `evaluate_ai --model`; `SENTINEL_AI_DISCOVERY_MODEL`, `SENTINEL_AI_SENTIMENT_MODEL` or `SENTINEL_AI_NARRATIVE_MODEL`; `SENTINEL_AI_MODEL`. All are empty by default; then no model is sent and the service uses the client's default for the task (`bsa-ai-1` for every client, the default model since 22 November 2026, chosen with the evaluation harness, B-05). The service refuses an unknown alias (HTTP 422, reason `unknown_model`). A per-task alias lets NITDA use, for example, a more consistent model for sentiment only. A change of alias, in Sentinel or of a client's default in the service, is a model change: evaluated, notified (C-08 §6.1) and logged (C-02).
+- **Traceability**: every stored AI result (signal discovery, sentiment, narrative) records in its raw result `"ai": {"service": "beesoft-social-api", "task", "model": <alias>, "build": <12-character fingerprint>}`, plus the list of models when more than one answered in one step (CL-46). The build changes when the provider serves another version under the same alias, so an analysis can always be attributed to a model after models change (verified locally: every analysis result of the end-to-end runs recorded `bsa-ai-1` and its build).
+- **Evaluation harness**: `python manage.py evaluate_ai` measures accuracy, fairness (counterfactual variants), output quality, repeatability and drift on fixed evaluation sets in `integrations/evaluation/data/` (B-05, C-05). Since 2 December 2026 it runs through the BeeSoft Social API and evaluates an alias (`--model <alias>` for a candidate, before it is pinned); its report names the service, the alias and the build; results are in `compliance/evidence/ai-eval/<date>_<alias>/`.
 
 ## 11.5 Alerting pipeline and severity
 
 There are two ways a content flag is raised:
 
-- **Keyword flag**: at ingestion, `flag_post_with_keywords` matches the post's text against every active watchlist (keywords as case-insensitive substrings; regular expressions with case-insensitive search; an invalid expression is ignored). One flag per matching watchlist, with the matched terms.
+- **Keyword flag**: at ingestion, `flag_post_with_keywords` matches the post's text against every active watchlist (keywords as case-insensitive substrings; regular expressions with case-insensitive search; an invalid expression is ignored). Since CL-45 a keyword written as "@handle" also matches the post's author (case-insensitive), so a watched account's own posts are flagged now that the author's handle is no longer part of the text. One flag per matching watchlist, with the matched terms.
 - **AI flag**: in the sentiment step, `flag_ai_post` creates a flag for each of hate speech, harassment and incitement whose probability is 0.5 or more, with the model's short reason (up to 500 characters).
 
 **Severity** (`alerts/severity.py`), a score from 0 to 100:
@@ -710,9 +747,9 @@ Report templates: session summary (needs a session), signal analysis (a signal),
 
 ## 11.10 Configuration, logging and error handling
 
-- **Settings modules**: `development` (SQLite, debug, browsable API; the default of `manage.py`), `testing` (SQLite test database, tasks run inline) and `production` (used by every container in staging and production). `production` refuses to start without `DJANGO_SECRET_KEY`, `FIELD_ENCRYPTION_KEY`, `SENTINEL_HOSTNAME` and the database password. It sets debug off, allowed hosts to the hostname, secure and HTTP-only cookies, HSTS, `X-Frame-Options: DENY`, the shared database cache, JSON-only rendering, the rate limits, the proxy count (`SENTINEL_NUM_PROXIES`), the dashboard cache and the worker settings of §5.3. Every setting it reads is passed to the containers by `deploy/compose.yaml` (since 22 November 2026 also the rate limits, the two-step issuer, HSTS, the HTTPS redirect, the extra CORS origins, the dashboard cache and the proxy count). The full settings reference is in D-07.
-- **Logging**: every process logs to standard output, collected by Docker (20 MB × 10 files per container). Level `SENTINEL_LOG_LEVEL` (INFO). The HTTP client libraries log at WARNING only, because their request lines can carry provider keys; the NewsData.io client is silenced. gunicorn's access log records the client address, the request line, status, size and duration, never headers, so tokens never reach the logs.
-- **Errors**: provider failures are raised as `IntegrationError` and handled per step (§6.4); flow failures as `FlowExecutionError` with the step; API errors follow §10.2.
+- **Settings modules**: `development` (SQLite, debug, browsable API; the default of `manage.py`), `testing` (SQLite test database, tasks run inline) and `production` (used by every container in staging and production). `production` refuses to start without `DJANGO_SECRET_KEY`, `FIELD_ENCRYPTION_KEY`, `SENTINEL_HOSTNAME` and the database password. It sets debug off, allowed hosts to the hostname, secure and HTTP-only cookies, HSTS, `X-Frame-Options: DENY`, the shared database cache, JSON-only rendering, the rate limits, the proxy count (`SENTINEL_NUM_PROXIES`), the dashboard cache and the worker settings of §5.3. It refuses a `BEESOFT_SOCIAL_API_URL` that is not `https://` (plain `http://` only for localhost or a single-label Docker network alias), because the client key travels with every request. Every setting it reads is passed to the containers by `deploy/compose.yaml` (since 22 November 2026 also the rate limits, the two-step issuer, HSTS, the HTTPS redirect, the extra CORS origins, the dashboard cache and the proxy count; since 2 December 2026 the BeeSoft Social API's address, defaulting to `https://social-api.beesoft.com.ng`, its client key and the model alias pins), except the BeeSoft Social API timeouts, which follow the service's contract (§7.1). The full settings reference is in D-07.
+- **Logging**: every process logs to standard output, collected by Docker (20 MB × 10 files per container). Level `SENTINEL_LOG_LEVEL` (INFO). The HTTP client libraries (httpx, httpcore, urllib3, requests) log at WARNING only, so their request lines never reach the logs. Sentinel's client of the BeeSoft Social API logs the method, path, status, error code and reason and the request ID of a failed call: never request or response bodies, search terms or the client key. gunicorn's access log records the client address, the request line, status, size and duration, never headers, so tokens never reach the logs.
+- **Errors**: failures of the BeeSoft Social API are raised as subclasses of `IntegrationError` with fixed, neutral messages that never name a provider (§7.2), and handled per step (§6.4); flow failures as `FlowExecutionError` with the step; API errors follow §10.2.
 
 \newpage
 
@@ -726,32 +763,36 @@ Report templates: session summary (needs a session), signal analysis (a signal),
 | Images built on the server from the bundle | One artefact carries code and kit; no image registry needed | The VM needs build-time access to Docker Hub, PyPI, npm, Alpine mirrors and Google Fonts (or NITDA mirrors); builds use the VM's resources |
 | Console and API on one origin | No cross-origin access for the browser | The console is built for one hostname (`NEXT_PUBLIC_API_URL`) |
 | JWT bearer tokens | Stateless API; no CSRF exposure on the API | Tokens live in the browser's storage; mitigations in B-03 |
-| Provider interfaces and a registry | Providers can be replaced without changing the flow steps | Each adapter must normalise its provider's data |
+| One integration service, the BeeSoft Social API, behind the service interfaces (since CL-42) | Sentinel holds one client key per environment and no provider key; one contract, neutral errors and one status entry; the providers behind it can change without a change to Sentinel's code or flow steps | Every flow depends on BeeSoft's service and on BeeSoft's server in Helsinki, through which production data passes in transit (C-08 P0; D-06); BeeSoft is NITDA's processor for the service, which needs a processor agreement before production (§13 O-11); a change of the provider behind a capability is notified in advance (C-08 §6.1) |
 | Synchronous report generation | Simple; reports are small | Long reports are bounded by the 180 s request timeout |
-| Enrichment off by default | Author profiling is high-risk processing under the NDPA 2023 | Deep Trace remains a preview until the DPIA decides |
-| AI through an API; no training | No training data or model weights to hold | Dependence on the provider's model lifecycle (§7.2) |
+| Enrichment off by default | Author profiling is high-risk processing under the NDPA 2023 | Deep Trace remains a preview until the DPIA decides; the BeeSoft Social API also refuses scraping for every client |
+| AI through an API; no training | No training data or model weights to hold | Dependence on the provider's model lifecycle, managed through immutable model aliases and evaluation before any change (§7.2, §11.4) |
 
 # 13. Open items and known limitations
 
 | Ref | Item | Owner | Target |
 |:-----|:----------------------------------------------------------------------------------|:------------------|:-----------------|
 | O-1 | **Closed on 22 November 2026.** The OpenAPI file lacked implemented endpoints and some responses. It now describes every implemented route (94 paths), the two-step answers, the rate limits and the real servers (§10.4). Since the same day every list accepts `page_size` (up to 100; the audit list up to 200), as the file describes. | BeeSoft | Done |
-| O-2 | **Closed on 22 November 2026.** The signal-level enrichment action (`POST /api/v1/signals/{id}/enrich/`, the console's Enrich button on a signal) did not check `ENRICHMENT_ENABLED`. It now does: the API refuses the request while the switch is off (HTTP 409), and a task queued earlier does nothing (automated tests, C-05). As a second safeguard, production keeps `APIFY_API_KEY` empty until the DPIA approves enrichment (D-07 §5.3) | BeeSoft | Done |
-| O-3 | The default model changed on 22 November 2026 from `gemini-2.5-flash` (shut down by Google on 1 December 2026) to `gemini-3.5-flash-lite`, after evaluation. The change is entered in the change log as CL-09 (C-02). None of the evaluated models meets every proposed fairness target; sentiment is used only in aggregates and alerts are always reviewed by analysts; further mitigations are planned in B-05 | BeeSoft | — |
-| O-4 | The Apify actor `apidojo/twitter-scraper` no longer exists; X thread enrichment would fail if enrichment were switched on | BeeSoft | Before any approval of enrichment |
+| O-2 | **Closed on 22 November 2026.** The signal-level enrichment action (`POST /api/v1/signals/{id}/enrich/`, the console's Enrich button on a signal) did not check `ENRICHMENT_ENABLED`. It now does: the API refuses the request while the switch is off (HTTP 409), and a task queued earlier does nothing (automated tests, C-05). As a second safeguard, since CL-42 Sentinel holds no key of the enrichment provider, and the BeeSoft Social API refuses scraping for every client key until the DPIA approves enrichment (§2.4) | BeeSoft | Done |
+| O-3 | The default model changed on 22 November 2026, after evaluation, ahead of the AI provider's shutdown (on 1 December 2026) of the model then in use; the change is entered in the change log as CL-09 (C-02). Since CL-46 that model is reached as alias `bsa-ai-1` (B-05 names it). Evaluated through the BeeSoft Social API on 2 December 2026 against the baseline of 22 November 2026: accuracy 98.8% (macro-F1 0.988), the same label as the baseline for 80 of 80 seed posts (PSI 0.000), repeatability 100%, no systematic flip; but three of five fairness dimensions are below the proposed target on the largest gap between group means (target at most 0.10): ethnicity 0.223, state 0.162, party 0.106. None of the evaluated models meets every proposed fairness target; sentiment is used only in aggregates and alerts are always reviewed by analysts; further mitigations are planned in B-05 | BeeSoft | — |
+| O-4 | The enrichment provider's X thread scraper that the BeeSoft Social API would use (C-08 P4) no longer exists; X thread enrichment would fail if enrichment were switched on | BeeSoft | Before any approval of enrichment |
 | O-5 | **Closed on 22 November 2026.** With TLS mode `off`, NITDA's load balancer adds a third proxy in front of the API, which counted two. The proxy count is now a setting, `SENTINEL_NUM_PROXIES` (2 by default); in mode `off` it is set to 3, so that the audit trail and the rate limits see the client's address rather than the balancer's (D-07 §5.9) | BeeSoft | Done |
 | O-6 | `erase_author` does not remove short post extracts (up to 200 characters, without the author's handle) kept as examples in signal sentiment and emotion summaries, nor model-written supporting evidence in narrative results | BeeSoft | — |
 | O-7 | One VM, no standby; disaster-recovery arrangement | NITDA decision (B-02, D-12) | — |
 | O-8 | Platform terms for X and Instagram data obtained through a third-party API | NITDA and BeeSoft (B-04) | — |
-| O-9 | Residency and transfer basis for Gemini, Resend and API Direct | NITDA decision (B-02, D-06) | — |
+| O-9 | Residency and transfer basis for the BeeSoft Social API (Finland, in transit), the providers behind it (C-08, P1 to P3) and Resend; the DPO's decision on production data in transit through Finland (alternative to record: an instance of the service in Nigeria) | NITDA decision (B-02, D-06) | — |
+| O-10 | Deployment of the move to the BeeSoft Social API (implemented and verified locally, §1): advance notice N-01 to the Desk Officer; DNS for `social-api.beesoft.com.ng`; read-only checks on BeeSoft's server; then a staging release of the deploy kit alone, the service's deployment, and Sentinel's integration release to staging. Each step needs BeeSoft's explicit go-ahead | BeeSoft | After notice N-01 |
+| O-11 | Before production uses the BeeSoft Social API: the NITDA–BeeSoft processor agreement (Procurement and Legal); the DPO's decision on transit through Finland (O-9); ITD's outbound rule from the production VM to `social-api.beesoft.com.ng` (HTTPS); then the `sentinel-production` client key, issued by BeeSoft at the production gate | NITDA decision; BeeSoft (client key) | Before the Go-Live Gate |
+| O-12 | Records stored before CL-45 keep the provider's raw record (articles and posts; for posts it can include the author's follower count and an Instagram location tag), and posts keep the "@author on X" line at the start of their text; older error texts, AI provenance and category values are also unchanged. `manage.py scrub_integration_history` replaces the stored values (dry run on a copy of the development database: 23,822 values to change); it does not change post text. Not applied anywhere; `--apply` only on request, after a backup | BeeSoft (applied only on request) | — |
 
 # 14. Inputs needed from NITDA
 
 - NITDA ITD (ITSA&G): the ATSC catalogue (§9).
 - NITDA ITD: the distribution and version of the VM operating system (§9.1).
 - NITDA ITD: the Docker Engine and Compose plugin versions on NITDA's VM (§9.1).
-- NITDA (A-06): the NewsData.io and Resend plans to be bought (§9.4).
-- NITDA DPO (D-06): whether the DPIA approves enrichment, and so the use of Apify (§9.4).
-- NITDA: target dates for open items O-7, O-8 and O-9 (§13).
+- NITDA (A-06): the Resend plan to be bought (§9.4). The news, social data and AI plans are BeeSoft's, as account holder behind the BeeSoft Social API (C-08).
+- NITDA DPO (D-06): whether the DPIA approves enrichment, and so whether the BeeSoft Social API may ever grant scraping to the production client (§2.4).
+- NITDA Procurement and Legal, the DPO and ITD: the decisions of open item O-11 (processor agreement, transit through Finland, outbound rule) (§8.1, §13).
+- NITDA: target dates for open items O-7, O-8, O-9 and O-11 (§13).
 - NITDA ITD (B-02) and NITDA's backup custodian: the production hostname, TLS mode and backup storage, and the backup
   custodian's `age` public key (§8.1; placeholders in `deploy/environments/production.env`).

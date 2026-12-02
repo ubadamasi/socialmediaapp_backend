@@ -2,9 +2,12 @@
 ref: B-04
 title: Social Platform API Access Plan
 item: "Social-platform API access: written confirmation per platform, terms, rate limits, fees, fallback"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Section 3 retitled: current access through the BeeSoft Social API (social data provider, C-08 P2), with the provider's own terms referenced to C-08; BeeSoft as account holder owns the provider-terms action; fees follow A-06; sources replaced in the service; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -28,10 +31,12 @@ figure comes only from a third party, this document says so. Interpreting the te
 
 # 2. Summary and decision
 
-- Sentinel collects **X and Instagram** posts today, through **API Direct**, a third-party data API. It has no
-  agreement with X or Meta. Facebook, YouTube and TikTok are not integrated.
-- API Direct's terms leave compliance with the platforms' terms to its customer, and do not say how API Direct obtains
-  its data. Using it does not remove the platforms' terms.
+- Sentinel collects **X and Instagram** posts through the **BeeSoft Social API**, BeeSoft's integration service, which
+  obtains them from a third-party social data provider (C-08 P2) on BeeSoft's account. There is no agreement with X
+  or Meta. Facebook, YouTube and TikTok are not integrated.
+- The social data provider's terms leave compliance with the platforms' terms to its customer (BeeSoft, as account
+  holder), and do not say how it obtains its data (C-08 P2). Collecting through it, and through the BeeSoft Social API,
+  does not remove the platforms' terms.
 - **X** makes its content available to a government end user only on an Enterprise plan, and prohibits surveillance,
   intelligence gathering, monitoring of protests and profiling by political affiliation, religion or ethnicity without
   its written approval. **Meta** prohibits automated collection without its permission and processing for
@@ -44,34 +49,42 @@ in writing and the Product Owner has approved its scope.** BeeSoft also recommen
 and Instagram start only when NITDA holds each platform's written confirmation, or NITDA Legal has accepted the position
 in writing. NITDA decides whether production collection may start before the platforms' confirmations.
 
-# 3. Current access: API Direct
+# 3. Current access: through the BeeSoft Social API (social data provider, C-08 P2)
 
-**What Sentinel does.** For each signal, the social-listening step asks API Direct for one page of recent or relevant
-public posts per platform: X through `GET /v1/twitter/posts`, Instagram through `GET /v1/instagram/posts`. The query is
-the keyword or hashtag. API Direct returns, for each post, the URL, text, author handle and name, date, engagement
-counts, hashtags and mentions; Sentinel stores them with the full record. It gives no stable identifiers: the post URL
-serves as the post ID, the author ID is empty and, for X, the display name repeats the handle (A-05, F-10). Production
-uses NITDA's own API Direct account.
+**What Sentinel does.** For each signal, the social-listening step asks the BeeSoft Social API for one page of recent
+or relevant public posts per platform (X, Instagram), with a `POST` request to the service's social search; the
+service makes one request to the social data provider (C-08 P2) for it, on BeeSoft's account. The query is the keyword
+or hashtag. Sentinel receives, for each post, the URL, text, author handle and name, date, engagement counts, hashtags
+and mentions. The service removes the "@author on X" (or Instagram) title the provider adds to each post, and Sentinel
+stores only the service's name and request ID as the post's raw data, no longer the provider's full record (C-02
+CL-45; posts stored earlier keep theirs until the clean-up is applied). The posts carry no stable identifiers: the post
+URL serves as the post ID, the author ID is empty when the provider gives none and, for X, the display name repeats
+the handle (A-05, F-10).
+Production will reach the provider only through the BeeSoft Social API; NITDA holds no account with it (C-02 CL-44).
 
-| Item | API Direct (as published) |
+This route is implemented and verified locally (1 to 2 December 2026) and not yet deployed: staging still runs the
+earlier release, which calls the same provider directly on BeeSoft's account (C-02 CL-42).
+
+| Item | Through the BeeSoft Social API |
 |:----------------------|:----------------------------------------------------------------------------------|
-| Fees | Pay per request, no subscription: X search and Instagram search **$0.006 per page** (1 to 20 pages per call); 50 free requests per endpoint per month; only answered requests are billed; daily and monthly spending caps can be set |
-| Rate limits | Terms: 5,000 requests per hour per IP address and at most 10 concurrent requests per endpoint per user; HTTP 429 when exceeded |
-| Results per page | Not published |
-| Terms (October 2026) | Access to "publicly available social media and forum data"; "You are responsible for complying with the terms of service of the underlying platforms"; not affiliated with X or Meta; using the data to harass, abuse or harm individuals is prohibited; liability capped at the fees of the prior 12 months; English law, LCIA arbitration in London; no legal entity named |
-| Data source | Not stated: API Direct does not say whether it uses the platforms' official APIs or another method |
-| Privacy (November 2026) | UK-based; does not log the parameters of successful queries or the data returned; sub-processors partly outside the UK. Its optional AI sentiment add-on sends post text to a sub-processor; Sentinel does not use it |
+| Account holder | BeeSoft; the provider is BeeSoft's sub-processor, and BeeSoft is NITDA's processor for the service (C-02 CL-44) |
+| Fees | The provider's list price per page (**$0.006**, only answered requests counted), passed through, plus BeeSoft's service fee; billed monthly by BeeSoft with a usage statement per client key (A-06 section 5, line B1) |
+| Rate limits | The BeeSoft Social API's limits for the production client: 1,200 social requests an hour, within a daily quota of 12,000 requests across news, social and AI (A-06 section 11); HTTP 429 when exceeded. The provider's own limits apply behind the service (C-08 P2) |
+| Results per page | Not published by the provider |
+| Terms | The provider's terms (C-08 P2): access to publicly available social media data; its customer, BeeSoft, is responsible for complying with the terms of service of the underlying platforms; not affiliated with X or Meta; using the data to harass, abuse or harm individuals is prohibited |
+| Data source | Not stated: the provider does not say whether it uses the platforms' official APIs or another method (C-08 P2) |
+| Privacy | The BeeSoft Social API stores nothing and logs metadata only, never search terms or posts. The provider's privacy terms and sub-processors: C-08 P2. Its optional AI add-on is not used |
 
-**Cost today.** An autonomous run searches up to 20 signals on two platforms: 40 pages, about **$0.24 a run**.
-**At the planning figure** of 100,000 posts a day, the number of pages is 100,000 divided by the posts per page. For
-example, at 20 posts a page, 5,000 pages a day would cost about $30 a day (about $900 a month). The real figure depends
-on the measured page size.
+**Cost today.** An autonomous run searches up to 20 signals on two platforms: 40 pages, about **$0.24 a run** at the
+provider's list price, before BeeSoft's service fee (A-06). **At the planning figure** of 100,000 posts a day, the
+number of pages is 100,000 divided by the posts per page. For example, at 20 posts a page, 5,000 pages a day would
+cost about $30 a day (about $900 a month; A-06 section 13.1). The real figure depends on the measured page size.
 
 # 4. X
 
 | Item | Detail |
 |:----------------------|:----------------------------------------------------------------------------------|
-| Current access | API Direct (section 3) |
+| Current access | Through the BeeSoft Social API (social data provider, C-08 P2; section 3) |
 | Official route | X API. Pay-per-use with prepaid credits: **$0.005 per post read**, $0.010 per user read; a resource read twice within 24 hours is charged once; **capped at 3,000,000 post reads per monthly billing cycle**, above which an Enterprise plan is required. Enterprise prices are not published; third parties estimate about $42,000 or more a month (not confirmed by X). Third parties also report that the Basic and Pro plans closed to new sign-ups in February 2026 (not confirmed by X) |
 | Search | Recent search: the last 7 days, up to 100 posts per request, queries up to 512 characters. Full-archive search (back to 2006): pay-per-use and Enterprise only, up to 500 posts per request, queries up to 1,024 characters |
 | Rate limits | Recent search: 450 requests per 15 minutes per app, 300 per user. Full-archive search: 300 requests per 15 minutes per app and 1 request per second |
@@ -92,14 +105,15 @@ on the measured page size.
 
 **Written confirmation required from X Corp.:** an Enterprise agreement naming NITDA as the government end user; written
 approval of the use case as described (purposes, alerts, retention, no profiling of individuals); X's position on
-collection through a third party such as API Direct until then; its requirements on storing and deleting X content.
+collection through a third-party data provider (C-08 P2) until then; its requirements on storing and deleting X
+content.
 **Status: not obtained.**
 
 # 5. Instagram (Meta)
 
 | Item | Detail |
 |:----------------------|:----------------------------------------------------------------------------------|
-| Current access | API Direct keyword search (keywords only, without "#" or "@"). Its records include media links, which expire after about 6 to 24 hours, and can include a geotag location |
+| Current access | Through the BeeSoft Social API: the social data provider's keyword search (C-08 P2; keywords only, without "#" or "@"). Its records include media links, which expire after about 6 to 24 hours, and can include a geotag location; since C-02 CL-45 Sentinel no longer stores the provider's full record |
 | Official route: Instagram Graph API | Hashtag search: **30 unique hashtags per rolling 7-day window** per Instagram Business or Creator account; needs App Review approval for "Instagram Public Content Access" and `instagram_basic`; Story hashtags are not supported; sensitive hashtags return a generic error. From 16 February 2027, `top_media` returns at most 200 results, includes Reels and refreshes hourly |
 | Official route: Meta Content Library | For researchers at academic institutions or not-for-profit organisations with research as a primary purpose; applications through the Meta Research Tools Manager, reviewed independently; analysis only in Meta's secure environments, where compute is free. Covers public content from Facebook, Instagram, Threads and WhatsApp Channels. Eligibility of a government agency is not stated; Meta to confirm NITDA's eligibility |
 | Terms | Meta's Terms of Service (s.3.2.3): "You may not access or collect data from our Products using automated means (without our prior permission)"; platform APIs are the only allowed means unless Meta gives prior written permission. Meta Platform Terms (3 February 2026, s.3.a.iii): processing platform data "to perform, facilitate, or provide tools for surveillance", including law-enforcement and national-security purposes, is prohibited. The Instagram Terms of Use also prohibit unauthorised automated collection (read from secondary copies) |
@@ -111,8 +125,8 @@ collection through a third party such as API Direct until then; its requirements
 tools must be addressed in writing: NITDA's purposes and limits (D-06, section 3.1) are the basis of that request.
 
 **Written confirmation required from Meta:** written permission for NITDA's use case; App Review approval for Instagram
-Public Content Access, or Content Library eligibility; Meta's position on collection through a third party such as API
-Direct. **Status: not obtained.**
+Public Content Access, or Content Library eligibility; Meta's position on collection through a third-party data
+provider (C-08 P2). **Status: not obtained.**
 
 # 6. Facebook (Meta)
 
@@ -162,8 +176,8 @@ Product Owner decides under A-01 clause T-3.5 whether it is deferred, dropped or
 
 | Platform | Access today | Official route | Rate limits | Fees |
 |:-------------|:-------------------|:------------------------------------|:------------------------------------|:-------------------------|
-| X | API Direct | X API; Enterprise for a government end user | Recent search 450 requests per 15 minutes per app; pay-per-use capped at 3,000,000 reads a month | API Direct $0.006 a page; X pay-per-use $0.005 a read (not open to government end users); Enterprise: not published |
-| Instagram | API Direct | Graph API hashtag search (App Review) or Meta Content Library (research only) | 30 unique hashtags per 7 days per account | API Direct $0.006 a page; Meta to confirm any fees for NITDA's access |
+| X | BeeSoft Social API (social data provider, C-08 P2) | X API; Enterprise for a government end user | Recent search 450 requests per 15 minutes per app; pay-per-use capped at 3,000,000 reads a month | Today: $0.006 a page through the BeeSoft Social API, plus BeeSoft's service fee (A-06); X pay-per-use $0.005 a read (not open to government end users); Enterprise: not published |
+| Instagram | BeeSoft Social API (social data provider, C-08 P2) | Graph API hashtag search (App Review) or Meta Content Library (research only) | 30 unique hashtags per 7 days per account | Today: $0.006 a page through the BeeSoft Social API, plus BeeSoft's service fee (A-06); Meta to confirm any fees for NITDA's access |
 | Facebook | None | Meta Content Library or Graph API (App Review) | Meta to confirm the rate limits | Meta to confirm the fees |
 | YouTube | None | YouTube Data API v3 | 100 searches and 10,000 units a day by default; extension on request | Google to confirm that the quota carries no fee |
 | TikTok | None | Research API: not open to NITDA as published | Not stated | Not stated |
@@ -182,7 +196,7 @@ Platform and data fees belong in the BOQ (A-06). Known figures:
 
 | Item | Price (as published) | Note |
 |:----------------------------------------|:--------------------------------|:------------------------------------------------|
-| API Direct, X and Instagram search | $0.006 per page | Depends on results per page (section 3) |
+| X and Instagram search through the BeeSoft Social API (social data provider, C-08 P2) | $0.006 per page, the provider's list price passed through, plus BeeSoft's service fee (A-06 section 5) | Billed monthly by BeeSoft with a usage statement per client key; depends on results per page (section 3) |
 | X API, pay-per-use | $0.005 per post read; cap 3,000,000 reads a month | Not open to government end users |
 | X API, Enterprise | Not published | — |
 | Meta (Graph API, Content Library) | Meta to confirm any fees for NITDA's access | Content Library compute is free |
@@ -196,9 +210,10 @@ Sentinel is built to lose a source without stopping:
 - **Each search stands alone.** If a platform search fails, the flow records the error for that keyword and platform
   and continues; the other platform, news ingestion and the analysis of what was collected carry on.
 - **Operators can drop a platform** from flows and schedules (each flow's platform list), or pause schedules.
-- **Sources can be replaced.** Each source sits behind a provider interface; a new adapter (for example, an official
-  platform API) is registered and selected by configuration, without changing the flows. Each new source still needs
-  this plan's confirmation first.
+- **Sources can be replaced.** Each source sits behind the BeeSoft Social API: a different provider for a capability
+  (for example, an official platform API) is added in the service, under its contract, without changing Sentinel's
+  flows, and a change of the provider that serves a capability is notified in advance (C-08 section 6.1). Each new
+  source still needs this plan's confirmation first.
 - **No workaround.** BeeSoft will not scrape, evade blocks or exceed rate limits in breach of a platform's terms.
 - **Data already collected** is kept or deleted according to the retention period and anything the platform requires;
   NITDA Legal to confirm the handling of data from a withdrawn platform.
@@ -224,10 +239,10 @@ Sentinel is built to lose a source without stopping:
 | 4 | Write to Meta: permission for the use case; Instagram Public Content Access through App Review; Facebook public-content access; Content Library eligibility | NITDA (end user); BeeSoft (app set-up, technical details) | — | Open |
 | 5 | Create a NITDA-owned Google Cloud project; request a YouTube Data API quota extension | NITDA; BeeSoft (technical onboarding) | — | Open |
 | 6 | TikTok: written enquiry about an access route for NITDA | NITDA | — | Open |
-| 7 | Ask API Direct in writing how it obtains X and Instagram data and whether it holds the platforms' permission | BeeSoft | — | Open |
+| 7 | Ask the social data provider (C-08 P2) in writing how it obtains X and Instagram data and whether it holds the platforms' permission | BeeSoft, as account holder | — | Open |
 | 8 | Review the platform terms, the third-party route and whether production collection may start before confirmations | NITDA Legal | — | Open |
-| 9 | Budget the platform and data fees (A-06) | Product Owner; BeeSoft (figures) | — | Open |
-| 10 | After each confirmation: adapter, platform list, console, tests, AI evaluation on the platform's content, DPIA update (D-06), change log (C-02), provider list (C-08) | BeeSoft; DPO (DPIA) | After confirmation | Not started |
+| 9 | Budget the platform fees and the data and AI services through the BeeSoft Social API (A-06) | Product Owner; BeeSoft (figures) | — | Open |
+| 10 | After each confirmation: the route in the BeeSoft Social API (its contract first) and Sentinel's client, platform list, console, tests, AI evaluation on the platform's content, DPIA update (D-06), change log (C-02), provider list (C-08) | BeeSoft; DPO (DPIA) | After confirmation | Not started |
 | 11 | File each confirmation and decision in the project folder; update this plan | Desk Officer | On receipt | Ongoing |
 
 # 14. Inputs needed from NITDA

@@ -1,5 +1,8 @@
 // Deployment view: staging on BeeSoft's shared server, behind the EFMS UAT stack's Caddy (B-01 section 8.2).
 // Staging is BeeSoft's test and demonstration environment: not production, not for NITDA's live data.
+// Issue 1.1: the BeeSoft Social API on the same server (to be deployed; C-02 CL-43). It serves staging and NITDA
+// production with separate client keys and stores nothing. Until the integration release, staging's worker still
+// calls the providers directly (dotted edge).
 digraph deployment_staging {
   rankdir=LR;
   graph [fontname="Liberation Sans" fontsize=10 nodesep=0.35 ranksep=0.6 pad=0.2];
@@ -8,22 +11,24 @@ digraph deployment_staging {
 
   testers [label="BeeSoft and NITDA testers\n(browser)" fillcolor="#F3F4F6" color="#6B7280"];
   deployer [label="BeeSoft deployer\n(deploy.sh staging)" fillcolor="#F3F4F6" color="#6B7280"];
+  nitda [label="NITDA production VM\n(worker, api; Nigeria)" fillcolor="#F3F4F6" color="#6B7280"];
 
   subgraph cluster_hetzner {
-    label="BeeSoft staging server: Hetzner Cloud, Helsinki (Finland); test data only";
+    label="BeeSoft's server: Hetzner Cloud, Helsinki (Finland)";
     fontname="Liberation Sans"; fontsize=10; style="rounded"; color="#6B7280";
 
     subgraph cluster_efms {
       label="EFMS UAT stack (another BeeSoft system)";
       fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#6B7280";
-      caddy [label="EFMS Caddy\nports 80/443, Let's Encrypt\nimports sites.d/*.caddy" fillcolor="#F3F4F6" color="#6B7280"];
+      caddy [label="EFMS Caddy (front door)\nports 80/443, Let's Encrypt, TLS ends here\nimports sites.d/*.caddy" fillcolor="#F3F4F6" color="#6B7280"];
       efms [label="EFMS UAT application" fillcolor="#F3F4F6" color="#6B7280"];
     }
 
-    site [label="/opt/edge/sites.d/\nsentinel.caddy" shape=folder style=filled];
+    site [label="/opt/edge/sites.d/\nsentinel.caddy\nbeesoft-social-api.caddy" shape=folder style=filled];
+    pending [label="/opt/edge/sites.pending/\nsite file handed over by the\nservice's kit; vetted by Sentinel's\ndeploy (else /opt/edge/rejected/)" shape=folder style=filled];
 
     subgraph cluster_sentinel {
-      label="Docker Compose project \"sentinel\" (same images and settings module as production)";
+      label="Docker Compose project \"sentinel\": staging, test data only\n(same images and settings module as production)";
       fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#006633";
       gateway [label="gateway :8080\n(on network \"edge\")"];
       web [label="web"];
@@ -32,19 +37,31 @@ digraph deployment_staging {
       db [label="db (PostgreSQL 16)" shape=cylinder style=filled];
       backup [label="backup"];
     }
+
+    subgraph cluster_bsa {
+      label="Docker Compose project \"beesoft-social\" (to be deployed)";
+      fontname="Liberation Sans"; fontsize=10; style="rounded,dashed"; color="#1F4E79";
+      bsa [label="BeeSoft Social API\nbeesoft-social-api:8080 on network \"edge\"\none instance; serves staging and production\n(separate client keys); stores nothing" fillcolor="#E8EEF5" color="#1F4E79"];
+    }
   }
 
-  providers [label="Provider APIs\n(BeeSoft's accounts)" fillcolor="#F3F4F6" color="#6B7280"];
+  providers [label="Providers behind the service\n(BeeSoft's accounts; C-08, P1 to P4)" fillcolor="#F3F4F6" color="#6B7280"];
 
   testers -> caddy [label="HTTPS\nsentinel.beesoft.com.ng"];
   caddy -> efms;
   caddy -> site [label="hook" style=dashed];
+  pending -> site [label="vetted, applied" style=dashed];
   caddy -> gateway [label="edge network"];
   gateway -> web;
   gateway -> api;
   api -> db;
   worker -> db;
   backup -> db;
-  worker -> providers [label="HTTPS out"];
+  worker -> caddy [label="HTTPS social-api.beesoft.com.ng\nclient key sentinel-staging"];
+  worker -> bsa [label="fallback: edge network" style=dashed];
+  nitda -> caddy [label="HTTPS social-api.beesoft.com.ng\nclient key sentinel-production"];
+  caddy -> bsa [label="edge network\n(HTTP on the host)"];
+  bsa -> providers [label="HTTPS out"];
+  worker -> providers [label="until the integration release:\ndirect calls" style=dotted];
   deployer -> gateway [label="SSH: bundle" style=dashed];
 }

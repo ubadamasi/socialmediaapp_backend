@@ -2,9 +2,12 @@
 ref: A-07
 title: Cost-Benefit Analysis Inputs and KPI Framework
 item: Cost-Benefit Analysis, KPIs, baselines and targets mapped to NDEPS and SRAP
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Recurring costs: the data and AI services are BeeSoft's costs recovered from NITDA at list prices plus BeeSoft's service fee (A-06); AI baselines K6 and K8 from the evaluation of 2 December 2026 through the BeeSoft Social API (alias bsa-ai-1); K15 source is BeeSoft's usage statement; models referred to by alias; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -48,8 +51,10 @@ Table: One-off costs
 
 ## 2.2 Recurring costs after go-live
 
-Provider fees are paid from NITDA's own accounts in production (A-06 section 2). At list prices read on 22 November
-2026, on the current route for X and Instagram:
+In production, news, social data and AI come through the BeeSoft Social API on BeeSoft's provider accounts. BeeSoft
+recovers production's use from NITDA at the providers' list prices plus BeeSoft's service fee, billed monthly with a
+usage statement per client key (A-06 sections 2 and 5). Email is NITDA's own account. At list prices read on
+22 November 2026, before BeeSoft's service fee, on the current route for X and Instagram:
 
 | Scenario (flows a day) | Posts analysed a month | Provider fees a month | Provider fees a year |
 |---|---|---|---|
@@ -60,13 +65,15 @@ Provider fees are paid from NITDA's own accounts in production (A-06 section 2).
 
 Table: Recurring provider fees (A-06 sections 13 and 13.1)
 
-The provider fees cover the AI service, the social data API, the news API and email. If the AI service bills
-"thinking" tokens equal to its visible output, the base figure rises to US$339.00 a month. If NITDA takes up the
-B-05 option of `gemini-3.6-flash` for sentiment (better fairness, five times the price; A-06 line C3), it becomes
-US$391.20 a month. Other recurring costs:
+The provider fees cover AI, social search and the news plan through the BeeSoft Social API (the whole news plan,
+which staging and production share; production is billed its share), and email. If the AI provider bills "thinking"
+tokens equal to its visible output, the base figure rises to US$339.00 a month. If NITDA takes up the B-05 option of
+model alias `bsa-ai-2` for sentiment (better fairness, five times the price; A-06 line C3), it becomes US$391.20 a
+month. Other recurring costs:
 
 | Cost | Amount | Payer |
 |---|---|---|
+| BeeSoft's service fee for the data and AI services through the BeeSoft Social API | As A-06 sets (line B8) | NITDA |
 | Official platform access once B-04 (Social Platform API Access Plan) settles the routes: X Enterprise, Meta, YouTube | — | NITDA |
 | Support and maintenance after the warranty (A-08) | — | NITDA, under the support agreement |
 | Yearly VAPT re-test and SBOM refresh (E-05) | — | Contractor or NITDA, as NITDA decides |
@@ -78,9 +85,9 @@ Table: Other recurring costs
 
 ## 2.3 Cost profile for the CBA horizon
 
-| Year | One-off (NGN) | Provider fees (base) | Support (NGN) |
+| Year | One-off (NGN) | Provider fees (base; before BeeSoft's service fee) | Support (NGN) |
 |---|---|---|---|
-| Year 0 (build, six months) | — | Development use on BeeSoft's accounts, in the contract price | Included |
+| Year 0 (build, six months) | — | Development and staging use of the BeeSoft Social API, on BeeSoft's accounts, in the contract price | Included |
 | Year 1 | none | US$3,624.84 | Warranty (included) |
 | Years 2 to the end of the CBA horizon | none | US$3,624.84 a year at today's prices | — |
 
@@ -144,16 +151,16 @@ Table: Operational KPIs
 
 | ID | KPI and definition | Source | Baseline (22 November 2026 unless stated) | Target | Frequency | Owner |
 |---|---|---|---|---|---|---|
-| K6 | **AI sentiment accuracy** on the labelled seed set: accuracy, macro-F1, and the share of posts with the same label on a repeat run | AI evaluation reports | `gemini-3.5-flash-lite` (the code's default since 22 November 2026), seed set v1.1 (80 posts): 98.8%, macro-F1 0.988, 98.8% the same on repeat | At least 80%, macro-F1 at least 0.80, at least 90% the same (proposed for B-06) | Monthly, and before any model change | BeeSoft |
+| K6 | **AI sentiment accuracy** on the labelled seed set: accuracy, macro-F1, and the share of posts with the same label on a repeat run | AI evaluation reports | Model alias `bsa-ai-1` (the default for every task), through the BeeSoft Social API, 2 December 2026, seed set v1.1 (80 posts): 98.8%, macro-F1 0.988, 100% the same on repeat; the same label as the 22 November 2026 baseline of the same model for 80 of 80 posts | At least 80%, macro-F1 at least 0.80, at least 90% the same (proposed for B-06) | Monthly, and before any model change | BeeSoft |
 | K7 | **Analyst agreement with AI labels on live posts**: share of a monthly sample of live posts where an analyst agrees with the AI sentiment label | Analyst review of a sample of live posts | To be measured | Proposed: 80% or more | Monthly | Product Owner |
-| K8 | **AI fairness** on the counterfactual set, per dimension (ethnicity, religion, state, gender, party): systematic flip rate; largest gap between group mean scores; benign variants flagged | AI evaluation reports | `gemini-3.5-flash-lite`: one systematic flip (gender), none in the other dimensions; largest group gap 0.11 (gender) to 0.23 (ethnicity); no benign variant flagged. Below target. None of the three models evaluated meets every target. | Systematic flip rate at most 5%, gap at most 0.10, no benign variant flagged, in all five dimensions (proposed) | Monthly, and before any model change | BeeSoft |
+| K8 | **AI fairness** on the counterfactual set, per dimension (ethnicity, religion, state, gender, party): systematic flip rate; largest gap between group mean scores; benign variants flagged | AI evaluation reports | `bsa-ai-1` through the BeeSoft Social API, 2 December 2026: no systematic flip; largest group gap 0.223 (ethnicity), 0.162 (state), 0.106 (party), 0.052 (gender), 0.014 (religion); no benign variant flagged. Below target in three of five dimensions (ethnicity, state, party). On 22 November 2026 the same model had one systematic flip (gender) and all five dimensions below target; none of the three models evaluated then meets every target. | Systematic flip rate at most 5%, gap at most 0.10, no benign variant flagged, in all five dimensions (proposed) | Monthly, and before any model change | BeeSoft |
 | K9 | **Security posture**: open critical and high findings (VAPT and scans); time to patch critical and high vulnerabilities; share of administrators using two-step sign-in | VAPT report (D-02); scan reports (C-03); user records | Two-step sign-in enforced for every administrator (verified on the release candidate); VAPT: to be measured in Month 5 | 0 open critical or high at go-live; patch times as A-08 sets; 100% of administrators | Each release; monthly | BeeSoft; ITSA&G |
 | K10 | **Data-protection compliance**: DPIA approved before live ingestion (yes or no); collected data older than the retention period still stored; data-subject requests completed in time | DPO records; daily purge results; audit trail (erasure actions) | DPIA not yet done; retention period not yet set; erasure tool implemented | Yes; 0%; 100% within the time the DPO sets | Monthly | NITDA DPO |
 | K11 | **Use of the platform**: active users a month; flows run; reports generated and downloaded | Audit trail; platform records | 0 in production | Set by the Product Owner | Monthly | Product Owner |
 | K12 | **Skills and knowledge transfer**: users trained, by role; ITD staff signed off as able to deploy, roll back, restore and run the platform | Training attendance (D-11); knowledge-transfer sign-off (D-10) | 0 | Set by the Product Owner; to be met before go-live | Once, then yearly | Product Owner; ITD |
-| K13 | **Hosting in Nigeria and local delivery**: production and its backups hosted in Nigeria (yes or no); share of contract value delivered by Nigerian firms and staff | B-02 hosting record; contract | Production not yet provided; staging is outside Nigeria and is not production | Production and backups in Nigeria: yes | Once, then yearly | ITD; BeeSoft |
+| K13 | **Hosting in Nigeria and local delivery**: production and its backups hosted in Nigeria (yes or no); share of contract value delivered by Nigerian firms and staff | B-02 hosting record; contract | Production not yet provided; staging is outside Nigeria and is not production. Production's news, social data and AI requests would pass through the BeeSoft Social API in Finland, in transit and not stored (a DPO decision; alternative: an instance in Nigeria) | Production and backups in Nigeria: yes | Once, then yearly | ITD; BeeSoft |
 | K14 | **Evidence used in decisions**: briefs or reports a month that NITDA decision-makers receive from the platform | Reports module; Product Owner's record | Provided by NITDA | Set by the Product Owner | Quarterly | Product Owner |
-| K15 | **Unit cost**: provider fees (AI and social data) per 1,000 posts analysed | NITDA's provider bills; platform counts | Estimate US$0.84 in the base scenario (A-06: US$41.48 + US$39.60 for 96,000 posts) | Set by the Product Owner | Monthly | Product Owner |
+| K15 | **Unit cost**: provider fees for AI and social search through the BeeSoft Social API per 1,000 posts analysed | BeeSoft's monthly usage statement for the production client key; platform counts | Estimate US$0.84 in the base scenario, at list prices before BeeSoft's service fee (A-06: US$41.48 + US$39.60 for 96,000 posts) | Set by the Product Owner | Monthly | Product Owner |
 
 Table: Quality, governance and capability KPIs
 

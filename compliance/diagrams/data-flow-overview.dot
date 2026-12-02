@@ -1,0 +1,75 @@
+// Project Sentinel: production data flows and what leaves Nigeria (overview, issue 1.1).
+// Used by B-01 (Figure 4). The same flows as data-flow.dot (the disclosure version used by A-09, D-06 and B-02),
+// without the providers behind the BeeSoft Social API, which C-08 lists as P1 to P4: keep the two in step, and name no
+// provider or model here. Sentinel components: green. BeeSoft's service: amber outline. External parties: grey. Bold
+// amber arrows carry production data outside Nigeria. Dashed: only when switched on or chosen. Layout notes:
+// rankdir=LR, so nodes of one rank stand in a column; a same-rank edge's head is drawn above its tail.
+digraph data_flow_overview {
+  graph [rankdir=LR, fontname="Liberation Sans", fontsize=11, nodesep=0.18, ranksep=0.25, newrank=true,
+         label="Bold amber arrows carry production data outside Nigeria. Dashed: only when switched on or chosen.\nStaging (BeeSoft) runs on the same server in Helsinki with test data only and receives no production data.",
+         labelloc=b, labeljust=l];
+  node [shape=box style="rounded,filled" fontname="Liberation Sans" fontsize=10];
+  edge [fontname="Liberation Sans" fontsize=9 color="#374151" fontcolor="#374151" arrowsize=0.7];
+
+  users [label="NITDA users\n(browser, HTTPS)" fillcolor="#F3F4F6" color="#6B7280"];
+
+  subgraph cluster_nigeria {
+    label="Nigeria: NITDA production\n(Linux VM with Docker)";
+    style="rounded,dashed"; color="#006633"; fontcolor="#006633"; fontsize=11; labelloc=t;
+
+    webapi [label="web console and API\n(edge, gateway,\nNext.js, Django REST)" fillcolor="#E6F0EA" color="#006633"];
+    db [label="PostgreSQL database\nposts, articles,\nsignals, analysis,\nflags, alerts, reports,\nusers, audit trail" fillcolor="#E6F0EA" color="#006633"];
+    backup [label="backup service\nnightly dump,\nage-encrypted, 14 days" fillcolor="#E6F0EA" color="#006633"];
+    nitdabackup [label="NITDA backup storage\nin Nigeria\n(ITD to arrange)" fillcolor="#F3F4F6" color="#6B7280"];
+    worker [label="worker\nflows, alert emails,\nschedules,\nretention purge" fillcolor="#E6F0EA" color="#006633"];
+  }
+
+  // Labels of the flows that leave Nigeria (they stand between the clusters, on the border)
+  node [shape=plaintext style="" fontsize=9 fontcolor="#B45309"];
+  l_bsa [label="HTTPS, POST, client key\nsentinel-production\nsends: search terms, country;\nAI prompts: news titles and\nexcerpts, post text and\nplatform (no author handle)\nreceives: news articles,\npublic posts (text, handle,\ndisplay name, engagement),\nAI answers"];
+  l_resend [label="sends: recipients'\naddresses, alert\nmetadata (no post\ntext, no author)"];
+  l_letsencrypt [label="hostname only\n(not personal data)" fontcolor="#374151"];
+  node [shape=box style="rounded,filled" fontsize=10 fontcolor="black"];
+
+  subgraph cluster_abroad {
+    label="Outside Nigeria";
+    style="rounded,dashed"; color="#6B7280"; fontcolor="#374151"; fontsize=11; labelloc=t;
+
+    subgraph cluster_helsinki {
+      label="Helsinki, Finland: BeeSoft's server at Hetzner\n(shared front door, where TLS ends;\nalso runs test systems)";
+      style="rounded"; color="#B45309"; fontcolor="#B45309"; fontsize=10; labelloc=t;
+
+      bsa [label="BeeSoft Social API\n(BeeSoft, processor)\nin transit, not stored;\nlogs: metadata only\nproviders: C-08 P1 to P4" fillcolor="#FEF3C7" color="#B45309" penwidth=1.5];
+      staging [label="Sentinel staging\n(BeeSoft)\ntest data only; no\nproduction data" fillcolor="#F3F4F6" color="#6B7280"];
+    }
+
+    resend [label="Resend\nalert emails to\nNITDA staff\nUnited States" fillcolor="#F3F4F6" color="#6B7280"];
+    letsencrypt [label="Let's Encrypt\nTLS certificates\n(TLS mode 'auto'\nonly)" fillcolor="#F3F4F6" color="#6B7280" style="rounded,filled,dashed"];
+  }
+
+  // Column 1 (Nigeria), top to bottom: NITDA backup storage, backup, database, web console and API; users below.
+  // (In this layout the head of a same-rank edge stands above its tail.)
+  { rank=same; users; webapi; db; backup; nitdabackup; }
+  users -> webapi [dir=both];
+  webapi -> db [dir=both];
+  db -> backup;
+  backup -> nitdabackup [label="copy"];
+  // Column 2: the worker, beside the database.
+  db -> worker [dir=both];
+
+  // Column 4: the service and staging (Helsinki), then Resend and Let's Encrypt, top to bottom.
+  { rank=same; bsa; staging; resend; letsencrypt; }
+  letsencrypt -> resend -> staging -> bsa [style=invis];
+  worker -> l_letsencrypt [style=invis];
+
+  // Leaving Nigeria ("sends" leaves, "receives" comes back)
+  worker -> l_bsa [dir=back color="#B45309" penwidth=2];
+  l_bsa -> bsa [color="#B45309" penwidth=2];
+  worker -> l_resend [dir=none color="#B45309" penwidth=2];
+  l_resend -> resend [color="#B45309" penwidth=2];
+  webapi -> l_letsencrypt [dir=back style=dashed constraint=false];
+  l_letsencrypt -> letsencrypt [style=dashed];
+
+  // Staging uses the same service with its own client key, and never production data.
+  staging -> bsa [xlabel="own client key\n(sentinel-staging) " color="#6B7280" fontcolor="#6B7280"];
+}

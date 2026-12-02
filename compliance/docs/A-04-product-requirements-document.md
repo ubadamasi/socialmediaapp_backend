@@ -2,9 +2,12 @@
 ref: A-04
 title: Product Requirements Document
 item: "Product Requirements Document with user stories and acceptance criteria (NITDA PRD template)"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Capabilities stated as reached through the BeeSoft Social API, with providers referred to by C-08 ID; news attribution \"News: BeeSoft Social API\" (CL-47); AI model settings by alias (SENTINEL_AI_MODEL, SENTINEL_AI_<TASK>_MODEL; CL-46); correction on author handles in AI requests and raw provider records no longer stored (CL-45); neutral news categories (CL-48); bounded time budgets (CL-49); one status entry for the service; dependencies, assumptions and inputs for BeeSoft's accounts and the processor agreement (CL-44); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -49,7 +52,10 @@ stories.
 - **Priority** (proposed by BeeSoft, for the Product Owner to confirm): **Must** (needed for go-live), **Should**
   (needed for Phase II, can follow go-live if the Product Owner agrees), **Could** (if time allows).
 - **Status**: **Implemented and verified** (built and checked by automated tests or the end-to-end run of 22 November
-  2026 on a local production-mode stack, C-05; not yet verified in production); **Implemented** (built; acceptance in
+  2026 on a local production-mode stack, C-05; not yet verified in production). "Verified locally" marks what the
+  verification of the move to the BeeSoft Social API checked on a developer machine on 1 to 2 December 2026
+  (`compliance/evidence/verification/2026-12-02_beesoft-social-api.md`); that change is not yet deployed, and staging
+  still runs the earlier release. **Implemented** (built; acceptance in
   UAT); **Partly implemented** (the criteria marked "(Planned)" are not met yet); **Planned** (BeeSoft builds it in
   Phase II, by milestone M4 "Feature complete" at the end of Month 4 of the A-02 work plan, unless a gate applies);
   **NITDA decision** (waits on the decision named).
@@ -68,12 +74,13 @@ stories.
 ## 1.6 How this document was prepared
 
 BeeSoft drafted it from the platform as built (both repositories, read on 22 November 2026), the Phase I reports and
-product documents, the checklist and the other documents of this pack. It is for review with the Product Owner; the
-A-02 work plan places the baseline in Month 2. Related documents: A-02 Inception Report, A-05 Phase I Assets and Gap
-Assessment, A-07 KPIs, A-09 Data Inventory, Classification and DPIA Screening, B-01 High-Level and Low-Level Design,
-B-03 Security Design and Threat Model, B-04 Social Platform API Access Plan, B-05 AI Governance, B-06 Software
-Requirements Specification, C-05 Test Report, C-06 UAT Plan, D-03 Performance and Load Test Report, D-06 DPIA, D-12
-Operational Readiness Pack.
+product documents, the checklist and the other documents of this pack. Issue 1.1 (2 December 2026) updates it for the
+move to the BeeSoft Social API, read from the code of that date (C-02 CL-42 to CL-50). It is for review with the
+Product Owner; the A-02 work plan places the baseline in Month 2. Related documents: A-02 Inception Report, A-05 Phase I
+Assets and Gap Assessment, A-07 KPIs, A-09 Data Inventory, Classification and DPIA Screening, B-01 High-Level and
+Low-Level Design, B-03 Security Design and Threat Model, B-04 Social Platform API Access Plan, B-05 AI Governance, B-06
+Software Requirements Specification, C-02 Change Log, C-05 Test Report, C-06 UAT Plan, C-08 Sub-contractor and
+Fourth-Party Provider Disclosure, D-03 Performance and Load Test Report, D-06 DPIA, D-12 Operational Readiness Pack.
 
 ## 1.7 Terms
 
@@ -86,8 +93,10 @@ Operational Readiness Pack.
 | Content flag | A mark on one post: from the AI (hate speech, harassment, incitement) or from a keyword watchlist. |
 | Alert | The flags of one signal, flag type and day, grouped for triage, with a severity from 0 to 100 (bands: low, medium, high, critical). |
 | Watchlist | An operator's list of keywords and regular expressions that flag matching posts. |
-| Enrichment | Collection of author profiles, follower counts and threads through a scraping provider: profiling, switched off until the DPIA approves it. |
+| Enrichment | Collection of author profiles, follower counts and threads through the enrichment provider (C-08 P4), behind the BeeSoft Social API: profiling, switched off in the platform and refused by the BeeSoft Social API for every client until the DPIA approves it. |
 | Deep Trace | Author-network analysis (Phase II). Today a preview with static sample data. |
+| BeeSoft Social API | BeeSoft's own integration service (C-08 P0), through which the platform reaches news, social data (X and Instagram) and AI analysis since CL-42 (implemented and verified locally; not yet deployed). The providers behind it are listed in C-08 (P1 to P4). It stores nothing. Alert emails do not pass through it. |
+| Model alias | The BeeSoft Social API's fixed name for one AI model, for example `bsa-ai-1`; an alias never changes its model, and B-05 names the model behind each alias (CL-46). |
 
 \newpage
 
@@ -100,8 +109,8 @@ sentiment could not be measured consistently over time, harmful content was foun
 briefings were compiled by hand. Phase I delivered a platform that automates this for X and Instagram. Phase II must
 close what remains:
 
-- only two platforms are integrated, through a third-party data provider whose route must still be confirmed against
-  the platforms' terms (B-04);
+- only two platforms are integrated, through a third-party data provider (C-08 P2, now behind the BeeSoft Social API)
+  whose route must still be confirmed against the platforms' terms (B-04);
 - Deep Trace, presented in Phase I as the content-tracing module, is a preview with sample data and no back end;
 - parts of the console show fixed values, lack paging or do not yet check what each role may do (Section 4.4);
 - the platform must run in production on NITDA's infrastructure in Nigeria, with the security, data-protection and AI
@@ -187,7 +196,7 @@ Two questions of scope are for the Product Owner, with the DPO (A-05 F-03):
 
 | Capability | What it does (as built) | Console | Status |
 |:----------------------|:-----------------------------------------------------------|:----------------|:-----------------|
-| Sentinel Flows | Autonomous flow: news ingestion (NewsData.io, Nigeria), AI signal discovery (Gemini), social listening (X and Instagram through API Direct), sentiment, emotion and content flags, narrative analysis, optional enrichment. Directed flow: the same from operator keywords. Run on the background worker; progress tracked; terminable. | Flows, Sessions | Implemented |
+| Sentinel Flows | Autonomous flow: news ingestion (Nigeria), AI signal discovery, social listening (X and Instagram), sentiment, emotion and content flags, narrative analysis, optional enrichment. Since CL-42, news, social data and AI analysis come through the BeeSoft Social API (C-08: news provider P3, social data provider P2, AI provider P1); Phase I, and the release staging still runs, called these providers directly. Directed flow: the same from operator keywords. Run on the background worker; progress tracked; terminable. | Flows, Sessions | Implemented |
 | Schedules | Flows daily, weekly or monthly (UTC), with pause, resume, run now and history | Schedules | Implemented |
 | Signals | Keywords and hashtags with sentiment and emotion, sample posts and related signals | Signals | Implemented |
 | Sentiment, emotion, narratives | Sentiment (positive, neutral, negative) and emotion (anger, joy, sadness, surprise) per signal and session; narratives, themes and entities per session | Signals, Sessions | Implemented (narratives not yet shown in the console) |
@@ -200,15 +209,16 @@ Two questions of scope are for the Product Owner, with the DPO (A-05 F-03):
 
 ## 4.2 Phase II additions
 
-| Addition | What Phase II delivers | Status on 22 November 2026 | Depends on |
+| Addition | What Phase II delivers | Status on 2 December 2026 | Depends on |
 |:-------------------------|:--------------------------------------------------|:------------------------------|:---------------|
 | Facebook collection | Public posts matching the signals, analysed like other posts (US-PLT-01) | Planned | Written confirmation (B-04); DPIA (D-06) |
 | YouTube collection | Public videos matching the signals, within the API quota (US-PLT-02) | Planned | B-04; D-06 |
 | TikTok collection | Public videos matching the signals (US-PLT-03) | Planned | B-04 (the TikTok Research API does not admit commercial entities or list Nigeria); D-06 |
 | Deep Trace | Author-network analysis of collected posts; author indicators and threads only if enrichment is approved (US-DTR-01 to US-DTR-05) | Planned. Today a preview with static sample data; enrichment switched off platform-wide | DPIA approval of profiling (D-06); design approval (B-01); platform terms (B-04) |
 | Console completion | The gaps of Section 4.4 | Planned | — |
-| Production on NITDA infrastructure | Installation with the deploy kit on NITDA's VM(s) in Nigeria, NITDA's own provider accounts (US-OPS-01) | Kit implemented and verified on a local production-mode stack; production not yet provided | NITDA ITD (B-02); provider accounts (A-06) |
-| AI continuity and fairness | Default model moved to `gemini-3.5-flash-lite` before `gemini-2.5-flash` shuts down on 1 December 2026; fairness work (US-AIQ-02, US-AIQ-03) | Default changed 22 November 2026 after evaluation; fairness targets not yet met by any model | B-05; Product Owner decision if targets stay unmet |
+| Production on NITDA infrastructure | Installation with the deploy kit on NITDA's VM(s) in Nigeria (US-OPS-01); news, social data and AI through the BeeSoft Social API with a production client key issued by BeeSoft, on BeeSoft's provider accounts; alert emails from NITDA's own email account (C-08 P5). Issue 1.0's "NITDA's own provider accounts" is superseded (CL-44) | Kit implemented and verified on a local production-mode stack; production not yet provided | NITDA ITD (B-02; outbound rule to the BeeSoft Social API); NITDA–BeeSoft processor agreement (C-08); DPO decision on production data in transit through Finland (D-06); cost (A-06) |
+| AI continuity and fairness | Default model changed on 22 November 2026, after evaluation, before the AI provider (C-08 P1) shut down the model Phase I used on 1 December 2026; since CL-46 the model is named by the BeeSoft Social API's alias (`bsa-ai-1`, the same model; B-05); fairness work (US-AIQ-02, US-AIQ-03) | Default changed 22 November 2026 after evaluation; the evaluation of 2 December 2026 through the BeeSoft Social API gave the same label as the baseline for 80 of 80 seed posts; fairness targets not yet met by any model evaluated | B-05; Product Owner decision if targets stay unmet |
+| Integration through the BeeSoft Social API | News, social data and AI analysis through one BeeSoft service; Sentinel holds no provider key; neutral errors; one status entry; enrichment refused by the service (C-02 CL-42 to CL-50) | Implemented and verified locally (1 to 2 December 2026); not deployed: staging still runs the earlier release | Notice N-01 to the Desk Officer (C-08 §6.1); the rollout gates; for production, the dependencies of "Production on NITDA infrastructure" |
 
 ## 4.3 Compliance features already built
 
@@ -218,12 +228,13 @@ Two questions of scope are for the Product Owner, with the DPO (A-05 F-03):
 | Audit trail of sign-ins, changes, exports and downloads; append-only with database triggers; hash-chain seals every 10 minutes checked by `verify_audit_chain`; kept 400 days; Audit Log page and CSV export | Implemented and verified | Tests; PostgreSQL trigger check (C-05) |
 | Password policy (at least 12 characters); a password change revokes every refresh token, so every session, the current one included, ends when its access token expires (within 1 hour); sign-out revokes the refresh token on the server and is audited; rate limits on sign-in and unauthenticated calls | Implemented (rate limits not yet tested) | Tests |
 | Retention purge of collected data (period set by the DPO); erasure and suppression of an author (a suppressed author's posts are also kept out of the run's later steps, so their text never reaches the AI service) | Implemented and verified (erasure does not yet reach derived excerpts, A-05 F-05) | Tests |
-| Enrichment switch: author profiling off until the DPIA approves it, both for the flows' enrichment step and for "Enrich Signal" (the server refuses it with HTTP 409 and queued enrichment tasks skip) | Implemented and verified (A-05 F-01, closed 22 November 2026) | Tests |
-| Data minimisation: AI requests carry post text and platform, never the author's handle; alert emails carry no post text or author | Implemented and verified | Test |
+| Enrichment switch: author profiling off until the DPIA approves it, both for the flows' enrichment step and for "Enrich Signal" (the server refuses it with HTTP 409 and queued enrichment tasks skip); since CL-42 the BeeSoft Social API also refuses enrichment for every client | Implemented and verified (A-05 F-01, closed 22 November 2026); the service's refusal verified locally (2 December 2026) | Tests; verification record of 2 December 2026 |
+| Data minimisation: AI requests carry post text and platform only, with no author field; since CL-45 also without the social data provider's "@author on X" (or Instagram) title line, which the BeeSoft Social API removes and the platform drops before any AI request (this also covers posts stored earlier). **Correction to issue 1.0**, which said the handle was never sent: until CL-45 it reached the AI provider inside the post text through that line. Alert emails carry no post text or author | Implemented and verified locally (2 December 2026: 0 of 427 posts began with the title line); staging still runs the earlier release | Tests; verification record of 2 December 2026 |
 | Output safety: PDF text escaped; CSV formula cells neutralised; report generation checks session ownership | Implemented and verified | Tests |
 | Production settings and deploy kit: hardened containers, own front door with HTTPS and security headers (including a Content-Security-Policy), encrypted backups (in production from the first backup) with a restore test, an SBOM per image per release | Implemented and verified on a local production-mode stack | C-05, C-04, D-12 |
-| AI evaluation harness: accuracy, benign flags, fairness, discovery quality, repeatability, drift | Implemented and verified | Evaluation runs of 22 November 2026 (B-05) |
-| AI traceability: every stored AI result records the provider and model that produced it | Implemented | Tests |
+| AI evaluation harness: accuracy, benign flags, fairness, discovery quality, repeatability, drift; since CL-46 it evaluates a model alias through the BeeSoft Social API | Implemented and verified | Evaluation runs of 22 November 2026 and, through the BeeSoft Social API, of 2 December 2026 (B-05) |
+| AI traceability: every stored AI result records what produced it; since CL-46 the service, the task, the model alias and the alias's build | Implemented; verified locally (2 December 2026) | Tests; verification record of 2 December 2026 |
+| Stored provider data: new posts and articles keep only the service name and the request ID, not the provider's full record (CL-45); a clean-up command for records stored earlier (`scrub_integration_history`, dry run by default; not applied anywhere) | Implemented and verified locally (2 December 2026) | Tests; verification record of 2 December 2026 |
 
 ## 4.4 Console gaps to close in Phase II
 
@@ -256,7 +267,7 @@ them, through the change log (C-02). BeeSoft's view is given for each.
 
 | Candidate | BeeSoft's view |
 |:----------------------------------------|:-----------------------------------------------------------------|
-| Boolean queries (AND, OR, NOT) in directed flows | Should: API Direct's X search accepts advanced operators; each new platform route must be checked (B-04). |
+| Boolean queries (AND, OR, NOT) in directed flows | Should: the social data provider's X search (C-08 P2), which the BeeSoft Social API passes the query to, accepts advanced operators; each new platform route must be checked (B-04). |
 | Language detection at ingestion, with a language filter | Should: it would show which posts are outside the evaluated languages (US-AIQ-05). |
 | Hourly schedules for crisis periods | Should: today the shortest cadence is daily; more runs mean more provider cost (A-06). |
 | Trend detection over time (rising signals) | Should: sentiment trends exist; a rising-volume indicator per signal would support A-07 K1. |
@@ -500,8 +511,10 @@ As a reader, I want the newest articles and posts on the Dashboard, so that I ca
   opening its source. (Implemented)
 - Given I focus on or hover over a feed, then it stops scrolling; given my system asks for reduced motion, then it does
   not scroll. (Implemented)
-- Given news content is shown, then the attribution the news provider's terms require ("Powered by NewsData.io API") is
-  shown with it. (Implemented, 22 November 2026; for PDF reports see US-RPT-01)
+- Given news content is shown, then the news attribution is shown with it: "News: BeeSoft Social API" (CL-47, which
+  supersedes the news provider's own attribution shown from 22 November 2026). BeeSoft holds the news licence (C-08 P3)
+  and is responsible for the attribution its plan requires; BeeSoft to confirm that its plan permits this wording.
+  (Implemented; not yet deployed; for PDF reports see US-RPT-01)
 
 **US-DSH-04 A running flow at a glance**\
 Role: any user · Priority: Should · Status: Partly implemented · B-06: FR-20
@@ -524,12 +537,16 @@ analyses the public posts about them.
 
 - Given I hold *flows: initiate_flow*, when I tick at least one of the eight categories in "Start Autonomous Sentinel
   Flow" and select "Start Flow", then a listening session and its flow are created and the flow starts on the worker.
+- Given the categories, then they are the eight neutral values (politics, economy, security, social, technology,
+  sports, entertainment, other), and each ticked category filters the news fetched (since CL-48; economy, security and
+  social were silently ignored before). (Implemented)
 - Given no category is ticked, then "Start Flow" is disabled and "Select at least one category" is shown.
 - Given the flow runs, then it ingests Nigerian news, creates up to 10 keyword and 10 hashtag signals with the AI (or up
   to 10 from news titles if the AI fails), searches each signal on X and Instagram, stores each new post once, checks
-  it against the watchlists, and analyses sentiment, emotion, content flags and narratives.
-- Given the news provider fails for one category, then the failure is recorded in the flow's errors and the other
-  categories continue.
+  it against the watchlists, and analyses sentiment, emotion, content flags and narratives. An article without full
+  text is used through its description (CL-49).
+- Given news for one category cannot be fetched through the BeeSoft Social API, then the failure is recorded in the
+  flow's errors and the other categories continue.
 
 **US-FLW-02 Start a Directed Sentinel Flow**\
 Role: Operator · Priority: Must · Status: Implemented · B-06: FR-25 to FR-28, NFR-03
@@ -568,8 +585,10 @@ Role: Operator · Priority: Should · Status: Partly implemented · B-06: FR-31,
 
 As an Operator, I want to see where and why a flow failed, so that I can fix the cause or tell ITD.
 
-- Given a provider fails for one keyword, category or platform, then the step records the error and continues with the
-  rest. (Implemented)
+- Given the BeeSoft Social API fails for one keyword, category or platform, then the step records the error and
+  continues with the rest. (Implemented)
+- Given any error from the BeeSoft Social API, then the flow's errors and the system status name the BeeSoft Social API
+  in fixed neutral wording and never a provider; the service's own message goes only to the log (CL-42). (Implemented)
 - Given a required step fails, then the flow is marked failed with the step and the message. (Implemented)
 - Given a failed flow, when I open its session, then I see the failed step and the message. (Planned)
 
@@ -583,6 +602,10 @@ As an Operator, I want flows never to run twice or stay "running" for ever, so t
   failed automatically with the reason. (Planned: the platform's stale-flow clean-up, corrected on 22 November 2026,
   marks flows still running after 24 hours as failed, but nothing runs it automatically yet; meanwhile an Operator
   terminates such a flow on its session page.)
+- Given a request to the BeeSoft Social API, then it ends within a bounded time (the platform's time-outs: 75 seconds
+  for news and social search, 330 seconds for AI and 210 seconds for enrichment, each the service's own time budget
+  plus 30 seconds), instead of waiting up to 30 minutes for a provider, as the earlier release could (CL-49).
+  (Implemented)
 
 ## 5.6 Schedules
 
@@ -717,12 +740,13 @@ As an Analyst, I want to request author profiles and threads for a signal, once 
 understand who drives it.
 
 - Given author enrichment is switched off (the default until the DPIA approves it), then the server refuses the request
-  with HTTP 409 without calling the scraping provider, and enrichment tasks already queued are skipped. (Implemented
+  with HTTP 409 without calling the BeeSoft Social API, and enrichment tasks already queued are skipped. (Implemented
   and verified, 22 November 2026; A-05 F-01 closed)
 - Given author enrichment is switched off, then "Enrich Signal" is not offered. (Planned: today the button is shown and
   the refusal is not displayed, US-CON-04.)
 - Given enrichment is approved and switched on, when I select "Enrich Signal", then the enrichment is queued and I see
-  the result or the error. (NITDA decision)
+  the result or the error. (NITDA decision; the BeeSoft Social API, which refuses enrichment for every client today,
+  would then also have to grant it to the production client key.)
 
 ## 5.9 Alerts and watchlists
 
@@ -772,6 +796,8 @@ collected.
 - Given an invalid regular expression or email address, then the server refuses it with the reason. (Implemented)
 - Given the form checks a regular expression, then it applies the server's rules. (Planned)
 - Given I empty a field when editing, then it is saved empty. (Planned)
+- Given a watchlist entry written as "@handle", then it also matches the posts of that author (since CL-45).
+  (Implemented)
 
 **US-ALR-05 Know when new alerts arrive**\
 Role: any user · Priority: Should · Status: Implemented · B-06: FR-21
@@ -847,8 +873,8 @@ As an Analyst, I want to produce a report from a template, so that I can brief m
   Trend Report), its required session, signal or number of days (1 to 365) and a format (PDF, CSV or JSON), and select
   "Generate", then the report is created. (Implemented and verified)
 - Given a session I may not see (Section 3.3), then generation for it is refused. (Implemented and verified)
-- Given a PDF report lists news articles, then it carries the attribution the news provider's terms require
-  ("Powered by NewsData.io API"). (Planned; A-05 F-07)
+- Given a PDF report lists news articles, then it carries the same news attribution as the dashboard ("News: BeeSoft
+  Social API", CL-47), or the wording BeeSoft's news plan requires. (Planned; A-05 F-07)
 
 **US-RPT-02 Download a report**\
 Role: Analyst · Priority: Must · Status: Partly implemented · B-06: FR-62
@@ -928,8 +954,11 @@ Role: DPO · Priority: Must · Status: Partly implemented · B-06: FR-69, FR-91
 
 As the DPO, I want author analysis bounded by the DPIA, so that profiling happens only as approved.
 
-- Given `ENRICHMENT_ENABLED` is off (the default), then no path calls the scraping provider. (Implemented and verified
-  for the flow step and, since 22 November 2026, for the signal action, US-SIG-04.)
+- Given `ENRICHMENT_ENABLED` is off (the default), then no path requests enrichment. (Implemented and verified for the
+  flow step and, since 22 November 2026, for the signal action, US-SIG-04.)
+- Given any client key, then the BeeSoft Social API refuses enrichment, so no request reaches the enrichment provider
+  (C-08 P4) until the DPIA approves enrichment (CL-42). (Implemented and verified locally, 2 December 2026: refused
+  with HTTP 403)
 - Given Deep Trace data, then it is deleted with its session at the end of the retention period and by an author's
   erasure. (Implemented for profile enrichment)
 - Given any person shown in Deep Trace, then no score or label is presented as a risk or threat assessment unless the
@@ -1048,9 +1077,10 @@ Role: Administrator · Priority: Should · Status: Partly implemented · B-06: F
 
 As an Administrator, I want live service health and resource use, so that I notice problems before users do.
 
-- Given System, then I see the live status of the database, cache, task queue and workers and provider configuration,
-  and CPU, memory, storage and database metrics. (Back end implemented; console Planned: today the page shows fixed
-  illustrative values.)
+- Given System, then I see the live status of the database, cache, task queue and workers and of the BeeSoft Social API
+  (one entry since CL-42: unconfigured, unhealthy, unavailable, healthy or degraded, with each capability's state and
+  the service's version; no provider is named), and CPU, memory, storage and database metrics. (Back end implemented;
+  console Planned: today the page shows fixed illustrative values.)
 - Given a user who is not an Administrator, then System is not in the menu and the page shows nothing. (Planned)
 
 **US-SYS-02 Health checks for monitoring**\
@@ -1100,9 +1130,10 @@ Role: Operator · Priority: Must · Status: Implemented; NITDA decision (B-04) �
 As an Operator, I want X and Instagram monitoring to continue through a route the platforms accept, so that coverage
 does not stop.
 
-- Given flows today, then X and Instagram posts are collected through API Direct. (Implemented)
-- Given B-04 requires another route (for example X's Enterprise API), then a new adapter is added to the provider
-  registry and the flow steps do not change.
+- Given flows today, then X and Instagram posts are collected through the BeeSoft Social API, whose social data
+  provider is C-08 P2 (Phase I called that provider directly). (Implemented)
+- Given B-04 requires another route (for example X's Enterprise API), then the route is connected behind the platform's
+  social data interface (today served by the BeeSoft Social API), and the flow steps do not change.
 
 **US-PLT-05 Platforms everywhere**\
 Role: Analyst · Priority: Must · Status: Planned · B-06: FR-85
@@ -1156,11 +1187,18 @@ As the DPO, I want an objecting author's posts never collected again, so that th
   text never reaches the AI service. (Implemented and verified, 22 November 2026; A-05 F-04 closed)
 
 **US-DPR-04 Send providers only what they need**\
-Role: DPO · Priority: Must · Status: Implemented and verified · B-06: FR-95
+Role: DPO · Priority: Must · Status: Implemented and verified (CL-45: verified locally) · B-06: FR-95
 
 As the DPO, I want the least personal data to leave the platform, so that processing abroad is minimised.
 
-- Given any AI request about posts, then it carries the post number, platform and text, and never the author's handle.
+- Given any AI request about posts, then it carries the post number, platform and text, with no author field and no
+  leading "@author on X" (or Instagram) title line: the BeeSoft Social API removes that line from new posts and the
+  platform drops it before any AI request, also for posts stored earlier (CL-45; verified locally on 2 December 2026).
+  Correction to issue 1.0, which marked "never the author's handle" as verified: until CL-45 the handle reached the AI
+  provider inside the post text through that line. The release that staging still runs keeps that behaviour until the
+  integration release is deployed.
+- Given any request to the BeeSoft Social API, then it is a POST with a JSON body, so search terms and text never
+  appear in addresses or logs, and the service stores nothing (C-08 P0).
 - Given any alert email, then it carries no post text and no author.
 
 **US-DPR-05 No profiling without approval**\
@@ -1174,12 +1212,15 @@ As the DPO, I want author profiling to stay off until I approve it, so that no p
   already queued are skipped. (Implemented and verified, 22 November 2026; A-05 F-01 closed)
 
 **US-DPR-06 Keep only the provider fields needed**\
-Role: DPO · Priority: Should · Status: NITDA decision · B-06: FR-96
+Role: DPO · Priority: Should · Status: Partly implemented; NITDA decision · B-06: FR-96
 
 As the DPO, I want to decide which fields of the providers' records are kept, so that nothing unneeded is stored.
 
-- Given the DPO's decision (A-09, D-06), then the platform stores only the fields decided, and the providers' full
-  records are no longer kept if the DPO so decides.
+- Given new posts and articles, then the provider's full record is not kept: only the service name and the request ID
+  are stored with the platform's own fields (CL-45). (Implemented and verified locally, 2 December 2026)
+- Given posts and articles stored before CL-45, then their provider records are removed when `scrub_integration_history`
+  is applied, after a backup. (Implemented; dry run only so far: not applied anywhere)
+- Given the DPO's decision (A-09, D-06), then the platform stores only the fields decided. (NITDA decision)
 
 ## 5.18 AI quality and oversight
 
@@ -1201,10 +1242,13 @@ fairness.
 
 - Given `python manage.py evaluate_ai`, then it reports accuracy, flags on benign posts, fairness per group, discovery
   quality, repeatability and drift against the B-06 targets, and saves the results.
-- Given a change of model or prompt, then the evaluation runs first, and its results are recorded (B-05) and the change
-  notified (C-02) before it reaches production.
-- Given the evaluation of 22 November 2026 found that no model meets every proposed fairness target, then the Product
-  Owner decides how to proceed if this is still so at the end of Month 4 (A-02, B-05).
+- Given a change of model alias (in the platform's settings, or of the client's default in the BeeSoft Social API) or
+  of a prompt, then the evaluation runs first (`evaluate_ai --model <alias>` for a candidate alias), its results are
+  recorded (B-05), and the change is notified (C-08 §6.1) and logged (C-02) before it reaches production.
+- Given the evaluations of 22 November 2026 and of 2 December 2026 (through the BeeSoft Social API, alias `bsa-ai-1`:
+  three of five dimensions below the proposed target on the largest gap between group means) found that no model meets
+  every proposed fairness target, then the Product Owner decides how to proceed if this is still so at the end of
+  Month 4 (A-02, B-05).
 
 **US-AIQ-03 Change the AI model without changing code**\
 Role: ITD operations (with BeeSoft) · Priority: Must · Status: Implemented and verified · B-06: FR-101, FR-102
@@ -1212,12 +1256,16 @@ Role: ITD operations (with BeeSoft) · Priority: Must · Status: Implemented and
 As ITD operations, I want to set the AI model in configuration, so that a provider's retirement of a model does not
 need a new release.
 
-- Given `GEMINI_MODEL`, or a per-task setting (`GEMINI_DISCOVERY_MODEL`, `GEMINI_SENTIMENT_MODEL`,
-  `GEMINI_NARRATIVE_MODEL`), when it is set and the services restart, then the platform uses that model for those tasks.
-- Given no setting, then the default is `gemini-3.5-flash-lite` (since 22 November 2026, before `gemini-2.5-flash`
-  shuts down on 1 December 2026).
-- Given any stored AI result, then it records the provider and model that produced it, so results from before and
-  after a change can be told apart. (Implemented, 22 November 2026)
+- Given `SENTINEL_AI_MODEL` (every task), or a per-task setting (`SENTINEL_AI_DISCOVERY_MODEL`,
+  `SENTINEL_AI_SENTIMENT_MODEL`, `SENTINEL_AI_NARRATIVE_MODEL`), set to a model alias of the BeeSoft Social API (for
+  example `bsa-ai-1`), when the services restart, then the platform asks for that alias for those tasks; a per-task
+  setting wins over `SENTINEL_AI_MODEL`, and an alias the service does not know is refused (CL-46).
+- Given no setting, then no model is sent and the BeeSoft Social API uses the client's default alias, `bsa-ai-1` for
+  every client: the default model chosen on 22 November 2026, before the AI provider (C-08 P1) shut down the model
+  Phase I used on 1 December 2026. B-05 names the model behind each alias.
+- Given any stored AI result, then it records the service, the task, the model alias and the alias's build that
+  produced it, so results from before and after a change can be told apart. (Implemented, 22 November 2026; alias and
+  build since CL-46, verified locally on 2 December 2026)
 
 **US-AIQ-04 People decide, not the AI**\
 Role: Analyst; DPO · Priority: Must · Status: Implemented · B-06: FR-99
@@ -1307,8 +1355,8 @@ As an ITSA&G reviewer, I want an SBOM for every release, so that components and 
 | Written platform confirmations and access routes (X Enterprise for a government end user, Meta, Google for YouTube, TikTok) | US-PLT-01 to US-PLT-04; any live collection | NITDA, with BeeSoft's support | B-04 |
 | DPIA approval, classification and retention period | Live data on NITDA's infrastructure; US-DTR-02 to US-DTR-04; US-SIG-04; US-DPR-01 | NITDA DPO | A-09, D-06 |
 | Production VM(s) in Nigeria, hostname, network, TLS and backup storage | US-OPS-01, US-OPS-02; UAT in the target environment | NITDA ITD | B-02, D-12 |
-| Lawful basis and public-interest mandate; transfer basis for providers abroad (AI, social data, news, email) | Live data | NITDA Legal Unit, DPO | D-06 |
-| Provider accounts in NITDA's name | Flows and emails in production | NITDA | A-06 |
+| Lawful basis and public-interest mandate; transfer basis for the BeeSoft Social API (Finland, in transit) and for the providers abroad (AI, social data, news, email) | Live data | NITDA Legal Unit, DPO | D-06 |
+| NITDA–BeeSoft processor agreement for the BeeSoft Social API, which reaches the providers behind it (C-08, P1 to P4) on BeeSoft's accounts (CL-44); the DPO's decision on production data in transit through Finland; ITD's outbound rule from the production VM to the BeeSoft Social API; NITDA's own email account (C-08 P5) | Flows and emails in production | NITDA Procurement and Legal Unit; DPO; ITD; NITDA (email account) | C-08, D-06, B-02, A-06 |
 | UAT business users | Acceptance (Section 8) | Product Owner | C-06 |
 | Licensed software testing organisation | VAPT before go-live | ITSA&G, BeeSoft | D-02 |
 | NITDA PRD template | Final format of this document | ITD | 1.3 |
@@ -1317,7 +1365,10 @@ As an ITSA&G reviewer, I want an SBOM for every release, so that components and 
 
 - Staging holds test data only; NITDA live data is processed only on NITDA's infrastructure after the DPIA.
 - NITDA's VM provides disk encryption (B-02, B-03).
-- The Gemini paid tier is used in production (data not used to improve Google's products).
+- The AI provider behind the BeeSoft Social API (C-08 P1) is used on a paid tier, on BeeSoft's account, so that data
+  is not used to improve the provider's products; BeeSoft, as account holder, to confirm the tier (C-08).
+- Staging and production reach the BeeSoft Social API with separate client keys, each with its own capabilities, rate
+  limits and daily quotas (C-08 P0).
 
 ## 7.3 Constraints
 
@@ -1326,7 +1377,10 @@ As an ITSA&G reviewer, I want an SBOM for every release, so that components and 
 - DSGF: no deployment without the signed DS Clearance Certificate and the Deployment Approval.
 - Platform terms: X makes content available to a government end user only on an Enterprise plan and prohibits
   surveillance and monitoring uses without its written approval; Meta prohibits automated collection and surveillance
-  uses. A third-party data provider does not remove these terms.
+  uses. A third-party data provider, now behind the BeeSoft Social API, does not remove these terms.
+- By design (CL-43), production's requests to the BeeSoft Social API and its answers pass through BeeSoft's server at
+  Hetzner, Helsinki (Finland), which also runs test systems; they are not stored there (C-08 P0; D-06). An instance in
+  Nigeria is the recorded alternative; the DPO decides (Section 10).
 - The platform runs on one VM; capacity grows by enlarging it (B-01, B-06).
 
 # 8. Acceptance
@@ -1345,8 +1399,8 @@ A story is done when its code has been reviewed by pull request; its tests are w
 the console and the API agree; the OpenAPI description, the user manual and the administrator guide are updated (C-07);
 the security scans show no new critical or high finding; the evidence is filed; and any change of scope is in the
 change log (C-02). Review by pull request, with branch protection and continuous integration (CI) running the tests
-and scans, is not yet in place: Phase I and the changes of 22 November 2026 were made without recorded review. It is
-set up in Month 2 (A-02 section 4; D-08).
+and scans, is not yet in place: Phase I, the changes of 22 November 2026 and the move to the BeeSoft Social API were
+made without recorded review. It is set up in Month 2 (A-02 section 4; D-08).
 
 ## 8.3 Release rule
 
@@ -1377,5 +1431,9 @@ Decisions needed:
 - NITDA DPO: retention period (US-DPR-01); DPIA, including author enrichment and Deep Trace (US-DTR-02 to US-DTR-05,
   US-SIG-04); provider fields kept (US-DPR-06); top-authors analytics (US-ANL-03).
 - NITDA, with BeeSoft: platform access routes (B-04; US-PLT-01 to US-PLT-04).
-- NITDA ITD: production environment (B-02); provider accounts in NITDA's name (A-06).
+- NITDA ITD: production environment (B-02), including the outbound rule from the production VM to the BeeSoft Social
+  API; NITDA's own email account (C-08 P5).
+- NITDA Procurement and Legal Unit: the NITDA–BeeSoft processor agreement for the BeeSoft Social API (C-08).
+- NITDA DPO: whether production data may pass through Finland in transit, or an instance in Nigeria is required
+  (D-06).
 - ITD: the NITDA PRD template (1.3).

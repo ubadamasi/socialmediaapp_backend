@@ -2,9 +2,12 @@
 ref: C-07
 title: User Manual, Administrator Guide and Training Material (draft)
 item: Draft user manual, administrator guide and training material
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Providers no longer named: news, posts and AI analysis come through the BeeSoft Social API (sections 2.1 and 2.2); dashboard attribution \"News: BeeSoft Social API\" (4.1) and PDF attribution still to be added (4.9); enrichment also refused by the service; the system status entry of the BeeSoft Social API and what to do for each state (5.6); settings table with BEESOFT_SOCIAL_API_URL, BEESOFT_SOCIAL_API_KEY and the SENTINEL_AI_* model aliases, no provider keys (5.8); the evaluation of 2 December 2026 (2.4); glossary; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -14,10 +17,11 @@ Media Trends Analytics Platform (shown in the console as NITDA-SMTAP; code name 
 review by the Product Owner and the users before UAT, as checklist item C-07 asks. The final version, updated after
 UAT, is delivered as D-11.
 
-It describes the console as it is in the release candidate of 22 November 2026, page by page, in the console's own
-words. Where a page does not yet behave as it should, the text says so and names the open defect (C-01, section 5;
-summary in section 6 below). Screenshots will be added from the production-like environment on NITDA's
-infrastructure before UAT.
+It describes the console as it is in the release candidate of 22 November 2026, with the changes of issue 1.1
+(2 December 2026: news, social data and AI analysis through the BeeSoft Social API, C-02 CL-42 to CL-50; implemented
+and verified locally, not yet deployed), page by page, in the console's own words. Where a page does not yet behave
+as it should, the text says so and names the open defect (C-01, section 5; summary in section 6 below). Screenshots
+will be added from the production-like environment on NITDA's infrastructure before UAT.
 
 This manual replaces the Phase I manual's description of Deep Trace, which described functions that do not exist
 (A-05, finding F-09).
@@ -48,11 +52,11 @@ Table: Who should read what
 
 The platform follows public discussion in Nigeria on social media and in the news.
 
-- A **flow** is one monitoring run. An **autonomous flow** reads recent Nigerian news (NewsData.io), asks the AI
-  service (Google Gemini) to propose search terms (keywords and hashtags), collects public posts that match them from
-  X and Instagram (through API Direct, a social-data service), and has the AI service score each post's sentiment,
-  emotion and possible harmful content, and summarise the narratives. A **directed flow** does the same from keywords
-  and hashtags that you enter.
+- A **flow** is one monitoring run. An **autonomous flow** reads recent Nigerian news, asks the AI to propose search
+  terms (keywords and hashtags), collects public posts that match them from X and Instagram, and has the AI score each
+  post's sentiment, emotion and possible harmful content, and summarise the narratives. A **directed flow** does the
+  same from keywords and hashtags that you enter. The news, the posts and the AI analysis come through the **BeeSoft
+  Social API**, BeeSoft's integration service; the providers behind it are listed in C-08.
 - Each flow creates a **listening session** that holds what it collected.
 - A **signal** is a keyword or hashtag the platform follows, with its volume, sentiment and emotion.
 - An **alert** groups content flags: posts that the AI scores as likely hate speech, harassment or incitement
@@ -72,6 +76,10 @@ capability: its page is a preview with sample data (section 4.10).
 | Staging | https://sentinel.beesoft.com.ng | BeeSoft's server, for development testing and demonstration only. Never used for NITDA's live data or operational work |
 
 Table: Environments
+
+From the release of issue 1.1 (not yet deployed), the news, the posts and the AI analysis come, in every environment,
+through the BeeSoft Social API, BeeSoft's service on its server at Hetzner, Helsinki, Finland. It passes the data on
+and stores nothing (C-08).
 
 ## 2.3 Roles
 
@@ -112,8 +120,8 @@ refuses the action and the console shows an error message.
 3. AI results (sentiment, emotion, content flags, narratives, proposed keywords) are aids to reading, not findings
    about a person. A person reviews every alert before anything is done. Use sentiment in aggregate (signal,
    session, period). Do not compare political parties, ethnic or religious groups, states or genders on AI
-   sentiment alone: the evaluation of 22 November 2026 found that the models do not treat every group alike (C-01,
-   section 4.4).
+   sentiment alone: the evaluations of 22 November and 2 December 2026 found that the AI does not treat every group
+   alike (C-01, section 4.4; B-05 §5.4).
 4. If someone asks about, or objects to, the use of their data, pass the request to the NITDA Data Protection Officer.
    Do not act on it yourself.
 5. Report a suspected security problem (for example an account you did not use, or data where it should not be) at
@@ -207,8 +215,9 @@ computer, also close the browser.
   dashboard's figures, like the Analytics page's, are computed at most once a minute, so they can be up to a minute
   old.
 - **Signal field.** A three-dimensional view of up to 20 signals. Select one to open its page.
-- **Recent News.** The latest articles collected. Select one to open the source in a new tab. The card shows
-  "Powered by NewsData.io API": the articles come from NewsData.io, whose terms require this attribution.
+- **Recent News.** The latest articles collected. Select one to open the source in a new tab. Below the articles the
+  card shows "News: BeeSoft Social API": the articles come through the BeeSoft Social API, and BeeSoft holds the news
+  licence and the attribution it requires (C-08).
 - **Recent Posts.** The latest posts collected, each with the platform, the author's name or handle, a sentiment
   colour, the text, the number of engagements and the time. Select one to open it on X or Instagram.
 - **View Flow.** Shown while a flow you started is running; opens the flow view (section 4.2).
@@ -242,8 +251,13 @@ Analysis, Insight Enrichment) and counters (Articles, Signals, Posts, Analysis, 
 "View Flow" reopens it. The top bar shows the progress meanwhile. While a flow runs in your browser, both start
 buttons are disabled. A flow takes a few minutes or longer, depending on the number of posts.
 
+**A flow that finds nothing.** If the BeeSoft Social API cannot be reached, a flow retries and then ends "Completed"
+with no articles and no posts. If that happens with search terms that normally find posts, tell an administrator, who
+asks the server operator to check the platform's status (section 5.6).
+
 **Enrichment.** The last stage, Insight Enrichment (author profiles), is switched off for the whole platform until the
-DPO approves it in the DPIA. It is skipped and collects nothing.
+DPO approves it in the DPIA. It is skipped and collects nothing. The BeeSoft Social API also refuses enrichment for
+every client.
 
 **Stop a flow.** Use **Terminate** on the session's page (section 4.3). **In this draft, "Stop Flow" on the Flows page
 only stops following the flow in your browser; the flow continues on the server (KD-05).**
@@ -420,8 +434,8 @@ message (KD-12).
 
 Reports contain post text and authors' handles (section 2.4, rule 2). The platform protects the files it produces:
 PDF reports print text as text, and in CSV files a cell that begins with `=`, `+`, `-` or `@` cannot run as a formula.
-Downloads are recorded in the audit trail. PDF reports that list news articles do not yet show the attribution
-"Powered by NewsData.io API" that the news provider's terms require; it is to be added (A-05, F-07).
+Downloads are recorded in the audit trail. PDF reports that list news articles do not yet show the news attribution
+that the dashboard shows; it is to be added (A-05, F-07).
 
 ## 4.10 Deep Trace (preview)
 
@@ -598,10 +612,28 @@ security incident and follow D-12 ("Broken audit chain"); NITDA is told within 2
 The console's System page shows fixed sample values and must not be used for monitoring (KD-03, section 4.11). The
 server operator checks the platform's health with `bash dc.sh ps` (every service and its health), the availability
 address `/api/v1/system/health/` (it checks the database; availability probes use it), `/health/` (it shows only that
-the API process answers), the administrator-only status endpoint `/api/v1/system/status/` (it says whether each
-provider key is set) and the backup status (D-12, "Monitoring"). Report problems to BeeSoft's support contact,
-Ahmad Abbati Bako (+2347031015096, ahmadabbati@beesoft.com.ng), with the priority in D-12 (P1 4 hours, P2 24 hours,
-P3 5 working days).
+the API process answers), the administrator-only status endpoint `/api/v1/system/status/` (the database, the cache,
+the task queue and the BeeSoft Social API, below) and the backup status (D-12, "Monitoring"). Report problems to
+BeeSoft's support contact, Ahmad Abbati Bako (+2347031015096, ahmadabbati@beesoft.com.ng), with the priority in D-12
+(P1 4 hours, P2 24 hours, P3 5 working days).
+
+**The BeeSoft Social API entry.** `/api/v1/system/status/` has one entry, `beesoft_social_api`, for the service through
+which news, posts and AI analysis come. It comes from one request to the service's own status, which calls no
+provider.
+
+| Status | Meaning | What to do |
+|:---|:----------|:----------|
+| healthy | The service is configured and reachable, and every capability granted to the platform works. The entry lists each capability (enrichment shows as scraping "disabled") and the service's version | Nothing |
+| degraded | The service answers, but a capability granted to the platform (news, social data or AI) is failing | Flows may end with fewer results or none. Report it to BeeSoft's support contact |
+| unavailable | The service cannot be reached or did not answer properly | The server operator checks the server's outbound HTTPS to `social-api.beesoft.com.ng`; report it to BeeSoft's support contact |
+| unhealthy | The service refused the platform's client key (or its address) | Report it to BeeSoft's support contact; flows cannot collect data meanwhile |
+| unconfigured | `BEESOFT_SOCIAL_API_URL` or `BEESOFT_SOCIAL_API_KEY` is not set | The server operator sets them (section 5.8) |
+
+Table: The BeeSoft Social API entry of the system status
+
+Errors from the service are recorded in neutral words that name the BeeSoft Social API, never a provider. The worker's
+log records each failed request with its request ID; give that ID to BeeSoft, which finds the same request in the
+service's log.
 
 ## 5.7 Retention and data-subject requests
 
@@ -622,7 +654,8 @@ sets the period (`DATA_RETENTION_DAYS`) and can preview a purge with `purge_coll
    the DPO's reference and `--requested-by` with the requesting administrator's email.
 6. The administrator checks the Audit Log for `data.erase_author` and gives the result to the DPO.
 7. The DPO answers the person. The command does not reach excerpts kept in signal summaries and narrative results, or
-   copies in backups until they expire after 14 days (A-05, finding F-05); the DPO decides how to treat them.
+   copies in backups until they expire after 14 days (A-05, finding F-05); the DPO decides how to treat them. The
+   BeeSoft Social API stores nothing, so it holds no copy.
 
 The console has no erasure screen. The details of the procedure are the DPO's (D-06).
 
@@ -634,13 +667,14 @@ D-07 (Technical Documentation) and D-12 describe each one.
 
 | Setting | Effect | Decided by |
 |:---|:----------|:---|
-| `ENRICHMENT_ENABLED` | Author profiling (enrichment, Deep Trace back end). Off | NITDA DPO (DPIA) and Product Owner |
+| `ENRICHMENT_ENABLED` | Author profiling (enrichment, Deep Trace back end). Off. The BeeSoft Social API also refuses enrichment: it is granted to no client key | NITDA DPO (DPIA) and Product Owner |
 | `DATA_RETENTION_DAYS` | Retention of collected data; 0 keeps everything | NITDA DPO |
 | `AUDIT_RETENTION_DAYS` | Retention of audit events: 400 days, never less than 366 | ITSA&G |
 | `MFA_REQUIRED_ROLE_LEVEL` | Lowest role level that must use two-step sign-in: 40 (Administrator) | ITSA&G |
-| `GEMINI_MODEL`, and per task `GEMINI_DISCOVERY_MODEL`, `GEMINI_SENTIMENT_MODEL`, `GEMINI_NARRATIVE_MODEL` | AI model; default `gemini-3.5-flash-lite`. Changed only after evaluation and notice (A-01 clause AD-11) | Product Owner; ITSA&G |
+| `SENTINEL_AI_MODEL`, and per task `SENTINEL_AI_DISCOVERY_MODEL`, `SENTINEL_AI_SENTIMENT_MODEL`, `SENTINEL_AI_NARRATIVE_MODEL` | The AI model, named by the BeeSoft Social API's alias (for example `bsa-ai-1`; B-05 names the model behind each alias). A task's own setting wins over `SENTINEL_AI_MODEL`. Empty by default: the service then uses the default of the platform's client key (`bsa-ai-1`). Changed only after evaluation (`evaluate_ai --model`) and notice (A-01 clause AD-11; C-08 §6.1) | Product Owner; ITSA&G |
 | `ALERT_NOTIFICATION_EMAILS`, `DEFAULT_FROM_EMAIL` | Who receives alert emails; the sender address | Product Owner |
-| Provider accounts (news, social data, AI, email) | Which accounts the platform uses | Product Owner |
+| `BEESOFT_SOCIAL_API_URL`, `BEESOFT_SOCIAL_API_KEY` | The address of the BeeSoft Social API (`https://social-api.beesoft.com.ng` by default) and the platform's client key, which BeeSoft issues for each environment. The key is sent with the deploy kit (`deploy.sh --keys`) and never displayed. The platform holds no news, social data or AI provider key | BeeSoft (issues the key); ITD (outbound HTTPS to the address) |
+| Email account | Which email account sends alert emails (NITDA's own in production) | Product Owner |
 | Rate limits (`SENTINEL_AUTH_RATE`, `SENTINEL_MFA_RATE`, `SENTINEL_ANON_RATE`) | Sign-in and other limits | ITSA&G |
 | `SENTINEL_BACKUP_AGE_RECIPIENT` | Backup encryption key (the custodian's public key), given at installation so that the first backup is already encrypted | ITD; backup custodian |
 | `SENTINEL_TLS` | How HTTPS certificates are provided | ITD |
@@ -663,7 +697,7 @@ Table: Settings changed by the server operator
 
 Table: Administrator's routine
 
-# 6. Known limitations of this draft (22 November 2026)
+# 6. Known limitations of this draft (2 December 2026)
 
 BeeSoft fixes these before UAT (C-01, section 5), except KD-01: the Deep Trace preview is kept as it is until BeeSoft
 and the Product Owner decide otherwise (C-01, decision 4). KD-02, KD-07, KD-08 and KD-10, listed in C-01, were fixed
@@ -836,12 +870,14 @@ UAT and for D-11.
 |:---|:----------|
 | Alert | A group of content flags for one signal, one flag type and one day, with a severity from 0 to 100 |
 | Autonomous flow | A flow that starts from news and lets the AI propose what to search |
+| BeeSoft Social API | BeeSoft's integration service, through which the platform receives news, social posts and AI analysis; it stores nothing |
 | Bucket date | The day an alert groups flags for |
 | Content flag | A post scored by the AI as likely hate speech, harassment or incitement (0.5 or more), or matched by a watchlist |
 | Directed flow | A flow that searches keywords and hashtags you supply |
 | DPIA | Data protection impact assessment, approved by the NITDA DPO and filed with the NDPC |
 | Enrichment | Collecting authors' profiles and threads; switched off until the DPIA approves it |
 | Flow | One monitoring run: collection and analysis |
+| Model alias | The name by which the platform chooses an AI model through the BeeSoft Social API, for example `bsa-ai-1`; an alias always means the same model |
 | Recovery code | A one-time code that replaces the authenticator code once |
 | Server operator | The engineer with shell access to the server |
 | Session (listening session) | What one flow collected and analysed |

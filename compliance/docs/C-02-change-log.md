@@ -2,9 +2,12 @@
 ref: C-02
 title: Change Log
 item: Change log of scope, design, hosting, integration and data changes, with impact
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "New entries CL-42 to CL-50, notified in advance with notice N-01; past entries refer to providers by their C-08 IDs and to models by alias; status updates to CL-01, CL-05, CL-06, CL-09, CL-14, CL-20, CL-27 and CL-32; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -21,6 +24,14 @@ this log: fixes for defects found in the review of the console and in the first 
 enrichment switch (CL-06). CL-34 to CL-39 record the changes made after the image and DAST scans of 22 and 23 November;
 CL-40 and CL-41 record two earlier changes that the review of this log found missing: the console's display of post
 authors, and the deployment stack that replaced Phase I's Docker files.
+
+Issue 1.1 (2 December 2026) adds CL-42 to CL-50: the move of news, social data and AI analysis to the BeeSoft Social
+API, BeeSoft's own service (C-08, P0), with the changes that come with it. These changes are notified in advance, with
+notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging. They are implemented and verified on a
+developer machine (`compliance/evidence/verification/2026-12-02_beesoft-social-api.md`) and are not deployed: staging
+still runs the earlier release, and production does not exist yet. In this issue, past entries refer to the providers
+by their C-08 IDs (P1 to P4) and to AI models by the BeeSoft Social API's aliases (B-05 maps aliases to models); their
+facts are unchanged. Entries that later changes supersede or complete carry a status update.
 
 | Element of checklist item C-02 | Where |
 |:---|:---|
@@ -60,44 +71,45 @@ compliance release of 22 and 23 November 2026, CL-01 to CL-19 before this log ex
 pack, after implementation but before any deployment to production (none of them is in production, and production
 does not exist yet), and asks the Desk Officer to accept the late notice. From this issue on, BeeSoft follows the
 procedure above. CL-01 and CL-14 are proposed or open and are not yet implemented. Every decision below is pending: the
-classifications are BeeSoft's proposals.
+classifications are BeeSoft's proposals. CL-42 to CL-50 (issue 1.1) are notified before implementation on staging,
+with notice N-01 of 2 December 2026; production follows NITDA's decisions on them (section 5).
 
 # 3. Register
 
 | ID | Date | Type | Change | Notified to Desk Officer | Decision | Status |
 |:---|:---|:---|:---------|:---|:---|:------|
-| CL-01 | 22 Nov 2026 | Hosting | Production on NITDA's infrastructure in Nigeria; staging on BeeSoft's infrastructure for testing and demonstration only | With this pack | Pending (ITD, B-02) | Proposed. Staging in use since 19 Nov 2026; production awaits ITD |
+| CL-01 | 22 Nov 2026 | Hosting | Production on NITDA's infrastructure in Nigeria; staging on BeeSoft's infrastructure for testing and demonstration only | With this pack | Pending (ITD, B-02) | Proposed. Staging in use since 19 Nov 2026; production awaits ITD. Account-holder part superseded by CL-44 (proposed) |
 | CL-02 | 22 Nov 2026 | Design | Two-step sign-in, required for administrators | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
 | CL-03 | 22 Nov 2026 | Design | Append-only audit trail kept 400 days | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
 | CL-04 | 22 Nov 2026 | Data | Collected-data retention; author erasure and suppression | With this pack, before deployment to production | Pending (DPO sets the period) | Implemented in the 22 Nov 2026 release |
-| CL-05 | 22 Nov 2026 | Data (minimisation) | Author handles removed from AI prompts | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
-| CL-06 | 22 Nov 2026 | Data and scope | Enrichment (author profiling) switched off until the DPIA approves it | With this pack, before deployment to production | Pending (DPO, Product Owner) | Implemented in the 22 Nov 2026 release; the gap found (KD-02) closed by CL-20 |
+| CL-05 | 22 Nov 2026 | Data (minimisation) | Author handles removed from AI prompts | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release. Completed by CL-45: until then the handle still reached the AI provider inside the post text |
+| CL-06 | 22 Nov 2026 | Data and scope | Enrichment (author profiling) switched off until the DPIA approves it | With this pack, before deployment to production | Pending (DPO, Product Owner) | Implemented in the 22 Nov 2026 release; the gap found (KD-02) closed by CL-20. Still off; since CL-42 also refused at the BeeSoft Social API |
 | CL-07 | 22 Nov 2026 | Design (AI defect fix) | Sentiment results paired with posts by post number | With this pack, for information | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-08 | 22 Nov 2026 | Design (AI) | Neutrality instruction in the sentiment prompt | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
-| CL-09 | 22 Nov 2026 | Integration (AI model) | Default model changed from `gemini-2.5-flash` to `gemini-3.5-flash-lite`; per-task model settings | With this pack, before deployment to production | Pending (Product Owner; ITSA&G) | Implemented in the 22 Nov 2026 release |
+| CL-09 | 22 Nov 2026 | Integration (AI model) | Default model changed from the earlier default model (since shut down by the AI provider) to the model now named `bsa-ai-1`; per-task model settings | With this pack, before deployment to production | Pending (Product Owner; ITSA&G) | Implemented in the 22 Nov 2026 release. Models now traced by alias (CL-46) |
 | CL-10 | 22 Nov 2026 | Design (operations) | Encrypted database backups | With this pack, before deployment to production | Pending (ITD: custodian, storage) | Implemented in the 22 Nov 2026 release |
 | CL-11 | 22 Nov 2026 | Design (supply chain) | SBOM for every image of every release | With this pack, for information | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-12 | 22 Nov 2026 | Hosting (design) | Sentinel's own front door for production | With this pack, before deployment to production | Pending (ITD chooses TLS mode) | Implemented in the 22 Nov 2026 release |
 | CL-13 | 22 Nov 2026 | Hosting (design) | Configurable container sizes | With this pack, for information | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
-| CL-14 | 22 Nov 2026 | Integration | Apify actor for X threads retired by Apify | With this pack | Pending | Open; no action while enrichment is off |
+| CL-14 | 22 Nov 2026 | Integration | The enrichment provider's (C-08 P4) actor for X threads withdrawn by the provider | With this pack | Pending | Open; no action while enrichment is off. Enrichment still off and, since CL-42, also refused at the BeeSoft Social API |
 | CL-15 | 22 Nov 2026 | Design (security) | Access-control and output hardening | With this pack, for information | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-16 | 22 Nov 2026 | Design (security) | Tamper-evident audit trail: hash-chained seals | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
 | CL-17 | 22 Nov 2026 | Design (security) | Content-Security-Policy header | With this pack, for information | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-18 | 22 Nov 2026 | Design (supply chain) | Security patches after the dependency scans | With this pack, for information | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-19 | 22 Nov 2026 | Design (AI output) | AI-proposed hashtags restricted to Latin-script words | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
-| CL-20 | 22 Nov 2026 | Data and scope (defect fix) | "Enrich Signal" and queued enrichment tasks brought under the enrichment switch (KD-02) | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
+| CL-20 | 22 Nov 2026 | Data and scope (defect fix) | "Enrich Signal" and queued enrichment tasks brought under the enrichment switch (KD-02) | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release. Enrichment still off; since CL-42 also refused at the BeeSoft Social API |
 | CL-21 | 22 Nov 2026 | Data (minimisation; defect fix) | Suppressed authors' posts left out of the run's later steps | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
 | CL-22 | 22 Nov 2026 | Design (security; defect fix) | Sign-out revokes the session on the server (KD-10) | With this pack, before deployment to production | Pending | Implemented in the 22 Nov 2026 release |
 | CL-23 | 22 Nov 2026 | Hosting (design) | Security and rate-limit settings passed to the containers; number of proxies (`SENTINEL_NUM_PROXIES`) | With this pack, before deployment to production | Pending (ITD: TLS mode) | Implemented in the 22 Nov 2026 release |
 | CL-24 | 22 Nov 2026 | Design (operations) | Backups encrypted from the first one in production | With this pack, before deployment to production | Pending (ITD: custodian's public key) | Implemented in the 22 Nov 2026 release |
 | CL-25 | 22 Nov 2026 | Design (performance) | Fixes after the first load test: aggregation in the database, cached dashboard aggregates, session list, indexes, top-engaged posts | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-26 | 22 Nov 2026 | Design (documentation) | OpenAPI description completed: every implemented route | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
-| CL-27 | 22 Nov 2026 | Integration (licence condition) | NewsData.io attribution on the console's dashboard | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the console; PDF reports open |
+| CL-27 | 22 Nov 2026 | Integration (licence condition) | The news provider's (C-08 P3) attribution on the console's dashboard | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the console; PDF reports open. Superseded by CL-47 |
 | CL-28 | 22 Nov 2026 | Design (defect fix) | Create-user dialog: 12-character passwords, no email promised (KD-07) | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-29 | 22 Nov 2026 | Design (defect fix) | Failed and stale flows marked failed correctly (KD-08) | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-30 | 22 Nov 2026 | Hosting (design) | CPU limits for `migrate` and the production `edge` | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-31 | 22 Nov 2026 | Design (operations) | Release bundle built with Linux's tar as well as macOS's | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
-| CL-32 | 22 Nov 2026 | Design (AI traceability) | Each stored AI result records the provider and model that produced it | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
+| CL-32 | 22 Nov 2026 | Design (AI traceability) | Each stored AI result records the provider and model that produced it | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release. Since CL-46 the record names the service and the model alias |
 | CL-33 | 22 Nov 2026 | Design (API) | Every list accepts `page_size` (up to 100), as the OpenAPI file describes | With this pack, before deployment to production | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-34 | 22 Nov 2026 | Design (supply chain) | Base images refreshed and pinned (Caddy 2.11.9, PostgreSQL 16.16); security updates applied at every build | With this pack, for information | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
 | CL-35 | 22 Nov 2026 | Design (security) | Cross-origin isolation headers; the Content-Security-Policy's image sources narrowed | With this pack, for information | Pending (proposed minor) | Implemented in the 22 Nov 2026 release |
@@ -107,8 +119,17 @@ classifications are BeeSoft's proposals.
 | CL-39 | 23 Nov 2026 | Hosting (supply chain) | The production edge's `auto` TLS mode requests certificates from Let's Encrypt only | With this pack, for information | Pending (proposed minor) | Implemented in the release candidate on 23 Nov 2026 |
 | CL-40 | 19 Nov 2026 | Design (console; defect fix) | The console's signal page shows each post's author (handle and display name) and links to the original post; the dashboard's news and post feeds scroll | With this pack | Pending (proposed minor) | Implemented on staging, 19 Nov 2026 |
 | CL-41 | 19 Nov 2026 | Hosting (design) | Phase I's Docker files (Django's development server and the worker sharing a SQLite file) replaced by the deployment kit's stack: PostgreSQL 16, gunicorn, the console in its own container, a gateway, a backup service and, for production, an edge | With this pack | Pending (proposed material) | Implemented; staging since 19 Nov 2026 |
+| CL-42 | 2 Dec 2026 | Integration | News, social data, AI analysis and enrichment (off) are reached only through the BeeSoft Social API; Sentinel no longer calls the providers or holds their keys; neutral errors and one status entry | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed material) | Implemented and verified locally; not deployed |
+| CL-43 | 2 Dec 2026 | Hosting (integration) | The BeeSoft Social API runs on BeeSoft's Helsinki server (shared with staging and BeeSoft's EFMS UAT) and serves staging and production with separate client keys, capabilities and limits; the staging front-door hook accepts vetted site files of other BeeSoft services | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed material; DPO: transit through Finland; ITD: outbound rule) | Implemented and verified locally; not deployed |
+| CL-44 | 2 Dec 2026 | Data (roles) | BeeSoft becomes NITDA's processor for the service; the providers become BeeSoft's sub-processors on BeeSoft's accounts; supersedes the account-holder part of CL-01 and proposed clause AD-3.6 | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed material; Procurement and Legal: processor agreement, AD-3.6) | Implemented and verified locally; not deployed. Processor agreement not yet in place |
+| CL-45 | 2 Dec 2026 | Data (minimisation; correction) | The social data provider's "@author on X" title is removed from post text (until now the handle reached the AI provider inside the text, contrary to C-08 and D-06 v1.0); "@handle" watchlist entries match the author; new records no longer store the provider's raw record | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed material; DPO: D-06) | Implemented and verified locally; not deployed |
+| CL-46 | 2 Dec 2026 | Design (AI traceability) | Immutable model aliases `bsa-ai-1` and `bsa-ai-2`; results and evaluation runs record service, task, alias and build; B-05 maps aliases to models | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed minor) | Implemented and verified locally; not deployed |
+| CL-47 | 2 Dec 2026 | Integration (licence) | Dashboard attribution "News: BeeSoft Social API"; BeeSoft holds the news licence (supersedes CL-27) | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed minor) | Implemented locally (console); not deployed |
+| CL-48 | 2 Dec 2026 | Design (vocabulary) | Eight neutral news categories; economy, security and social now filter; older stored values mapped; country lower-case, empty means `ng` | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed minor) | Implemented and verified locally; not deployed |
+| CL-49 | 2 Dec 2026 | Design (defect fixes) | Articles without full text use the description (no failure on empty content); bounded time budgets replace provider waits of up to 30 minutes; scraping runs capped | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed minor) | Implemented and verified locally; not deployed |
+| CL-50 | 2 Dec 2026 | Hosting (operations) | Authoritative key upload; retired provider settings removed after a healthy start; missing-key warnings; security scans cover three repositories; `constraints.txt` refrozen | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging | Pending (proposed minor) | Implemented and verified locally; not deployed |
 
-Table: Change register at 23 November 2026
+Table: Change register at 2 December 2026
 
 # 4. Entries
 
@@ -124,7 +145,7 @@ Table: Change register at 23 November 2026
 | Proposed classification | Material (hosting) |
 | Notified to the Desk Officer | With this pack |
 | Decision | Pending: ITD infrastructure decision, filed under B-02 |
-| Status | Proposed. Staging in use since 19 November 2026. Production awaits ITD. |
+| Status | Proposed. Staging in use since 19 November 2026. Production awaits ITD. The account-holder part ("NITDA's own provider accounts") is superseded by CL-44 (proposed): the providers behind the BeeSoft Social API are BeeSoft's sub-processors, on BeeSoft's accounts; NITDA keeps its own email account in production. |
 
 Table: CL-01
 
@@ -181,14 +202,14 @@ Table: CL-04
 | Field | Entry |
 |:---|:---------|
 | Type | Data (minimisation) |
-| Description | Posts sent to the AI service (Google Gemini) for sentiment, emotion, content flags and narrative analysis carry the post number, the platform and the text only. The author's handle is no longer sent. |
-| Reason | NDPA 2023 s.24 (data minimisation); less personal data in the transfer to Google. |
+| Description | Posts sent to the AI service (the AI provider, C-08 P1) for sentiment, emotion, content flags and narrative analysis carry the post number, the platform and the text only. The author's handle is no longer sent. |
+| Reason | NDPA 2023 s.24 (data minimisation); less personal data in the transfer to the AI provider. |
 | Impact | Fewer personal data items leave for the AI provider. Post text can still name people. AI results do not depend on the handle; the evaluation harness sends text only. |
-| Evidence | `integrations/ai/gemini.py`; automated tests |
+| Evidence | The AI module of the 22 November 2026 release (since CL-42: `integrations/ai/analysis.py`); automated tests |
 | Proposed classification | Minor (reduces data shared with a fourth party) |
 | Notified to the Desk Officer | With this pack, before deployment to production |
 | Decision | Pending |
-| Status | Implemented in the 22 November 2026 release; not yet in production |
+| Status | Implemented in the 22 November 2026 release; not yet in production. Completed by CL-45 (proposed): this entry removed the separate author field, but the social data provider's invented "@author on X" title stayed at the start of the post text, so until CL-45 the handle still reached the AI provider inside the text. |
 
 Table: CL-05
 
@@ -197,14 +218,14 @@ Table: CL-05
 | Field | Entry |
 |:---|:---------|
 | Type | Data and scope |
-| Description | The enrichment step of a flow (author profiles, follower counts, threads, through Apify) runs only when the setting `ENRICHMENT_ENABLED` is on. It is off by default and stays off until the DPO approves profiling in the DPIA. While it is off, the "enable enrichment" option of a flow or schedule has no effect and flows do not call Apify; the "Enrich Signal" action on a signal's page is refused and queued enrichment tasks do nothing (CL-20). Deep Trace, which depends on enrichment, stays a preview with static sample data (Phase II). |
+| Description | The enrichment step of a flow (author profiles, follower counts, threads, through the enrichment provider, C-08 P4) runs only when the setting `ENRICHMENT_ENABLED` is on. It is off by default and stays off until the DPO approves profiling in the DPIA. While it is off, the "enable enrichment" option of a flow or schedule has no effect and flows do not call the enrichment provider; the "Enrich Signal" action on a signal's page is refused and queued enrichment tasks do nothing (CL-20). Deep Trace, which depends on enrichment, stays a preview with static sample data (Phase II). |
 | Reason | Profiling and systematic monitoring are high-risk processing: a DPIA filed with the NDPC is mandatory (GAID 2025 Art. 28(3)). Platform terms restrict profiling (B-04). |
-| Impact | No author profiles are collected while the switch is off. The Deep Trace back end is not delivered until the DPIA and the platform terms allow it. A gap found on 22 November 2026, the "Enrich Signal" action on a signal's page, which queued profile enrichment without checking the switch (defect KD-02 in C-01), was closed the same day (CL-20). Production is still to hold no Apify key until the DPIA approves enrichment. |
+| Impact | No author profiles are collected while the switch is off. The Deep Trace back end is not delivered until the DPIA and the platform terms allow it. A gap found on 22 November 2026, the "Enrich Signal" action on a signal's page, which queued profile enrichment without checking the switch (defect KD-02 in C-01), was closed the same day (CL-20). Production is still to hold no key for the enrichment provider until the DPIA approves enrichment. |
 | Evidence | `flows/tasks/enrichment.py`, `signals/views.py`, `signals/tasks.py`; automated tests `flows/tests/test_enrichment_gate.py` and `signals/tests/test_enrich_endpoint.py` |
 | Proposed classification | Material (scope: Deep Trace and enrichment deferred) |
 | Notified to the Desk Officer | With this pack, before deployment to production |
 | Decision | Pending: DPO (DPIA) and Product Owner (scope) |
-| Status | Implemented in the 22 November 2026 release (the "Enrich Signal" action with CL-20); not yet in production |
+| Status | Implemented in the 22 November 2026 release (the "Enrich Signal" action with CL-20); not yet in production. Enrichment is still off; since CL-42 it is also refused at the BeeSoft Social API for every client. |
 
 Table: CL-06
 
@@ -240,19 +261,19 @@ Table: CL-07
 
 Table: CL-08
 
-## CL-09 AI model: default changed from `gemini-2.5-flash` to `gemini-3.5-flash-lite`
+## CL-09 AI model: default changed to the model now named `bsa-ai-1`
 
 | Field | Entry |
 |:---|:---------|
 | Type | Integration (AI model; A-01 clause AD-11) |
-| Description | The code's default model for signal discovery, sentiment, emotion and content flags, and narrative analysis is changed from `gemini-2.5-flash` to `gemini-3.5-flash-lite`. The `GEMINI_MODEL` setting still overrides it, and new optional settings `GEMINI_DISCOVERY_MODEL`, `GEMINI_SENTIMENT_MODEL` and `GEMINI_NARRATIVE_MODEL` set a different model for one task. Supporting changes in the same release: the discovery prompt asks for one hashtag or keyword per list entry, malformed terms are dropped (see also CL-19), and each AI request is limited to 120 seconds. |
-| Reason | Google shuts down `gemini-2.5-flash` on 1 December 2026 and from that date routes its requests to `gemini-3.5-flash-lite`, billed at that model's rates. The change is made deliberately, after evaluation, instead of silently by Google. `gemini-2.5-flash-lite` is not available to new users. Staging used `gemini-2.5-flash` until this release. |
-| Impact | Evaluation of 22 November 2026 (run 2): sentiment accuracy 98.8% on 80 labelled posts (95% on the 20 hard ones; target 80%); same label on repeat 98.8% (target 90%); signal discovery targets met (8 of 8 hashtags, all well formed). Fairness: one systematic flip (gender) and group gaps up to 0.23, above the proposed target of 0.10, as for the current model (C-01 section 4.4). On party names, in two of three passes it labelled the same sceptical sentence neutral for two parties and negative for two others. No false content flag on any benign post. Price unchanged (US$0.30 input and US$2.50 output per million tokens). Median response about four times faster (4.1 s against 16.5 s per 10 posts). Same provider and same data sent: no new fourth party. Using `gemini-3.6-flash` for sentiment only (better fairness, five times the price, unusable for discovery) is an option for NITDA to decide; if chosen, it is notified as a new entry. |
-| Evidence | `compliance/evidence/ai-eval/` (runs of 22 November 2026 for `gemini-2.5-flash`, `gemini-3.5-flash-lite` and `gemini-3.6-flash`; drift of `gemini-3.5-flash-lite` against `gemini-2.5-flash` on seed set v1.0: 100% same label, PSI 0.000) |
+| Description | The code's default model for signal discovery, sentiment, emotion and content flags, and narrative analysis is changed from the earlier default model to a newer model of the same AI provider (C-08 P1): the default model then in use (B-05 §5.3), named `bsa-ai-1` since CL-46. The model setting still overrides it, and new optional settings set a different model for one task (discovery, sentiment or narrative). Supporting changes in the same release: the discovery prompt asks for one hashtag or keyword per list entry, malformed terms are dropped (see also CL-19), and each AI request is limited to 120 seconds. |
+| Reason | The AI provider announced that it would shut down the earlier default model on 1 December 2026 and from that date route its requests to the new model, billed at that model's rates. The change is made deliberately, after evaluation, instead of silently by the provider. The provider's lighter variant of the earlier model is not available to new users. Staging used the earlier default model until this release. |
+| Impact | Evaluation of 22 November 2026 (run 2): sentiment accuracy 98.8% on 80 labelled posts (95% on the 20 hard ones; target 80%); same label on repeat 98.8% (target 90%); signal discovery targets met (8 of 8 hashtags, all well formed). Fairness: one systematic flip (gender) and group gaps up to 0.23, above the proposed target of 0.10, as for the then current model (C-01 section 4.4). On party names, in two of three passes it labelled the same sceptical sentence neutral for two parties and negative for two others. No false content flag on any benign post. Price unchanged (US$0.30 input and US$2.50 output per million tokens). Median response about four times faster (4.1 s against 16.5 s per 10 posts). Same provider and same data sent: no new fourth party. Using another of the provider's models, the candidate named `bsa-ai-2` since CL-46, for sentiment only (better fairness, five times the price, unusable for discovery) is an option for NITDA to decide; if chosen, it is notified as a new entry. |
+| Evidence | `compliance/evidence/ai-eval/` (runs of 22 November 2026, named after the models, for the earlier default model, the new default and the candidate; drift of the new default against the earlier one on seed set v1.0: 100% same label, PSI 0.000) |
 | Proposed classification | Material (change of AI model) |
 | Notified to the Desk Officer | With this pack, before deployment to production |
 | Decision | Pending: Product Owner agreement (A-01 clause AD-11.1); ITSA&G re-assessment with B-05 |
-| Status | Implemented in the 22 November 2026 release. Staging changes model when that release is deployed there, before 1 December 2026. |
+| Status | Implemented in the 22 November 2026 release. Staging changes model when that release is deployed there. The earlier default model was shut down by the AI provider on 1 December 2026. Since CL-46 models are traced by alias: this default is `bsa-ai-1` (B-05 maps aliases to models); the model settings of the direct integration were retired with CL-42 and replaced by alias settings (CL-46). |
 
 Table: CL-09
 
@@ -320,19 +341,19 @@ Table: CL-12
 
 Table: CL-13
 
-## CL-14 Apify actor for X threads retired by Apify
+## CL-14 The enrichment provider's actor for X threads withdrawn by the provider
 
 | Field | Entry |
 |:---|:---------|
 | Type | Integration |
-| Description | The Apify actor `apidojo/twitter-scraper`, which the enrichment code uses to fetch X threads, no longer exists on Apify: Apify's API answers "Actor with this name was not found" (read 22 November 2026). The other three actors in the code still resolve. |
-| Reason | Change by a fourth party (Apify). |
+| Description | The actor of the enrichment provider (C-08 P4) that the enrichment code uses to fetch X threads no longer exists on the provider's platform: the provider's API answers "Actor with this name was not found" (read 22 November 2026). The other three actors in the code still resolve. |
+| Reason | Change by a fourth party (the enrichment provider, C-08 P4). |
 | Impact | None while enrichment is off (CL-06). Fetching X threads would fail if enrichment were switched on. Before enrichment is proposed again, a replacement route must be chosen that the platform's terms permit (X's terms prohibit scraping without its consent), evaluated, and notified as a new entry in this log, after DPIA approval. |
 | Evidence | `compliance/research/references.md` (flag F5) |
 | Proposed classification | Minor now; the replacement will be material |
 | Notified to the Desk Officer | With this pack |
 | Decision | Pending |
-| Status | Open. No action while enrichment is off. |
+| Status | Open. No action while enrichment is off. Since CL-42 only the BeeSoft Social API would call that actor (it still uses it for X threads), and the service refuses enrichment for every client; enrichment is still off in Sentinel. |
 
 Table: CL-14
 
@@ -408,7 +429,7 @@ Table: CL-18
 | Description | A hashtag proposed by the AI service in signal discovery is kept only when it is one word of 2 to 40 Latin letters (accented letters allowed, as in Yoruba, Igbo and Hausa), digits or underscores. Other proposals are dropped and logged. |
 | Reason | Defect found on 22 November 2026: a model returned tokens in another script, which would have become unsearchable signals and wasted social searches. |
 | Impact | AI-discovered hashtags in non-Latin scripts (for example Hausa written in Ajami) are not used as search terms. Keywords and hashtags that analysts enter for a directed flow or a schedule are not affected. |
-| Evidence | `integrations/ai/gemini.py`; automated tests |
+| Evidence | The AI module of the 22 November 2026 release (since CL-42: `integrations/ai/analysis.py`); automated tests |
 | Proposed classification | Minor (output validation; NITDA may judge the language coverage material) |
 | Notified to the Desk Officer | With this pack, before deployment to production |
 | Decision | Pending |
@@ -422,13 +443,13 @@ Table: CL-19
 |:---|:---------|
 | Type | Data and scope (defect fix; completes CL-06) |
 | Description | The "Enrich Signal" action on a signal's page (`POST /api/v1/signals/{id}/enrich/`) is refused while `ENRICHMENT_ENABLED` is off: the server answers HTTP 409 with the message "Author enrichment is switched off on this platform until the data protection impact assessment approves it." and queues nothing. An enrichment task already queued does nothing if it runs while the switch is off. |
-| Reason | Defect KD-02 (C-01; A-05 finding F-01), found on 22 November 2026: the action queued author-profile enrichment through Apify without checking the switch, so profiling could run while it was meant to be off wherever an Apify key was configured. |
-| Impact | Every enrichment path (the flows' step, the signal action and queued tasks) is under the one switch. No change to scope or data categories. The console still shows the button and does not yet show the refusal message to the user (defect KD-12, C-01). Production is still to hold no Apify key until the DPIA approves enrichment. |
+| Reason | Defect KD-02 (C-01; A-05 finding F-01), found on 22 November 2026: the action queued author-profile enrichment through the enrichment provider (C-08 P4) without checking the switch, so profiling could run while it was meant to be off wherever a key for that provider was configured. |
+| Impact | Every enrichment path (the flows' step, the signal action and queued tasks) is under the one switch. No change to scope or data categories. The console still shows the button and does not yet show the refusal message to the user (defect KD-12, C-01). Production is still to hold no key for the enrichment provider until the DPIA approves enrichment. |
 | Evidence | `signals/views.py`, `signals/tasks.py`; automated tests `signals/tests/test_enrich_endpoint.py` and `flows/tests/test_enrichment_gate.py` |
 | Proposed classification | Minor (defect fix in a data-protection control; no change to scope) |
 | Notified to the Desk Officer | With this pack, before deployment to production |
 | Decision | Pending |
-| Status | Implemented in the 22 November 2026 release; not yet in production |
+| Status | Implemented in the 22 November 2026 release; not yet in production. Enrichment is still off; since CL-42 it is also refused at the BeeSoft Social API for every client. |
 
 Table: CL-20
 
@@ -438,7 +459,7 @@ Table: CL-20
 |:---|:---------|
 | Type | Data (minimisation; defect fix) |
 | Description | The social-listening step did not store the posts of authors on the suppression list (CL-04), but the list of posts it passed to the run's later steps still included them. That list now leaves them out too, so a suppressed author's text is not sent to the AI service for narrative analysis. |
-| Reason | A-05 finding F-04 (22 November 2026): a suppressed author's post text could reach Google Gemini once more in the same run (it was not stored). |
+| Reason | A-05 finding F-04 (22 November 2026): a suppressed author's post text could reach the AI provider (C-08 P1) once more in the same run (it was not stored). |
 | Impact | Suppression covers every step of a run. Less personal data reaches the AI provider. No change to scope or data categories. |
 | Evidence | `flows/tasks/social_listening.py`; automated test `flows/tests/test_suppression_context.py` |
 | Proposed classification | Minor (defect fix; reduces data shared with a fourth party) |
@@ -528,19 +549,19 @@ Table: CL-25
 
 Table: CL-26
 
-## CL-27 NewsData.io attribution in the console
+## CL-27 The news provider's attribution in the console
 
 | Field | Entry |
 |:---|:---------|
 | Type | Integration (licence condition) |
-| Description | The dashboard's "Recent News" card shows "Powered by NewsData.io API", with a link to the provider, as NewsData.io's terms require wherever its articles are shown. |
+| Description | The dashboard's "Recent News" card shows the attribution that the news provider's (C-08 P3) terms require wherever its articles are shown, naming the provider, with a link to it. |
 | Reason | A-05 finding F-07: the attribution was missing. |
 | Impact | Meets the licence condition in the console. PDF reports that list news articles do not show it yet: open (A-05, F-07). |
 | Evidence | Console `app/(dashboard)/dashboard/page.tsx` |
 | Proposed classification | Minor |
 | Notified to the Desk Officer | With this pack, before deployment to production |
 | Decision | Pending |
-| Status | Implemented in the console in the 22 November 2026 release; PDF reports open |
+| Status | Implemented in the console in the 22 November 2026 release; PDF reports open. Superseded by CL-47 (proposed): the dashboard shows "News: BeeSoft Social API", and BeeSoft, as the licensee, is responsible for the attribution its plan requires. |
 
 Table: CL-27
 
@@ -613,14 +634,14 @@ Table: CL-31
 | Field | Entry |
 |:---|:---------|
 | Type | Design (AI traceability) |
-| Description | Each AI analysis result that a flow stores (signal discovery, sentiment and emotion, narrative analysis) records, with its raw result, the provider, the model and the task that produced it (for example `gemini`, `gemini-3.5-flash-lite`, `sentiment`). |
+| Description | Each AI analysis result that a flow stores (signal discovery, sentiment and emotion, narrative analysis) records, with its raw result, the provider, the model and the task that produced it (for example the AI provider's name, the name of the default model then in use (B-05 §5.3) and `sentiment`). |
 | Reason | Models are retired and replaced (CL-09), and the per-task settings can give tasks different models: every analysis must be attributable to the model that made it (B-05). |
 | Impact | Results can be traced to their model in reviews, complaints and re-evaluations. No personal data is added. Results stored before this release do not carry the record. |
 | Evidence | `integrations/base/ai.py` (`model_info`); `flows/tasks/signal_discovery.py`, `flows/tasks/sentiment_analysis.py`, `flows/tasks/narrative_analysis.py`; automated test `flows/tests/test_ai_traceability.py` |
 | Proposed classification | Minor |
 | Notified to the Desk Officer | With this pack, before deployment to production |
 | Decision | Pending |
-| Status | Implemented in the 22 November 2026 release |
+| Status | Implemented in the 22 November 2026 release. Since CL-46 the record names the service, the task, the model alias and the build (`{"service": "beesoft-social-api", "task", "model": <alias>, "build"}`); B-05 maps aliases to models. |
 
 Table: CL-32
 
@@ -768,9 +789,158 @@ Table: CL-40
 
 Table: CL-41
 
+## CL-42 News, social data and AI through the BeeSoft Social API
+
+| Field | Entry |
+|:---|:---------|
+| Type | Integration |
+| Description | Sentinel no longer calls the news, social data, AI and enrichment providers (C-08, P1 to P4) and holds none of their keys. It calls one BeeSoft service, the BeeSoft Social API (C-08, P0): one address (`https://social-api.beesoft.com.ng`), one client key per environment (`BEESOFT_SOCIAL_API_KEY`), POST requests with JSON bodies and a request ID, and one error envelope. Sentinel's client (`integrations/client.py`) maps the service's errors to fixed neutral messages (the service's own text goes only to the log), never logs request bodies or the key, and retries only connection errors and HTTP 502, 503 or 504 without the service's error envelope (after 5 seconds, then 10). Flow errors and the system status name the BeeSoft Social API, never a provider: `/api/v1/system/status/` reports one entry, `beesoft_social_api` (unconfigured, unhealthy, unavailable, healthy or degraded), with each capability's state and the service's version. The AI prompts (unchanged byte for byte), the response schemas, the clean-up of answers and the evaluation harness stay in Sentinel. Enrichment stays off in Sentinel and is refused by the service for every client. Email (C-08, P5) is unchanged: Sentinel sends it directly. |
+| Reason | One controlled outbound integration: production needs one allow-listed destination instead of one per provider (B-02). BeeSoft handles the providers' and models' lifecycle behind a stable, documented interface (the service's contract, version 1), so a change of provider no longer needs a change to Sentinel's code; it still needs advance notice (C-08 §6.1). |
+| Impact | Every flow depends on the service (C-08, P0: risk high); when the service cannot be reached, a flow retries and then ends with no data, as when a source fails. The providers and the data they receive are unchanged; the data now also passes through the service, in transit only (CL-43, CL-45). The settings `BEESOFT_SOCIAL_API_URL` and `BEESOFT_SOCIAL_API_KEY` replace the provider settings, which are retired (CL-50). Time budgets: CL-49. The pack is reissued at version 1.1. |
+| Evidence | `integrations/client.py`, `integrations/services/`, `integrations/ai/analysis.py`, `integrations/registry.py`, `system/services.py`; contract tests against the service's published examples (`integrations/tests/contract/`, `integrations/tests/test_contract.py`); automated tests (322 back-end, 1,197 in the service); end-to-end directed and autonomous flows through the service with live providers (`compliance/evidence/verification/2026-12-02_beesoft-social-api.md`) |
+| Proposed classification | Material (integrations; a new fourth party, C-08 P0) |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending |
+| Status | Implemented and verified locally (1 to 2 December 2026); not deployed. Staging still runs the earlier release, which calls the providers directly, until the integration release is deployed after notice N-01. |
+
+Table: CL-42
+
+## CL-43 The BeeSoft Social API on BeeSoft's server in Helsinki, serving staging and production
+
+| Field | Entry |
+|:---|:---------|
+| Type | Hosting (integration) |
+| Description | The BeeSoft Social API (release 1.0.0) runs as one stateless instance on BeeSoft's server at Hetzner, Helsinki, Finland: the server of Sentinel's staging and BeeSoft's EFMS UAT stack, behind the shared front door (EFMS's Caddy, where TLS ends), at `social-api.beesoft.com.ng`. It serves Sentinel's staging and NITDA's production, each with its own client key, capabilities, rate limits and daily quotas (clients `sentinel-staging` and `sentinel-production`; `local` for development). Its container runs as a non-root user with a read-only root file system, no Linux capabilities, `no-new-privileges` and memory and CPU caps. It stores nothing; its logs hold metadata only, rotated at 20 MB × 5 files (C-08, P0). On staging, Sentinel's front-door hook also accepts vetted site files of other BeeSoft services from `/opt/edge/sites.pending/` (exactly one site block, for an allow-listed host bound to one upstream; anything else is refused): this is how the service's site reaches the shared front door. The service is to be deployed with its own kit, each server step with BeeSoft's explicit approval. |
+| Reason | One instance, because the service holds its rate limits, daily quotas and AI concurrency in memory; BeeSoft's existing server, which already runs a shared front door. |
+| Impact | Production data transits Finland (EU), in memory only, on a server that also runs test systems; BeeSoft staff with root access to the server can technically see it in transit (D-06, R15). The transfer basis is a decision for NITDA Legal and the DPO; an instance in Nigeria is the alternative. Production needs ITD's outbound rule from the production VM to `social-api.beesoft.com.ng` (HTTPS; B-02). Sentinel's staging stack never receives production data. |
+| Evidence | The service's deploy kit (its repository's `deploy/`; kit tests: 103 passed) and client registry (`deploy/clients.conf`); Sentinel's `deploy/lib.sh` (`ensure_edge`; front-door hand-over rehearsal: 113 passed); verification record of 2 December 2026 |
+| Proposed classification | Material (hosting; data location) |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending: DPO (transit through Finland); ITD (outbound rule) |
+| Status | Implemented and verified locally; not deployed. DNS for `social-api.beesoft.com.ng`, read-only host checks and the staging rollout are pending, each with BeeSoft's explicit go-ahead. |
+
+Table: CL-43
+
+## CL-44 BeeSoft as NITDA's processor; the providers as BeeSoft's sub-processors
+
+| Field | Entry |
+|:---|:---------|
+| Type | Data (roles) |
+| Description | BeeSoft becomes NITDA's processor for the BeeSoft Social API. The providers behind it (C-08, P1 to P4) become BeeSoft's sub-processors, on BeeSoft's accounts; NITDA holds no account with them. NITDA keeps its own email account (C-08, P5) in production. This supersedes the account-holder part of CL-01 (production on NITDA's own provider accounts) and proposed clause AD-3.6 of A-01. |
+| Reason | The service calls the providers on its operator's accounts (CL-42); one contract chain, NITDA to BeeSoft to the providers. |
+| Impact | A NITDA–BeeSoft processor agreement is needed before production: the sub-processor list, advance notice of changes, no storage, audit, deletion and return. Proposed clause AD-3.6 is to be amended (Procurement and Legal). BeeSoft, as account holder, is to confirm paid tiers and processor terms with C-08 P1 to P3 (C-08 §9). Costs: A-06. Exit and continuity: E-07. |
+| Evidence | C-08 version 1.1 (sections 2, 4.2 and 9); the service's client registry (`deploy/clients.conf`) |
+| Proposed classification | Material (processor arrangement; contract clause) |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending: Procurement and Legal (processor agreement; AD-3.6) |
+| Status | Implemented and verified locally (the service called the providers on BeeSoft's accounts); not deployed. The processor agreement is not yet in place. |
+
+Table: CL-44
+
+## CL-45 Author title removed from post text; "@handle" watchlist entries; no raw provider records
+
+| Field | Entry |
+|:---|:---------|
+| Type | Data (minimisation; correction) |
+| Description | The social data provider (C-08 P2) returned each post with an invented title of the form "@author on X" (or Instagram), which Sentinel stored at the start of the post text. The BeeSoft Social API now always removes that title, and Sentinel drops such a leading line before any AI request, which also covers posts stored earlier. Keyword-watchlist entries written as "@handle" now match the post's author, so they keep working now that the text no longer carries the handle. New posts and articles no longer store the provider's full raw record: Sentinel keeps only `{"service": "beesoft-social-api", "request_id": ...}`. |
+| Reason | Correction: until this change the author's handle reached the AI provider (C-08 P1) inside the post text, contrary to CL-05 and to version 1.0 of the pack (C-08, D-06 and other documents), which said handles were not sent. The raw record held data the platform does not need (the author's follower count; for Instagram, a location tag): data minimisation (NDPA 2023 s.24). |
+| Impact | Author handles no longer reach the AI provider. Posts stored earlier keep the title line in their text (it is dropped before any AI request) and keep their raw record until the clean-up command (`scrub_integration_history`) is applied: not applied anywhere; applying it needs a backup and a separate decision. Staging keeps the earlier behaviour until the integration release is deployed. |
+| Evidence | `integrations/ai/analysis.py`; `alerts/matchers.py`; `integrations/services/`; automated tests; end-to-end runs: 0 of 427 posts began with an author line, and each post's stored raw data holds only the service name and the request ID (verification record of 2 December 2026) |
+| Proposed classification | Material (correction of a data-protection statement; less personal data shared with a fourth party) |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending: DPO (D-06) |
+| Status | Implemented and verified locally; not deployed |
+
+Table: CL-45
+
+## CL-46 Immutable model aliases; results and evaluation runs record service, task, alias and build
+
+| Field | Entry |
+|:---|:---------|
+| Type | Design (AI traceability) |
+| Description | The BeeSoft Social API offers AI analysis by immutable model aliases: `bsa-ai-1` (the default for every task and every client) and `bsa-ai-2` (a candidate). An alias never points to another model; a new model gets a new alias. B-05 maps aliases to models. Sentinel names a model only by alias, first match wins: `evaluate_ai --model`, `SENTINEL_AI_<TASK>_MODEL` (discovery, sentiment, narrative), `SENTINEL_AI_MODEL`; all are empty by default, so the service uses the client's default. Each stored AI result records `{"service": "beesoft-social-api", "task", "model": <alias>, "build"}`; the build is a 12-character fingerprint that changes if the provider serves another version under the same alias. Evaluation runs name the service, the alias and the build, and are filed by alias (`compliance/evidence/ai-eval/<date>_<alias>/`). |
+| Reason | Every result must be attributable to the model that made it (B-05); a change of model becomes an explicit change of alias. |
+| Impact | Replaces CL-32's provider-and-model record and the model settings of CL-09. A change of alias, in Sentinel or of a client's default in the service, is a model change: evaluated, notified (C-08 §6.1) and logged here. Evaluation through the service (2 December 2026, `bsa-ai-1`): accuracy 98.8% (macro-F1 0.988); the same label as the 22 November 2026 baseline for 80 of 80 seed posts (PSI 0.000); repeatability 100%. Fairness: no systematic flip, but three of five dimensions do not meet the proposed target for the largest gap between group means (at most 0.10): ethnicity 0.223, state 0.162, party 0.106 (B-05). Results stored earlier keep their earlier record until the clean-up command is applied (not applied). |
+| Evidence | `integrations/base/ai.py` (`model_info`), `integrations/ai/analysis.py`, `project_sentinel/settings/base.py`, `integrations/evaluation/`; automated test `flows/tests/test_ai_traceability.py`; `compliance/evidence/ai-eval/2026-12-02_bsa-ai-1/`; end-to-end runs: every result records `bsa-ai-1`, build `526886573e99` |
+| Proposed classification | Minor |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending |
+| Status | Implemented and verified locally; not deployed |
+
+Table: CL-46
+
+## CL-47 Dashboard attribution "News: BeeSoft Social API"
+
+| Field | Entry |
+|:---|:---------|
+| Type | Integration (licence) |
+| Description | The dashboard's news attribution reads "News: BeeSoft Social API". BeeSoft holds the news licence (C-08 P3) and is responsible for the attribution its plan requires. |
+| Reason | The news provider is BeeSoft's sub-processor, on BeeSoft's licence (CL-44); the platform names no provider (CL-42). |
+| Impact | Supersedes CL-27. BeeSoft is to confirm that its plan permits this wording (C-08 §9). PDF reports that list news articles carry no attribution (A-05, F-07). |
+| Evidence | Console `app/(dashboard)/dashboard/page.tsx` |
+| Proposed classification | Minor |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending |
+| Status | Implemented locally in the console; not deployed |
+
+Table: CL-47
+
+## CL-48 Eight neutral news categories
+
+| Field | Entry |
+|:---|:---------|
+| Type | Design (vocabulary) |
+| Description | News categories are eight neutral values: politics, economy, security, social, technology, sports, entertainment, other. Economy, security and social now filter; before, they were silently ignored. Older stored values are mapped (business to economy; crime to security; science to technology; health, education, environment, lifestyle, food and tourism to social; top, world and domestic to other). Country: lower-case ISO alpha-2; empty means `ng`. |
+| Reason | A vocabulary that names no provider's categories (CL-42); a defect: three of the platform's categories did not filter. |
+| Impact | A flow set to economy, security or social now gets articles of that category only. The OpenAPI file lists the neutral values (`NewsCategory`). Records stored earlier keep their older values until the clean-up command is applied (not applied). |
+| Evidence | `integrations/services/news.py`; `docs/openapi.yaml` (`NewsCategory`); automated tests |
+| Proposed classification | Minor |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending |
+| Status | Implemented and verified locally; not deployed |
+
+Table: CL-48
+
+## CL-49 Articles without full text; bounded time budgets; scraping runs capped
+
+| Field | Entry |
+|:---|:---------|
+| Type | Design (defect fixes) |
+| Description | Articles without full text use their description in signal discovery and narrative analysis; an empty content field no longer makes the step fail. Bounded time budgets replace provider waits of up to 30 minutes: the service's budgets are 45 seconds for news, 35 for social data, 300 for AI (retries included) and 180 for scraping, and Sentinel's client waits the budget plus 30 seconds (75, 330 and 210 seconds). Past its budget a request ends with a neutral error. Scraping runs are capped in cost by the service (enrichment is refused in any case). |
+| Reason | Defects: a flow could fail on an article without content; a provider wait could hold a worker for up to 30 minutes. |
+| Impact | A flow no longer waits up to 30 minutes on a provider; a request that runs out of time ends with an error, as when a source fails. No change to scope, integrations or data categories. |
+| Evidence | `flows/tasks/signal_discovery.py`, `flows/tasks/narrative_analysis.py`, automated test `flows/tests/test_news_content.py`; `integrations/client.py`; the service's time budgets (its README) |
+| Proposed classification | Minor |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending |
+| Status | Implemented and verified locally; not deployed |
+
+Table: CL-49
+
+## CL-50 Deployment kit, security scans and dependency lock
+
+| Field | Entry |
+|:---|:---------|
+| Type | Hosting (operations) |
+| Description | Sentinel's deployment kit: the `--keys` upload is authoritative for its key names (a key missing from the keys file is removed from the server's settings file); provider settings that no release reads any more are removed from the server's settings file after a healthy start (`dc.sh retired-keys`); a missing client or email key is warned about. The security scans cover three repositories: the back end, the console and the BeeSoft Social API (only counts in the pack; the service's raw results stay in its repository, available on request). The providers' client libraries and their dependencies (14 pins) are removed from Sentinel, and `constraints.txt` is refrozen from the api image (2 December 2026, 38 packages). |
+| Reason | Keep the server's settings file in step with the release; scan everything the platform depends on. |
+| Impact | No change to function, scope or data. The kit changes reach the server with the staging rollout (not yet). Scan results of 2 December 2026: `compliance/evidence/security/2026-12-02/summary.md` (C-03). |
+| Evidence | `deploy/deploy.sh`, `deploy/lib.sh`, `deploy/dc.sh`; kit tests (key transport: 80 passed); `compliance/tools/security-scan.sh`; `requirements.txt`, `constraints.txt` |
+| Proposed classification | Minor |
+| Notified to the Desk Officer | Advance notice N-01 of 2 December 2026 (C-08 §6.1), before implementation on staging |
+| Decision | Pending |
+| Status | Implemented and verified locally; not deployed |
+
+Table: CL-50
+
 # 5. Inputs needed from NITDA
 
 - NITDA decisions on CL-01 (ITD, B-02), CL-04 (retention period, DPO), CL-06 (DPO and Product Owner), CL-09 (Product
   Owner and ITSA&G), CL-10 and CL-24 (backup custodian, the custodian's age public key and backup storage, ITD), CL-12
   and CL-23 (TLS mode, which also sets the number of proxies, ITD) and CL-19 (language coverage).
 - The Desk Officer's classification (material or minor) of each entry, and any re-assessment ITSA&G requires.
+- Issue 1.1: the Desk Officer's acknowledgement of notice N-01 and the routing of CL-42 to CL-45 (proposed material)
+  to ITSA&G; the NITDA–BeeSoft processor agreement and the amendment of proposed clause AD-3.6 (Procurement and Legal;
+  CL-44); the DPO's decision on production data in transit through Finland, or an instance in Nigeria (CL-43; D-06,
+  R15); ITD's outbound rule from the production VM to `social-api.beesoft.com.ng` (HTTPS; CL-42, CL-43; B-02); the
+  DPO's review of the correction on author handles (CL-45; D-06).

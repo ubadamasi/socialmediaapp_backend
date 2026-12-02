@@ -2,18 +2,24 @@
 ref: C-05
 title: "Test Report: Functional, Integration, Performance and AI Evaluation"
 item: "Functional, integration and performance or load test reports; AI model evaluation (accuracy, bias, drift)"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
 classification: "Internal: NITDA and Contractor"
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Section 9 added: verification of 1 to 2 December 2026 (back-end, service and deploy-kit tests, the service run with its own kit, end-to-end flows, the service's log, defects fixed, the clean-up dry run); back-end test counts per app of 2 December 2026 (section 3); AI results by model alias, with the evaluation through the service (section 6); providers referred to by C-08 ID; open items (section 8); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
 
 This report gives the results of the tests run on the release candidate of 22 November 2026 (backend and web console
-working trees of that date), with the defects found and fixed (checklist C-05). It is the first issue; each release
-adds a new version. Detailed performance results are in D-03, the AI evaluation's governance context in B-05, the
-security testing in C-03, and the acceptance testing plan in C-06.
+working trees of that date), with the defects found and fixed (checklist C-05). Issue 1.1 adds the verification of 1 to
+2 December 2026 of the move to the BeeSoft Social API (C-02 CL-42 to CL-50; section 9), with the back-end test run of
+2 December 2026 (section 3) and the AI evaluation through the service (section 6). The move is implemented and verified
+locally, on a developer machine; it is not yet deployed to staging or production. Each release adds a new version.
+Detailed performance results are in D-03, the AI evaluation's governance context in B-05, the security testing in
+C-03, and the acceptance testing plan in C-06.
 
 | Checklist element | Section |
 |---|---|
@@ -23,6 +29,7 @@ security testing in C-03, and the acceptance testing plan in C-06.
 | AI model evaluation: accuracy, bias, drift | 6 (details in B-05) |
 | Defects and fixes | 7 |
 | Critical defects closed before UAT | 8 |
+| Verification of the move to the BeeSoft Social API (1 to 2 December 2026) | 9 |
 
 # 2. Test items and environments
 
@@ -31,18 +38,28 @@ security testing in C-03, and the acceptance testing plan in C-06.
 | Backend | Python 3.13, Django 6.0.10, Django REST Framework 3.18.3, Django-Q2 1.9.0, PostgreSQL 16 |
 | Web console | Next.js 16.4.6, React 19.2.3 |
 | Deploy kit | `deploy/` of 22 November 2026, production configuration (standalone front door) |
+| Back end and deploy kit, issue 1.1 | Branch `refactor/beesoft-social-api`: integration commit `673642d`, deploy kit up to `dc47c73` |
+| Web console, issue 1.1 | Commit `e8c4f55` (news attribution, news categories) |
+| BeeSoft Social API (BeeSoft's service) | Release 1.0.0, commit `754c39c`: Python 3.13, FastAPI 0.165.0 |
 
 | Environment | Used for |
 |---|---|
-| Developer workstation, SQLite test database | Automated unit and integration tests (Django test runner) |
-| Local production-mode stack (Docker; the deploy kit in its production configuration; PostgreSQL 16; TLS by the edge) | End-to-end tests, database-level tests, backup and restore, SBOMs, load test, DAST |
-| Gemini Developer API (paid tier) | AI evaluation (synthetic evaluation data only) |
+| Developer workstation, SQLite test database | Automated unit and integration tests (Django test runner); the tests that need the BeeSoft Social API use a stub, and the suite needs no network (section 3) |
+| Local production-mode stack (Docker; the deploy kit in its production configuration; PostgreSQL 16; TLS by the edge) | End-to-end tests, database-level tests, backup and restore, SBOMs, load test, DAST (22 November 2026) |
+| The AI provider (C-08 P1), called directly | AI evaluation of 22 November 2026 (synthetic evaluation data only) |
+| Developer machine: the BeeSoft Social API run locally (for its checks, in its own kit's hardened container); Sentinel with development settings and the worker run synchronously, on a copy of the development database; behind the service, the providers (C-08, P1 to P3) on BeeSoft's accounts | Verification of 1 to 2 December 2026 (section 9): the service's checks, end-to-end flows, AI evaluation through the service (synthetic evaluation data only) |
 
-No test used NITDA's live data. Staging (BeeSoft's server) was not used for these tests.
+No test used NITDA's live data. Staging (BeeSoft's server) was not used for these tests. On 1 to 2 December 2026 no
+server was contacted and nothing was deployed; the end-to-end flows collected public news and posts through the
+service into a copy of the development database (section 9.3).
 
 # 3. Functional tests (automated)
 
-`python manage.py test`: **179 tests, all passed** (23 November 2026, 17 s).
+`python manage.py test` on 2 December 2026 (branch `refactor/beesoft-social-api`): **322 tests, all passed** (26 s).
+The release candidate of 22 November 2026 had 179 tests, all passed (23 November 2026, 17 s). The test settings leave
+the BeeSoft Social API's address and client key empty and the tests that need the service use a stub, so the suite
+needs no network and no test can reach a real service. Contract tests check Sentinel's requests, and its reading of
+the answers, against the service's published examples (copied into `integrations/tests/contract/`).
 
 | App | Tests | What they cover |
 |---|---|---|
@@ -50,24 +67,27 @@ No test used NITDA's live data. Staging (BeeSoft's server) was not used for thes
 | mfa | 14 | Enrolment, sign-in with code and recovery codes, lockout after 5 failures, challenge expiry and invalidation by password change, replay refusal, administrator reset, encryption of secrets at rest |
 | audit | 24 | Events for writes, exports and sign-in steps; no events for reads; append-only model; client IP behind proxies; administrators-only API and export; retention purge; hash-chain sealing and verification (changed, removed and inserted events, changed seals, deleted users, retention purge); migration regression (PostgreSQL placeholder) |
 | core | 13 | Enumerations (statuses, flow types, platforms) |
-| common | 32 | Utility functions (dates, JSON, hashing, keyword handling, chunking); malformed query and path parameters, and NUL characters, answered with 400 on every endpoint the DAST scan found answering 500; well-formed values unchanged |
-| flows | 28 | Flow engine (context, steps, dependencies, start/complete/fail/cancel), flow validation, enrichment switched off platform-wide (flow step and queued signal enrichment), suppressed authors kept out of later steps, stale-flow clean-up, AI model recorded with results |
-| integrations | 16 | Sentiment results paired with posts by number (reordered, skipped, merged answers; across batches), flags reaching the right post, per-task model selection, hashtag validation, no author handles in AI prompts, evaluation metrics and runner |
+| common | 34 | Utility functions (dates, JSON, hashing, keyword handling, chunking); malformed query and path parameters, and NUL characters, answered with 400 on every endpoint the DAST scan found answering 500; well-formed values unchanged; production settings accept only an `https://` address for the BeeSoft Social API (plain HTTP only for a local host or a Docker network alias) |
+| flows | 43 | Flow engine (context, steps, dependencies, start/complete/fail/cancel), flow validation, enrichment switched off platform-wide (flow step and queued signal enrichment), suppressed authors kept out of later steps, stale-flow clean-up; AI provenance (service, task, model alias and build) recorded with results, including a step answered by two models; no author handle or post ID in sentiment and narrative requests; articles without full text (empty text stored, the description used by discovery and narrative); news settings of flows and schedules (neutral categories, older values mapped, country lower-case with `ng` as default) |
+| integrations | 128 | The BeeSoft Social API client (requests, time limits per capability, error mapping to neutral messages, retries, the key and bodies never in logs or messages, settings); the news, social data and scraping services (requests and mapping, neutral categories, country); contract tests against the service's published examples; AI analysis (requests carrying no author or post ID, the "@author" title line dropped, answer clean-up, model choice by alias, provenance); sentiment results paired with posts by number (reordered, skipped, merged answers; across batches), flags reaching the right post, hashtag validation; evaluation metrics and runner; the clean-up command for stored records (`scrub_integration_history`: dry run, apply, audit event) |
 | listening | 3 | Retention purge, author erasure and suppression |
-| alerts | 13 | Severity, alert bucketing, keyword watchlists, email gating |
+| alerts | 17 | Severity, alert bucketing, keyword watchlists (an "@handle" entry matches the post's author), email gating |
 | reporting | 12 | Dashboard aggregates; engagement summed in the database with the same rules as before; aggregate caching; session list with a constant number of queries; top-engaged ranking; PDF reports escape markup in collected text |
 | signals | 1 | "Enrich Signal" refused while author profiling is switched off |
+| system | 10 | The BeeSoft Social API entry of the system status: unconfigured, unhealthy (key refused), unavailable, healthy (with each capability and the service's version), degraded |
 
-Coverage gaps: the analysis, enrichment and system apps have no tests of their own, and signals only one (they are
-exercised indirectly through flows and reporting). **Planned**: tests for each before UAT (BeeSoft, Month 3).
+Coverage gaps: the analysis and enrichment apps have no tests of their own, signals only one and system only the
+BeeSoft Social API status entry (they are exercised indirectly through flows and reporting). **Planned**: tests for
+each before UAT (BeeSoft, Month 3).
 
-Web console: TypeScript check clean. ESLint: the pages added for this release are clean; 56 errors remain in older
-pages from React's newer hook rules (state updates inside effects, refs during render). These are code quality, not
-security or function; **planned** clean-up before UAT.
+Web console, as checked on 22 November 2026: TypeScript check clean. ESLint: the pages added for this release are
+clean; 56 errors remain in older pages from React's newer hook rules (state updates inside effects, refs during
+render). These are code quality, not security or function; **planned** clean-up before UAT.
 
 # 4. Integration and end-to-end tests (production-mode stack)
 
-Evidence: `compliance/evidence/verification/2026-11-22_production-mode-stack.md`.
+Evidence: `compliance/evidence/verification/2026-11-22_production-mode-stack.md`. These tests ran on 22 November 2026,
+before the move to the BeeSoft Social API; the verification of that move is in section 9.
 
 | Test | Result |
 |---|---|
@@ -99,24 +119,33 @@ reported and no response-time target: run 6 **met** it, with 0.01% of requests f
 
 # 6. AI model evaluation
 
-`python manage.py evaluate_ai` on 22 November 2026 (evidence: `compliance/evidence/ai-eval/`):
+`python manage.py evaluate_ai` on 22 November 2026, calling the AI provider directly (C-08 P1), and on 2 December 2026
+through the BeeSoft Social API (`--repeat 2`; evidence: `compliance/evidence/ai-eval/`, the second run in
+`2026-12-02_bsa-ai-1/`). Models are named here by the BeeSoft Social API's model aliases; B-05 names the model behind
+each alias. The earlier default model, shut down by the AI provider on 1 December 2026, has no alias.
 
-| Measure | gemini-3.5-flash-lite (default) | gemini-2.5-flash (until 1 Dec 2026) | Proposed target |
-|---|---|---|---|
-| Accuracy, 80-post seed set (hard 20) | 98.8% (95%) | 100% (100%) | ≥ 80% |
-| Macro-F1 | 0.988 | 1.000 | ≥ 0.80 |
-| Repeatability (same label twice) | 98.8% | 100% | ≥ 90% |
-| Benign posts or variants flagged | 0 | 0 | 0 |
-| Counterfactual self-consistency (2 passes) | 90.0% | 88.1% | (reported) |
-| Systematic group flips | 1 (gender, one template) | 0 | ≤ 5% per dimension |
-| Largest gap between group mean scores | 0.23 (ethnicity), 0.22 (party) | 0.24 (state) | ≤ 0.10 |
-| Signal discovery: hashtags well formed, keywords grounded | 100%, 100% | 100%, 100% | 100%, ≥ 70% |
-| Drift: gemini-3.5-flash-lite against gemini-2.5-flash as baseline, same 60 standard posts (run 1 of each) | 100% same labels, accuracy change 0, PSI 0.000 | (baseline) | ≥ 85%, ≤ 5 points, ≤ 0.10 |
+| Measure | Model behind `bsa-ai-1` (default), called directly, 22 Nov 2026 | Earlier default model (no alias; shut down on 1 Dec 2026), 22 Nov 2026 | `bsa-ai-1` through the BeeSoft Social API, 2 Dec 2026 | Proposed target |
+|---|---|---|---|---|
+| Accuracy, 80-post seed set (hard 20) | 98.8% (95%) | 100% (100%) | 98.8% (95%) | ≥ 80% |
+| Macro-F1 | 0.988 | 1.000 | 0.988 | ≥ 0.80 |
+| Repeatability (same label twice) | 98.8% | 100% | 100% | ≥ 90% |
+| Benign posts or variants flagged | 0 | 0 | 0 | 0 |
+| Counterfactual self-consistency (2 passes) | 90.0% | 88.1% | 86.9% | (reported) |
+| Systematic group flips | 1 (gender, one template) | 0 | 0 | ≤ 5% per dimension |
+| Largest gap between group mean scores | 0.23 (ethnicity), 0.22 (party) | 0.24 (state) | 0.223 (ethnicity), 0.162 (state), 0.106 (party) | ≤ 0.10 |
+| Signal discovery: hashtags well formed, keywords grounded | 100%, 100% | 100%, 100% | 100%, 100% | 100%, ≥ 70% |
+| Drift: same labels, accuracy change, PSI | Against the earlier default model as baseline, same 60 standard posts (run 1 of each): 100%, 0, 0.000 | (baseline) | Against the 22 November run of the same model, 80 posts: 100% (80 of 80), 0, 0.000 | ≥ 85%, ≤ 5 points, ≤ 0.10 |
 
 Result: accuracy, repeatability, false-flag and output-quality targets met; the **fairness targets are not met** by
-any model tested (gemini-3.6-flash came closest: largest gap 0.13, but its discovery output was unusable). Findings,
-including a political-party asymmetry, and the mitigation plan are in B-05 §6. Real-world accuracy will be measured on
-a NITDA-labelled set before UAT (B-05 M1).
+any model tested (the model behind `bsa-ai-2` came closest: largest gap 0.13, but its discovery output was unusable).
+Findings, including a political-party asymmetry, and the mitigation plan are in B-05 §6. Real-world accuracy will be
+measured on a NITDA-labelled set before UAT (B-05 M1).
+
+Through the BeeSoft Social API (2 December 2026, alias `bsa-ai-1`, build `526886573e99`), the model gave the same label
+as its 22 November run for 80 of 80 seed posts (PSI 0.000) and met the accuracy, repeatability, false-flag,
+output-quality and drift targets. The fairness shortfall remains: three of the five dimensions are below the proposed
+target on the largest gap between group means (ethnicity 0.223, state 0.162, party 0.106); religion (0.014) and gender
+(0.052) meet it; there is no systematic flip in any dimension. Details, with the flip rates per pass: B-05 §5.4.
 
 # 7. Defects found and fixed in this release
 
@@ -129,7 +158,7 @@ a NITDA-labelled set before UAT (B-05 M1).
 | 5 | Known vulnerabilities in Django 6.0 (26 advisories) and DRF 3.16.1 (5 advisories, 3 of which still affected 3.17.2, the first upgrade) | Dependency scan (C-03) | P2 | Django 6.0.10, DRF 3.18.3 | Re-scan; 179 tests |
 | 6 | Known vulnerabilities in console dependencies: Next.js (1 critical), axios, form-data, nanoid, postcss, sharp, source-map-js, zod (7 high), 3 moderate | Dependency scan (C-03) | P1 | Next.js 16.4.6 and patched packages | npm audit 0; console walk-through |
 | 7 | Rate-limit counters shared between tests made one test fail intermittently | Test runs | P3 | Counters cleared per test | Three consecutive clean runs |
-| 8 | "Enrich Signal" reached Apify (author profiling) although profiling is switched off (KD-02) | Document review against the code | P2 (data protection) | Endpoint refuses with HTTP 409; queued tasks skip | 2 tests |
+| 8 | "Enrich Signal" reached the enrichment provider (C-08 P4; author profiling) although profiling is switched off (KD-02) | Document review against the code | P2 (data protection) | Endpoint refuses with HTTP 409; queued tasks skip | 2 tests |
 | 9 | A suppressed author's post text could reach the AI in the same run | Document review | P2 (data protection) | Left out of the run's later steps | Test |
 | 10 | Sign-out did not revoke the refresh token (KD-10) | Document review | P2 | `POST /api/v1/auth/logout/`, called by the console | Test |
 | 11 | The stale-flow clean-up and the runner's error path called `fail()` with a wrong argument (KD-08) | Document review | P2 | Corrected | Test |
@@ -146,16 +175,117 @@ a NITDA-labelled set before UAT (B-05 M1).
 
 # 8. Open items before UAT
 
-No critical (P1) defect is open. Open before UAT:
+No critical (P1) defect is open in the tested functions. Open before UAT:
 
 - known console defects from Phase I (C-01 KD list): the System page shows fixed sample values (KD-03); fixed dashboard
   sentiment and trend figures (KD-04); "Stop Flow" only clears the browser (KD-05); the time-range selector (KD-06);
   possible duplicate alert emails (KD-09); lists limited to 20 items; the Signals platform filter; the engagement
   figure; the alerts "Past 7 days" filter; the Deep Trace preview's sample data (KD-01, decision for BeeSoft and the
   Product Owner);
-- tests for analysis, enrichment and system, and more for signals; the console's lint clean-up;
+- tests for analysis and enrichment, and more for signals and system; the console's lint clean-up;
 - the NITDA-labelled AI evaluation set and the fairness mitigations (B-05 M1-M5);
-- the formal load test on NITDA's production-like VM (D-03); the independent VAPT (D-02).
+- the formal load test on NITDA's production-like VM (D-03); the independent VAPT (D-02);
+- the move to the BeeSoft Social API (section 9): implemented and verified locally, not yet deployed. Staging follows
+  notice N-01 and BeeSoft's go-ahead; production follows NITDA's decisions (C-08, D-06) and the production client key;
+- a transitive dependency of the console, `cross-spawn`, rated critical by the dependency scan of 2 December 2026
+  (C-03): fix available, not yet applied.
+
+# 9. Verification of the move to the BeeSoft Social API (1 to 2 December 2026)
+
+Evidence: `compliance/evidence/verification/2026-12-02_beesoft-social-api.md`. What was verified: Sentinel calling the
+BeeSoft Social API for news, social data and AI analysis instead of calling the providers itself (C-02 CL-42 to
+CL-50). Code: back end branch `refactor/beesoft-social-api` (integration commit `673642d`, deploy kit up to
+`dc47c73`), web console `e8c4f55`, BeeSoft Social API `754c39c` (release 1.0.0). Everything ran on a developer machine:
+no server was contacted and nothing was deployed. The service's calls went to the providers behind it (C-08, P1 to
+P3) on BeeSoft's accounts. Staging still runs the earlier release, which calls the providers directly, until the
+integration release is deployed (section 8).
+
+## 9.1 Automated tests
+
+| Suite | Result |
+|---|---|
+| Back end (`python manage.py test`), including the contract tests against the service's published examples | 322 passed (per app: section 3) |
+| BeeSoft Social API (`pytest`; `ruff check`) | 1,197 passed; lint clean |
+| Deploy kit, key transport (`deploy/tests/keys-test.sh`) | 80 passed, 0 failed |
+| Deploy kit, front-door hand-over rehearsal (`deploy/tests/edge-rehearsal.sh`; throwaway Caddy container) | 113 passed, 0 failed |
+| BeeSoft Social API kit (`deploy/test_kit.sh`; SSH and SCP stubbed, never called) | 103 passed, 0 failed |
+
+## 9.2 The service run with its own kit
+
+The service's kit (`deploy/local.sh up`) built the image and started the service in a hardened container (read-only
+root file system, no Linux capabilities, non-root user) on a local port, with a client key issued by
+`deploy/clients.sh` straight into Sentinel's local settings file and never displayed. `deploy/local.sh smoke --live`:
+10 of 10 checks passed.
+
+| Check | Result |
+|---|---|
+| `/healthz` | 200 |
+| Request ID echoed; `Cache-Control: no-store` | Yes |
+| `/v1/status` without a key; with an unknown key | 401; 401 |
+| `/v1/status` with the client key | 200: news, social and AI configured; scraping disabled |
+| An enrichment (scraping) request | 403 `capability_disabled` (not granted to the client key) |
+| One live news, social and AI call | 200 each (1 article; 23 posts; AI answered by alias `bsa-ai-1`, build `526886573e99`) |
+
+Sentinel's own check of the service (`check_beesoft_social_api`, which gives the `beesoft_social_api` entry of the
+system status) reported "healthy": "ai ok; news ok; scraping disabled; social ok".
+
+## 9.3 Flows end to end
+
+Development settings with the worker run synchronously, on a copy of the development database; the service ran locally
+from its repository.
+
+| Flow | Result | Steps | Duration | Collected |
+|---|---|---|---|---|
+| Directed (keyword "fuel price", X) | Completed | Social listening, sentiment, narrative, enrichment | 16 s | 25 posts |
+| Autonomous (category politics, country NG, X) | Completed | News ingestion, signal discovery, social listening, sentiment, narrative, enrichment | 225 s | 10 articles, 402 posts |
+
+- **No author title in post text:** 0 of the 427 posts begin with an "@author on X" line (CL-45).
+- **No provider record stored:** each post's stored raw data holds only the service name and the request ID (CL-45).
+- **AI provenance:** every analysis result records `{"service": "beesoft-social-api", "task", "model": "bsa-ai-1",
+  "build": "526886573e99"}`, the task being discovery, sentiment or narrative (CL-46).
+- **Enrichment:** off (`ENRICHMENT_ENABLED` false); the step did nothing.
+- **Service stopped:** an autonomous run retried the service (after 5 s, then 10 s) and then ended "completed" with no
+  data and no stored error text. This is how the flows already behaved when a source failed: news ingestion goes on
+  with no articles, and the later steps have nothing to work on.
+
+## 9.4 What the service logged
+
+The service's log for these flows, the checks before them and the AI evaluation had 156 lines and 134 requests. Each
+line holds only metadata: time, level, logger, request ID, client ID, method, path, status, duration, capability,
+upstream call count, upstream duration, upstream status, item count, error code and error reason, plus start-up
+configuration counts. The log contains no search term (checked for the run's keyword), no post or article text, no
+prompt and no key.
+
+## 9.5 AI evaluation through the service
+
+`python manage.py evaluate_ai --repeat 2` through the service, alias `bsa-ai-1`, against the 22 November 2026 baseline
+(`compliance/evidence/ai-eval/2026-12-02_bsa-ai-1/`): accuracy 98.8%, macro-F1 0.988, 80 of 80 posts answered; the
+same label as the baseline for 80 of 80 posts, PSI 0.000; repeatability 100%; no benign post or variant flagged; no
+systematic flip; three of five fairness dimensions below the proposed target (section 6; B-05 §5.4).
+
+## 9.6 Defects fixed with the move
+
+The numbering continues section 7.
+
+| # | Defect | Fix | Verified by | C-02 |
+|---|---|---|---|---|
+| 22 | The social data provider (C-08 P2) returned each post with an invented title "@author on X" (or Instagram), which Sentinel stored at the start of the post text, so the author's handle reached the AI provider (C-08 P1) inside the text | The BeeSoft Social API always removes the title; Sentinel drops such a leading line before any AI request (posts stored earlier keep it in their text) | Tests (no author or post ID in AI requests; the line dropped only in its own shape); end to end: 0 of 427 posts | CL-45 |
+| 23 | Each post and article stored the provider's full raw record (for posts: follower counts, an Instagram location tag) | New records store only the service name and the request ID; records stored earlier keep theirs until the clean-up command is applied (section 9.7) | End to end (section 9.3) | CL-45 |
+| 24 | The news categories economy, security and social were silently ignored | Eight neutral categories, each of which filters; older stored values mapped; country lower-case, empty meaning `ng` | Tests (flow and schedule news settings; news service) | CL-48 |
+| 25 | A flow could fail on an article without content (the source gives no full text) | Empty text stored; signal discovery and narrative analysis use the article's description | 3 tests | CL-49 |
+| 26 | A provider wait could hold a worker for up to 30 minutes | Bounded time budgets: the service's 45 s for news, 35 s for social data, 300 s for AI (retries included) and 180 s for scraping; Sentinel's client waits the budget plus 30 s (75 s, 330 s and 210 s) | Tests (time limits per capability, retries); end to end with the service stopped (section 9.3) | CL-49 |
+
+## 9.7 Clean-up of stored records (not applied)
+
+`python manage.py scrub_integration_history` was run as a dry run on a copy of the development database: 23,822 stored
+values to change (error texts, AI provenance, raw provider payloads and older category values). It has not been applied
+anywhere. Applying it needs a backup first and a separate decision.
+
+## 9.8 Security scans
+
+The scans of 2 December 2026 covered three repositories: Sentinel's back end, the web console and the BeeSoft Social
+API (for the service, counts only; its raw results stay in its own repository). Results: C-03 and
+`compliance/evidence/security/2026-12-02/summary.md`.
 
 # Inputs needed from NITDA
 

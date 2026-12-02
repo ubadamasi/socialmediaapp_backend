@@ -2,10 +2,13 @@
 ref: D-12
 title: Operational Readiness Pack
 item: "Operational readiness: deployment plan, rollback plan, RTO and RPO, BC/DR, monitoring, support agreement and SLA"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
 classification: Restricted
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "The BeeSoft Social API in scope (what runs, outbound rule, client key, processor agreement and transit decision as prerequisites, go/no-go criterion 12); runbooks for a service outage and for the AI capability degraded or a model retired; the client key in the key-compromise table; monitoring of the service, its limits and its status entry; exclusions, priorities and reporting as in A-08; the service contact is BeeSoft; values still to be supplied left to their owners instead of bracketed placeholders; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # Purpose and scope
@@ -17,10 +20,18 @@ rolled back, backed up, restored, monitored and supported in production, and wha
 with Sentinel's own front door. Everything in this pack applies to production unless it says otherwise.
 
 **Staging** (`https://sentinel.beesoft.com.ng`) is BeeSoft's server at Hetzner in Helsinki, Finland, shared with
-another BeeSoft system. It is used for development testing and demonstration only, it holds no NITDA live data, and it
-is not part of the production service. Staging and production use the same deploy kit, the same images and the same
-settings module (`project_sentinel.settings.production`). Procedures in this pack were developed and checked with that
+other BeeSoft systems (BeeSoft's EFMS UAT stack and, once deployed, the BeeSoft Social API). It is used for development
+testing and demonstration only, it holds no NITDA live data, and it is not part of the production service. Staging
+and production use the same deploy kit, the same images and the same settings module
+(`project_sentinel.settings.production`). Procedures in this pack were developed and checked with that
 kit; where something has only been verified on a local production-mode stack, this pack says so.
+
+**The BeeSoft Social API** is BeeSoft's service (C-08 P0) through which production reaches news, social data and AI:
+one instance on BeeSoft's server at Hetzner in Helsinki, at `https://social-api.beesoft.com.ng`, serving staging and
+production with separate client keys, rate limits and daily quotas. It stores nothing. BeeSoft operates it as NITDA's
+processor and holds the accounts with the providers behind it (C-08, P1 to P4; C-02 CL-42 to CL-44). The move to it
+is implemented and verified locally (1-2 December 2026); it is not yet deployed, and staging still runs the earlier
+release, which calls the providers directly.
 
 The kit itself (`deploy/` in the backend repository, described in `deploy/README.md`) is the technical reference.
 D-07 Technical Documentation holds the full runbooks. The full support model is in A-08 Post-Deployment Support Model,
@@ -69,6 +80,10 @@ Traffic path: browser → edge (HTTPS) → gateway → api or web. The worker, t
 reachable from outside. Only the edge publishes ports. The console and the API share one hostname, so the browser needs
 no cross-origin access.
 
+Outside the VM, the worker (flows) and the API (system status) call the BeeSoft Social API over HTTPS with the
+production client key, and the worker sends alert emails to the email provider (Resend). Neither service calls the
+platform.
+
 ## Scheduled jobs
 
 Nigeria uses West Africa Time (WAT), one hour ahead of UTC, with no daylight saving.
@@ -107,22 +122,23 @@ left in `deploy/environments/production.env`.
 
 | # | Prerequisite | Detail | Owner | Status |
 |:--|:---------------------|:--------------------------------------------------|:----------|:----------|
-| 1 | Production VM | Linux with Docker Engine and Docker Compose v2, `python3` and `curl`; in Nigeria, data centre [location]. Proposed minimum: 4 vCPU, 8 GB RAM, [disk size; proposed at least 100 GB, to be confirmed from D-03 Performance and Load Test Report]. Disk encryption at host level: the database volume relies on it for encryption at rest. | NITDA ITD | NITDA decision (B-02 Hosting Options and Data-Residency Record) |
+| 1 | Production VM | Linux with Docker Engine and Docker Compose v2, `python3` and `curl`; in Nigeria, in a data centre ITD names. Proposed minimum: 4 vCPU, 8 GB RAM, at least 100 GB of disk (to be confirmed from D-03 Performance and Load Test Report). Disk encryption at host level: the database volume relies on it for encryption at rest. | NITDA ITD | NITDA decision (B-02 Hosting Options and Data-Residency Record) |
 | 2 | Deploy access | SSH key login for the deploy account. The kit runs as root on the server (`setup.sh` and `update.sh` refuse otherwise) and `deploy.sh` calls them over SSH without `sudo`. If NITDA's policy forbids direct root login, the kit needs a small change (use of `sudo`) through C-02 Change Log before go-live. | NITDA ITD | NITDA decision |
-| 3 | Hostname and DNS | [production hostname], pointing to the VM or to NITDA's load balancer | NITDA ITD | Open |
+| 3 | Hostname and DNS | The production hostname, pointing to the VM or to NITDA's load balancer | NITDA ITD | Open |
 | 4 | TLS mode | One of: `auto` (Let's Encrypt; public DNS and ports 80/443 reachable from the internet); `files` (NITDA's certificate, `fullchain.pem` and `privkey.pem`, placed in `/opt/sentinel/tls/` before the first install); `internal` (Caddy's own certificate authority; internal access only; browsers must trust it); `off` (behind NITDA's load balancer, which terminates TLS and sends `X-Forwarded-Proto: https`; trusted from private address ranges by default). In mode `off`, set `SENTINEL_NUM_PROXIES=3` in `sentinel.env` (the default, 2, counts the edge and the gateway; the load balancer adds a third proxy), so that the audit trail and the rate limits see the client's address, not the balancer's (B-01 open item O-5, closed on 22 November 2026). | NITDA ITD | NITDA decision |
-| 5 | Inbound network | Port 443 (and 80, for the redirect to HTTPS and for `auto` certificates) from [user networks: NITDA network, VPN or internet] | NITDA ITD | NITDA decision |
-| 6 | Outbound network at run time | HTTPS to `newsdata.io`, `apidirect.io`, `generativelanguage.googleapis.com` (Gemini) and `api.resend.com`; `api.apify.com` only if enrichment is ever approved; Let's Encrypt in `auto` mode | NITDA ITD | Open |
-| 7 | Outbound network at deploy time | The kit builds the images on the VM at each release. It needs Docker Hub (base images and the SBOM tool), PyPI, the npm registry, the Alpine and Debian package repositories (security updates applied at every build, and `age`) and Google Fonts (the console's build downloads its fonts). Alternative: a NITDA proxy or mirror [decision]. | NITDA ITD | Open |
+| 5 | Inbound network | Port 443 (and 80, for the redirect to HTTPS and for `auto` certificates) from the user networks ITD chooses (NITDA network, VPN or internet) | NITDA ITD | NITDA decision |
+| 6 | Outbound network at run time | HTTPS to `social-api.beesoft.com.ng` (the BeeSoft Social API, on BeeSoft's server at Hetzner, Helsinki: news, social data and AI; enrichment is refused by the service, so it needs no rule of its own) and to `api.resend.com` (email); Let's Encrypt in `auto` mode. BeeSoft gives ITD the service's address on request (B-02) | NITDA ITD | NITDA decision |
+| 7 | Outbound network at deploy time | The kit builds the images on the VM at each release. It needs Docker Hub (base images and the SBOM tool), PyPI, the npm registry, the Alpine and Debian package repositories (security updates applied at every build, and `age`) and Google Fonts (the console's build downloads its fonts). Alternative: a NITDA proxy or mirror (ITD's decision). | NITDA ITD | Open |
 | 8 | Time synchronisation | NTP on the VM. Two-step sign-in codes are time-based: a clock that drifts by more than about 30 seconds makes valid codes fail. | NITDA ITD | Open |
-| 9 | Backup storage and recovery site | NITDA backup storage in Nigeria that copies `/opt/sentinel/backups` daily after the 01:30 UTC dump; retention [14 days, proposed in A-09; the DPO decides]; versioned or write-once, so that an attacker on the VM cannot delete the copies. For data at Level 2 and above, the recovery site is in Nigeria in a different geopolitical zone from the VM [recovery site and zone] (B-02, section 6.5). | NITDA ITD | NITDA decision |
+| 9 | Backup storage and recovery site | NITDA backup storage in Nigeria that copies `/opt/sentinel/backups` daily after the 01:30 UTC dump; retention 14 days (proposed in A-09; the DPO decides); versioned or write-once, so that an attacker on the VM cannot delete the copies. For data at Level 2 and above, the recovery site is in Nigeria in a different geopolitical zone from the VM, at a site ITD chooses (B-02, section 6.5). | NITDA ITD | NITDA decision |
 | 10 | Backup key custodian | A named NITDA ITD officer who generates the backup encryption key pair, gives the public key for `SENTINEL_BACKUP_AGE_RECIPIENT` (needed in `deploy/environments/production.env` before the first install), keeps the private key offline, and keeps the escrow copy of `FIELD_ENCRYPTION_KEY` | NITDA | Open |
-| 11 | Provider accounts in NITDA's name | NewsData.io (a paid plan: the free plan is labelled "for testing & personal projects"), API Direct (pay per request; spending caps set), Google Gemini API (paid tier: prompts not used to improve Google's products), Resend (sender domain verified). No Apify account or key in production until the DPO approves enrichment in the DPIA: `ENRICHMENT_ENABLED` already stops both the flows' enrichment step and the signal page's "Enrich Signal" action (refused with HTTP 409; defect KD-02 in C-01, fixed on 22 November 2026; C-02 CL-06 and CL-20), and the empty key is a second safeguard. Keys go in `.env.production` on the deployer's workstation, never in a repository. Costs: A-06 (BOQ). | NITDA (account owners) | Open |
-| 12 | Email | `DEFAULT_FROM_EMAIL` on a NITDA domain verified in Resend [domain]; `ALERT_NOTIFICATION_EMAILS` [recipients] | NITDA | Open |
-| 13 | Platform administrator | `SENTINEL_ADMIN_EMAIL`: the address of NITDA's platform administrator [name] | NITDA | Open |
+| 11 | Client key and email account | The `sentinel-production` client key of the BeeSoft Social API, issued by BeeSoft at the production gate: BeeSoft's kit writes it straight into `.env.production` without displaying it. Production reaches news, social data and AI through the service, on BeeSoft's accounts with the providers behind it (C-08, P1 to P4); NITDA holds no provider account (C-02 CL-44). NITDA's own Resend account, with the sender domain verified. Enrichment stays off until the DPO approves it in the DPIA: `ENRICHMENT_ENABLED` stops both the flows' enrichment step and the signal page's "Enrich Signal" action (refused with HTTP 409; defect KD-02 in C-01, fixed on 22 November 2026; C-02 CL-06 and CL-20), and the service refuses scraping for every client key. Keys go in `.env.production` on the deployer's workstation, never in a repository. Costs: A-06 (BOQ). | BeeSoft (client key); NITDA (email account) | Open |
+| 12 | Email | `DEFAULT_FROM_EMAIL` on a NITDA domain verified in NITDA's Resend account; `ALERT_NOTIFICATION_EMAILS`: the recipients NITDA names | NITDA | Open |
+| 13 | Platform administrator | `SENTINEL_ADMIN_EMAIL`: the address of NITDA's platform administrator | NITDA | Open |
 | 14 | Data-protection settings | `DATA_RETENTION_DAYS` (proposal in A-09 Data Inventory, Classification and DPIA Screening and D-06 DPIA: 180 days); `ENRICHMENT_ENABLED` stays off until the DPO approves it in the DPIA | NITDA DPO | NITDA decision |
-| 15 | Monitoring | NITDA's monitoring system [system] and an external uptime probe; who receives the alerts | NITDA ITD | NITDA decision |
+| 15 | Monitoring | NITDA's monitoring system and an external uptime probe; who receives the alerts | NITDA ITD | NITDA decision |
 | 16 | Deployer workstation | The kit's deploy command runs on macOS or Linux (the bundle script works with either system's `tar`), with `git`, `bash`, `ssh` and both repositories checked out side by side (`deploy/deploy.env`). | BeeSoft, then NITDA ITD | Open |
+| 17 | The BeeSoft Social API's terms and data transit | The NITDA–BeeSoft processor agreement for the service (sub-processor list, advance notice, no storage, audit, deletion and return); the DPO's decision on production data in transit through Finland (D-06 R15), or a BeeSoft Social API instance in Nigeria (B-02) | NITDA Procurement and Legal; NITDA DPO | NITDA decision |
 
 # Deployment plan
 
@@ -138,10 +154,11 @@ It runs these steps (`deploy/README.md`, "How a deploy works"):
 
 1. Packs both repositories into a bundle, `sentinel-<backend commit>-<console commit>.tar.gz`. A `-dirty` suffix means
    uncommitted changes went in; production releases must not carry it.
-2. Uploads the bundle. On the first install, and with `--keys`, it also sends the provider and email keys from
-   `.env.production` into a root-only file on the server. The first install also passes the front door, the TLS mode
-   and the backup custodian's public key (`SENTINEL_BACKUP_AGE_RECIPIENT`) from `production.env` to the server, so
-   even the first backup is encrypted.
+2. Uploads the bundle. On the first install, and with `--keys`, it also sends the BeeSoft Social API client key, the
+   email keys and any model alias pins from `.env.production` into a root-only file on the server (the file is
+   authoritative for these names: one it lacks is removed from the server's settings). The first install also passes
+   the front door, the TLS mode and the backup custodian's public key (`SENTINEL_BACKUP_AGE_RECIPIENT`) from
+   `production.env` to the server, so even the first backup is encrypted.
 3. Starts the server-side step detached from the SSH session (a dropped connection does not stop it) and streams its log
    (`/opt/sentinel/state/deploy-<time>.log`). `bash deploy/deploy.sh production --follow <log>` watches it again.
 4. On the server, one run at a time (a lock refuses a second): unpack (the replaced code goes to
@@ -160,9 +177,9 @@ release without losing settings, data or passwords.
 
 | When | Step | Owner |
 |:-----------|:---------------------------------------------------------------------|:-------------|
-| T-15 working days | Prerequisites 1-16 confirmed in writing | NITDA ITD, BeeSoft |
+| T-15 working days | Prerequisites 1-17 confirmed in writing | NITDA ITD, BeeSoft |
 | T-10 | `deploy/environments/production.env` filled in with ITD's values (SSH target, key file, hostname, administrator email, front door `standalone`, TLS mode, keys file); the backup public key follows at T-5 | BeeSoft |
-| T-10 | NITDA's provider and email keys, and the Gemini model settings decided in B-05 AI Governance (`GEMINI_MODEL` and, if used, `GEMINI_DISCOVERY_MODEL`, `GEMINI_SENTIMENT_MODEL`, `GEMINI_NARRATIVE_MODEL`), placed in `.env.production` on the deployer's workstation (never committed; the bundle script refuses to pack it) | NITDA account owners, BeeSoft |
+| T-10 | The `sentinel-production` client key (written by BeeSoft's kit), NITDA's email keys, and any model alias pins decided in B-05 AI Governance (`SENTINEL_AI_MODEL` and, if used, `SENTINEL_AI_DISCOVERY_MODEL`, `SENTINEL_AI_SENTIMENT_MODEL`, `SENTINEL_AI_NARRATIVE_MODEL`; without a pin the service uses the production client's default alias, `bsa-ai-1`), placed in `.env.production` on the deployer's workstation (never committed; the bundle script refuses to pack it) | BeeSoft; NITDA email account owner |
 | T-5 | Release version fixed: committed in both repositories, the same version that passed UAT (C-06 User Acceptance Test Plan and Scripts) and the VAPT re-test (D-02 VAPT Scope and Readiness Statement) | BeeSoft |
 | T-5 | Backup key pair generated offline by the custodian; public key handed over and entered in `production.env` (`SENTINEL_BACKUP_AGE_RECIPIENT`, a required value: `deploy.sh` refuses to run while its placeholder is left) | NITDA custodian; BeeSoft |
 | T-5 | TLS certificate files in `/opt/sentinel/tls/` (mode `files` only) | NITDA ITD |
@@ -172,8 +189,8 @@ release without losing settings, data or passwords.
 
 1. On the deployer's workstation, check out the release commit in both repositories. Confirm that neither has
    uncommitted changes.
-2. Run `bash deploy/deploy.sh production`. Keep the log. Expect [measured at the rehearsal] minutes; most of
-   it is the image builds.
+2. Run `bash deploy/deploy.sh production`. Keep the log. Its duration is measured at the rehearsal; most of it is the
+   image builds.
 3. The administrator password is shown once on the deployer's terminal (never in a log) and kept in
    `/opt/sentinel/state/admin-credentials.txt` (root only). Hand it to NITDA's platform administrator in person or by
    another agreed secure channel. The administrator signs in, enrols two-step sign-in (required for administrators)
@@ -194,17 +211,17 @@ release without losing settings, data or passwords.
 ## Later releases
 
 The same command (`bash deploy/deploy.sh production`) updates the platform. BeeSoft runs the first installation (E-01);
-who runs later releases is set in A-08 [deployment role: BeeSoft with ITD's approval, or ITD with BeeSoft's support].
+who runs later releases (BeeSoft with ITD's approval, or ITD with BeeSoft's support) is set in A-08.
 Every release follows E-05 Change and Release Management, Annual VAPT Re-test and SBOM Refresh. Points specific to
 operations:
 
 - **Pre-release backup.** Take one immediately before the deployment (`bash dc.sh exec backup sentinel-backup now`);
   the kit does not do it automatically. It is the restore point if the release must be rolled back with its data.
-- **Window.** Agree a window with the Product Owner [proposed: a weekday after 18:00 WAT]. Check the Schedules page:
+- **Window.** Agree a window with the Product Owner (proposed: a weekday after 18:00 WAT). Check the Schedules page:
   flows running when the worker restarts are stopped and stay marked "running"; they are ended from their session page
   and re-run.
 - **Interruption.** The images are built while the old version serves; users see an interruption only while the
-  services restart (time [measured at the rehearsal]).
+  services restart (its length is measured at the rehearsal).
 - **Settings only.** A change to `sentinel.env` alone is applied with `bash update.sh` on the server.
 
 ## Go/no-go criteria
@@ -225,7 +242,7 @@ set.
 | 9 | Support in place: contacts, on-call rota, hypercare (E-03 Hypercare Plan and Weekly Status Template); support funded (A-08) | Signed support terms | Product Owner, BeeSoft |
 | 10 | Knowledge transfer done; administrators trained | D-10 Knowledge-Transfer Plan, D-11 User Manual and Training | ITD, BeeSoft |
 | 11 | No open P1 or P2 defects; known-issues list agreed | Defect log (C-05 Test Report) | Product Owner |
-| 12 | Hosting decision, platform-access position (B-04) and cross-border transfer basis for the AI and email providers recorded by NITDA | B-02, B-04, D-06 | NITDA |
+| 12 | Hosting decision, platform-access position (B-04) and cross-border transfer basis recorded by NITDA: for production data in transit through the BeeSoft Social API in Finland (the DPO's decision, D-06 R15), for the providers behind it and for the email provider; the NITDA–BeeSoft processor agreement for the service signed | B-02, B-04, C-08, D-06 | NITDA |
 | 13 | Rollback ready: pre-release backup taken (later releases); previous bundle on the server | Deployment record | BeeSoft |
 
 # Rollback plan
@@ -239,7 +256,7 @@ set.
 | Data is being damaged | Stop the API and the worker first (`bash dc.sh stop api worker gateway`), then roll back the code and restore the pre-release backup |
 | A minor defect with a workaround | No rollback; fix in a later release (E-05) |
 
-The BeeSoft technical lead proposes a rollback; NITDA ITD's on-duty officer [name] agrees it. The Product Owner and
+The BeeSoft technical lead proposes a rollback; NITDA ITD's on-duty officer agrees it. The Product Owner and
 the Desk Officer are told at once.
 
 For the **first installation** there is no earlier version. If go-live fails, users are not given access, the release
@@ -278,8 +295,8 @@ Database migrations are never reversed. The older code runs against the newer da
 | Step | Target | Measured |
 |:----------------------------------------------|:------------------|:--------------------|
 | Decision to roll back, from confirmation of the problem | 60 minutes | — |
-| Code rollback (rebuild, migrate, restart, checks) | 60 minutes | [at the rehearsal] |
-| Database restore, when needed | 60 minutes | [at the rehearsal] (restore test on test data: 1 second; 9 seconds for 200,000 posts) |
+| Code rollback (rebuild, migrate, restart, checks) | 60 minutes | At the rehearsal |
+| Database restore, when needed | 60 minutes | At the rehearsal (restore test on test data: 1 second; 9 seconds for 200,000 posts) |
 | Smoke tests and hand-back | 30 minutes | — |
 | Total | within the RTO of 4 hours | — |
 
@@ -302,8 +319,8 @@ E-05 with its cost in the BOQ (A-06). BeeSoft recommends it only if NITDA's requ
 
 What the objectives do not cover:
 
-- Data a provider did not deliver during its outage cannot be restored from backups; flows are re-run when the
-  provider returns (see *Provider outage*).
+- Data not collected during an outage of the BeeSoft Social API or of a provider behind it cannot be restored from
+  backups; flows are re-run when the service returns (see *Service outage*).
 - One VM is a single point of failure. A full VM loss recovered within 4 hours uses more than one month's downtime
   allowance at 99.5% (3 hours 36 minutes in a 30-day month). Outages of NITDA's infrastructure are therefore excluded
   from the availability measure (A-08). A standby VM at the recovery site would shorten recovery; whether to have one
@@ -315,13 +332,13 @@ What the objectives do not cover:
 
 | Item | Where it lives | How it is protected | Kept |
 |:-----------------------|:------------------------|:-----------------------------------------------|:------------------|
-| Database: all application data, including users, roles, two-step enrolments (encrypted), audit trail and seals, stored reports | Docker volume `sentinel_db-data` | Nightly `pg_dump`, checked, encrypted with `age`, written to `/opt/sentinel/backups`; copied to NITDA's backup storage | 14 days on the VM; [14 days, proposed in A-09] on NITDA storage |
+| Database: all application data, including users, roles, two-step enrolments (encrypted), audit trail and seals, stored reports | Docker volume `sentinel_db-data` | Nightly `pg_dump`, checked, encrypted with `age`, written to `/opt/sentinel/backups`; copied to NITDA's backup storage | 14 days on the VM; 14 days on NITDA storage (proposed in A-09) |
 | `FIELD_ENCRYPTION_KEY` (encrypts the two-step secrets in the database) | `/opt/sentinel/state/sentinel.env` | Escrow copy with the backup key custodian | Until replaced |
-| Backup private key | Offline, with the custodian | Two sealed copies in separate places [locations] | Until replaced |
+| Backup private key | Offline, with the custodian | Two sealed copies in separate places the custodian chooses | Until replaced |
 | Other secrets in `sentinel.env` (Django secret key, database password) | `/opt/sentinel/state/sentinel.env` | Not backed up; a rebuilt server generates new ones (everyone signs in again) | — |
-| Provider and email keys | NITDA's provider accounts; `.env.production` on the deployer's workstation | Re-sent with `deploy.sh production --keys` | — |
+| The BeeSoft Social API client key and the email keys | `.env.production` on the deployer's workstation (the service holds only the client key's hash; the email account is NITDA's) | Re-sent with `deploy.sh production --keys` | — |
 | Code and deploy kit | NITDA repository (D-08 Source Code and Asset Deposit Plan); last three bundles on the VM | Rebuilt from the release commit | — |
-| SBOMs, deploy logs, restore-test log | `/opt/sentinel/state/releases`, `deploy-*.log`, `restore-tests.log` | SBOMs also in `compliance/evidence/releases/`; [NITDA file backup of these paths, not of the settings file] | — |
+| SBOMs, deploy logs, restore-test log | `/opt/sentinel/state/releases`, `deploy-*.log`, `restore-tests.log` | SBOMs also in `compliance/evidence/releases/`; NITDA's file backup of these paths, not of the settings file (proposed) | — |
 | TLS certificate (`files` mode) | `/opt/sentinel/tls/` | NITDA holds the originals | — |
 | Container logs | Docker's log files | Not backed up; Docker keeps at most 20 MB × 10 files per container and overwrites the oldest. Forwarding to NITDA's log platform is proposed under *Monitoring*. | — |
 
@@ -338,12 +355,12 @@ Implemented and verified (local production-mode stack, 22 November 2026):
    by `deploy.sh` to `setup.sh --backup-recipient`), so even the first dump is encrypted (go/no-go criterion 7).
 4. Dumps older than 14 days are deleted (`SENTINEL_BACKUP_KEEP_DAYS`).
 5. The service turns unhealthy when the newest dump is older than 26 hours (`SENTINEL_BACKUP_MAX_AGE_HOURS`).
-6. NITDA's backup storage copies `/opt/sentinel/backups` daily [proposed: as soon as each dump is written, so that the
-   RPO of 24 hours holds on VM loss; a copy at 03:30 UTC gives about 26 hours] (NITDA mechanism; not part of the kit).
+6. NITDA's backup storage copies `/opt/sentinel/backups` daily (proposed: as soon as each dump is written, so that the
+   RPO of 24 hours holds on VM loss; a copy at 03:30 UTC gives about 26 hours) (NITDA mechanism; not part of the kit).
 
 ## Key custody
 
-- The custodian, a NITDA ITD officer [backup key custodian], generates the key pair on an offline machine
+- The custodian, a NITDA ITD officer named by ITD, generates the key pair on an offline machine
   (`age-keygen -o sentinel-backup.key`) and gives BeeSoft only the public key (`age1...`) for
   `SENTINEL_BACKUP_AGE_RECIPIENT` in `deploy/environments/production.env`, before the first install. BeeSoft has no
   access to the private key and keeps no copy of it (A-08).
@@ -369,9 +386,9 @@ The live service keeps running during the test. The operator compares the printe
 
 | When | Who |
 |:----------------------------------------------------------|:-------------------------------|
-| Monthly [proposed: first Tuesday of the month] | The custodian with BeeSoft (NITDA ITD alone after handover) |
+| Monthly (proposed: first Tuesday of the month) | The custodian with BeeSoft (NITDA ITD alone after handover) |
 | After any change to the backup set-up | The custodian with BeeSoft |
-| Before go-live, as the demonstration the checklist asks for, witnessed by ITSA&G [date] | The custodian, BeeSoft, ITSA&G reviewer |
+| Before go-live, as the demonstration the checklist asks for, witnessed by ITSA&G on a date agreed with ITD | The custodian, BeeSoft, ITSA&G reviewer |
 | Annually, as a full restore onto a separate VM (DR exercise) | The custodian, NITDA ITD, BeeSoft |
 
 Evidence so far: on 22 November 2026, on a local production-mode stack, an `age`-encrypted dump was written, the
@@ -383,9 +400,9 @@ production VM.
 
 Record of restore tests (kept with the monthly service report):
 
-| Date | Backup file | Seconds | Counts checked | Result | Done by | Witness |
+| Date | Backup file | Seconds | Counts checked (yes/no) | Result (OK/failed) | Done by | Witness |
 |:---------|:----------------|:--------|:--------------|:--------|:---------|:---------|
-| [ ] | [ ] | [ ] | [yes/no] | [OK/failed] | [ ] | [ ] |
+|  |  |  |  |  |  |  |
 
 ## Full restore
 
@@ -413,7 +430,7 @@ which flows to re-run; record the incident. The restored chain's latest seal has
 outside the platform, because seals made after the backup are lost with the data: record the new hash with a note of
 the restore. Drop `sentinel_before_restore` only when all is well (it is kept for analysis until then).
 
-Expected duration: [measured at the rehearsal].
+Expected duration: measured at the rehearsal.
 
 # Business continuity and disaster recovery
 
@@ -423,9 +440,9 @@ Expected duration: [measured at the rehearsal].
 |:-------------------|:------------------------------|:---------------------------------------|:-------------------------|
 | VM loss | Total outage | Uptime probe; NITDA infrastructure alarms | RTO 4 hours, RPO 24 hours if the dump is copied off the VM as soon as it is written (about 26 hours with a copy at 03:30 UTC) |
 | Database corruption | Outage or wrong data | `/api/v1/system/health/` returns 503; database errors in the API log | RTO 4 hours, RPO 24 hours |
-| Provider outage (news, or one social platform) | Degraded: partial data | Step errors on session pages; worker log | Service stays available; data gap recovered by re-running flows |
-| Gemini outage or model shutdown | Degraded: no AI results | Step errors; "404 ... model is no longer available" | Workaround or configuration change within the P2 target |
-| Key compromise | Security incident | Provider alerts or bills; audit trail; NITDA security | Contained within the P1 target |
+| Service outage: the BeeSoft Social API, or a provider behind it (news, or one social platform) | Degraded: no or partial new data | The status entry `beesoft_social_api` and the service's liveness check; flows ending with no data; errors with the service's error code in the worker log | Service stays available; data gap recovered by re-running flows; an outage of the service itself is restored by BeeSoft within the P2 target (A-08 section 4.5) |
+| AI capability degraded (provider outage or model retired) | Degraded: no AI results | AI steps fail with the service's error code in the worker log (for example `upstream_error`, reason `model_unavailable`); the status entry shows the AI capability degraded | Workaround or configuration change within the P2 target |
+| Key compromise | Security incident | Unusual use of the client key in the BeeSoft Social API's metadata log (BeeSoft) or of the email key in the email provider's sending log; audit trail; NITDA security | Contained within the P1 target |
 | Ransomware or host compromise | Total outage and security incident | NITDA security tools; encrypted files; failing services | Rebuild on a clean VM; RTO 4 hours from release of the clean VM |
 
 Every scenario is logged as an incident (see *Incident management*). Security scenarios are notified to NITDA within 24
@@ -439,10 +456,10 @@ hours.
 |:-----------------------------------------------------------------|:------------------|:----------|
 | 1. Declare P1; inform NITDA ITD, the Product Owner and the Desk Officer | BeeSoft / NITDA ITD | 0:15 |
 | 2. Replacement VM ready (same prerequisites as the original; same hostname; DNS updated if its address changes) | NITDA ITD | 1:00 |
-| 3. First install of the last release (from the deployment record) with `bash deploy/deploy.sh production`. New secrets are generated; the new administrator password is not used after the restore. | BeeSoft | 2:00 [measured at the rehearsal] |
+| 3. First install of the last release (from the deployment record) with `bash deploy/deploy.sh production`, which also sends the client key, the email keys and the model alias pins from `.env.production`. New secrets are generated; the new administrator password is not used after the restore. | BeeSoft | 2:00 (to be confirmed at the rehearsal) |
 | 4. Put the escrowed `FIELD_ENCRYPTION_KEY` into `/opt/sentinel/state/sentinel.env` | Custodian, with BeeSoft | 2:15 |
 | 5. Copy the newest backup from NITDA's backup storage into `/opt/sentinel/backups/`; restore it (*Full restore*); the custodian supplies the private key for the decryption step | BeeSoft, custodian | 2:45 |
-| 6. Re-apply the production settings recorded in the last deployment record (retention, proxy count, sizes, model settings; the backup recipient comes from `production.env` at step 3); `bash update.sh` | BeeSoft | 3:30 |
+| 6. Re-apply the production settings recorded in the last deployment record (retention, proxy count, sizes; the backup recipient comes from `production.env` and the model alias pins from `.env.production` at step 3); `bash update.sh` | BeeSoft | 3:30 |
 | 7. The custodian deletes the private key from the VM; smoke tests (E-01); a backup now; tell users | Custodian, BeeSoft, NITDA administrator | 4:00 |
 
 Notes:
@@ -467,48 +484,73 @@ writes.
 If only a small part is damaged, restoring into a scratch database and copying rows back may avoid losing a day. That
 is decided case by case with NITDA ITD.
 
-## Provider outage (degraded mode)
+## Service outage (degraded mode)
 
-The flows are built to continue when a provider fails, and to record the failure as a step error on the session.
+News, social data and AI come through the BeeSoft Social API (BeeSoft's service, C-08 P0), and through it from the
+providers behind it (C-08, P1 to P4). The flows are built to continue when a source fails: the step writes the failure
+to the worker's log, with the service's error code and request ID (which BeeSoft can trace in the service's log), and
+the flow goes on with what it has. A run that collects nothing still ends "completed", with no error on the session
+page (verified locally with the service stopped, 2 December 2026). The checks and steps are in D-07, runbook R-08.
 
-| Provider unavailable | What the platform does | What operators do |
+| What is unavailable | What the platform does | What operators do |
 |:--------------------|:------------------------------------------------|:------------------------------------------|
-| NewsData.io (news) | Autonomous flows record the news-ingestion error and continue with no articles (and so few or no discovered signals). Directed flows (analyst keywords) are not affected. | Run directed flows; re-run autonomous flows when the provider returns |
-| One social platform through API Direct (X or Instagram) | The social-listening step records the failure for that platform and continues with the other platform's posts | Tell analysts their sessions are partial; re-run the affected flows later. What can be collected later depends on the provider's search window. |
-| API Direct entirely | Flows complete with no posts | Pause schedules if the outage is long; re-run flows later |
+| The BeeSoft Social API itself (down or unreachable, or the client key missing or refused) | A call that cannot reach the service is retried twice (after 5 s, then 10 s); then every step that needs the service fails, and flows end "completed" with no new data. Without a client key, flows fail at their first step. The status entry shows `unavailable`, `unhealthy` (key refused) or `unconfigured`. | NITDA ITD checks reachability from the API container and logs a P2 ticket with BeeSoft (A-08); BeeSoft restores the service on its server. Pause schedules if the outage is long; re-run flows when it is back |
+| The news provider behind the service (C-08 P3) | Autonomous flows log the news-ingestion error and continue with no articles (and so few or no discovered signals). Directed flows (analyst keywords) are not affected. | Run directed flows; re-run autonomous flows when news returns |
+| One social platform (X or Instagram) through the social data provider behind the service (C-08 P2) | The social-listening step logs the failure for that platform and continues with the other platform's posts | Tell analysts their sessions are partial; re-run the affected flows later. What can be collected later depends on the provider's search window. |
+| The social data provider entirely | Flows complete with no posts | Pause schedules if the outage is long; re-run flows later |
+| The production client's limits in the service used up (error code `rate_limited`, reason `client_quota` or `daily_quota`) | Flows complete with partial or no data until the limit allows again (daily quotas start again each UTC day) | Lower the load (fewer keywords per flow, fewer schedules at the same time) or ask BeeSoft to review the client's limits (D-07 R-08) |
+| A problem with BeeSoft's account at a provider (credit used up, plan limit) | The service answers with an upstream error for that capability; flows complete with no data from it | BeeSoft, as account holder, restores the account |
 | Resend (email) | Alerts are still created and shown on the Alerts page; their emails fail and are not re-sent | Analysts watch the Alerts page during the outage |
-| Account problem (credit used up, plan limit, key refused) | The same symptoms: "flows complete with no data" | NITDA's account owner restores the account; BeeSoft checks the worker log |
 
-The platform itself stays available, so a provider outage counts as degraded service (P2 or P3), not downtime. The
-status endpoint (`/api/v1/system/status/`) shows whether each provider key is set; it does not test the provider.
+The platform itself stays available, so an outage of the service or of a provider behind it counts as degraded service
+(P2 or P3), not downtime. The BeeSoft Social API is BeeSoft's service: its outages, its limits for the production client
+and BeeSoft's provider accounts count toward the service levels; only an outage of a provider behind it may be
+excluded, which BeeSoft shows from the service's logs (A-08 section 4.5). The status endpoint
+(`/api/v1/system/status/`) shows one entry for the service, `beesoft_social_api`, from one request to the service's own
+status, which calls no provider: whether it is configured and reachable, each capability's state and the service's
+version.
 
-## Gemini outage or model shutdown
+## AI capability degraded or model retired
 
-**Outage.** The AI steps fail for the affected signals and record the error; the flow continues. Posts are still
-collected. Keyword-watchlist alerts are still raised (they do not use the AI). Signal discovery in autonomous flows
-falls back to keywords taken from the news titles. Sentiment, emotion, AI content flags and narratives are missing for
-the sessions run during the outage; they are not filled in later. Operators re-run the flows they need when the
-service returns.
+AI runs through the BeeSoft Social API's AI capability, which passes the platform's prompts and response schemas to the
+AI provider behind it (C-08 P1). BeeSoft operates the service and holds the AI provider account, so BeeSoft's support
+deals with both (A-08); the checks and steps are in D-07, runbooks R-08 and R-09.
 
-**Model shutdown.** Google retires models. Requests to a retired model fail with "404 ... model is no longer
-available", or are routed by Google to another model. Google shuts down `gemini-2.5-flash` on 1 December 2026 and
-routes its requests to `gemini-3.5-flash-lite`. BeeSoft therefore changed the code's default model to
-`gemini-3.5-flash-lite` on 22 November 2026, after evaluating both (results in `compliance/evidence/ai-eval/`), so that
-the change is a decision and not a side effect; staging used `gemini-2.5-flash` until then. The models in use are set
-by `GEMINI_MODEL` (empty: the code default) and, per task if needed, `GEMINI_DISCOVERY_MODEL`,
-`GEMINI_SENTIMENT_MODEL` and `GEMINI_NARRATIVE_MODEL`. Procedure for any later change:
+**Outage.** When the AI capability is degraded (the provider fails, or answers too slowly: the service ends an AI
+request after 300 s, and the platform waits 330 s), the AI steps fail for the affected signals and log the error; the
+flow continues. Posts are still collected. Keyword-watchlist alerts are still raised (they do not use the AI). Signal
+discovery in autonomous flows falls back to keywords taken from the news titles. Sentiment, emotion, AI content flags
+and narratives are missing for the sessions run during the outage; they are not filled in later. Operators re-run the
+flows they need when the service returns. The status entry `beesoft_social_api` shows the AI capability's state.
 
-1. The model settings at go-live are those decided in B-05 AI Governance [Gemini model settings at go-live] and are
-   written in the deployment record (E-01).
-2. Before any change of model or prompt, BeeSoft evaluates the candidate on a test stack with the evaluation harness
-   (`python manage.py evaluate_ai --model <candidate> --repeat 2 --baseline <previous results.json>`) and submits the
-   result (E-05; B-05). The evaluation sets are synthetic.
-3. The change goes through E-05: a normal change, or an emergency change when the model has already stopped working.
-4. Either set it in `.env.production` and run `bash deploy/deploy.sh production --keys` (a release that also sends the
-   settings), or edit `/opt/sentinel/state/sentinel.env` on the server and run `bash update.sh`.
+**Model retired.** The AI provider retires models. The platform names a model only by the service's alias (`bsa-ai-1`,
+the default for every client; B-05 names the model behind each alias). Aliases are immutable: an alias never points to
+another model, and a new model gets a new alias. When the model behind an alias is no longer available, the AI steps
+fail (error code `upstream_error`, reason `model_unavailable`); an alias the service does not offer is refused
+(`invalid_request`, reason `unknown_model`). BeeSoft, as holder of the AI provider account, checks the provider's
+deprecation notices every month so that a successor is evaluated under a new alias before a retirement date. The last
+case: on 1 December 2026 the AI provider shut down the model the platform had used until 22 November 2026; on
+22 November 2026 BeeSoft had changed the default to its successor, after evaluating both (results in
+`compliance/evidence/ai-eval/`), so that the change was a decision and not a side effect. That successor is alias
+`bsa-ai-1`, evaluated again through the service on 2 December 2026, with the same label as before for every seed post.
+The alias in use is set by `SENTINEL_AI_MODEL` (empty: the production client's default in the service) and, per task
+if needed, `SENTINEL_AI_DISCOVERY_MODEL`, `SENTINEL_AI_SENTIMENT_MODEL` and `SENTINEL_AI_NARRATIVE_MODEL`; the
+production client's default alias is BeeSoft's setting in the service. Procedure for any later change:
 
-Moving to another AI provider is a design change (B-01 High-Level and Low-Level Design; C-02). Google's Vertex AI,
-the nearest alternative, lists no African processing region.
+1. The alias settings at go-live are those decided in B-05 AI Governance and are written in the deployment record
+   (E-01).
+2. Before any change of alias (in the platform, or of the production client's default in the service) or of a prompt,
+   BeeSoft evaluates the candidate through the service with the evaluation harness
+   (`python manage.py evaluate_ai --model <candidate alias> --repeat 2 --baseline <previous results.json>`) and submits
+   the result (E-05; B-05). The evaluation sets are synthetic.
+3. The change goes through E-05: a normal change, or an emergency change when the model has already stopped working. A
+   change of alias is a model change: notified in advance (C-08 section 6.1) and logged (C-02).
+4. In the platform: set the pin in `.env.production` and run `bash deploy/deploy.sh production --keys` (a release that
+   also sends the settings; the pins are among the keys file's names, so an edit in `sentinel.env` alone would be
+   overwritten). A change of the production client's default alias is made by BeeSoft in the service.
+
+Moving the AI capability to another provider behind the service is a change of which provider serves a capability:
+it needs advance notice (C-08 section 6.1) and a C-02 entry.
 
 ## Key compromise
 
@@ -517,15 +559,15 @@ decides whether it is a personal-data breach.
 
 | What was exposed | Risk | Containment and recovery |
 |:-------------------------|:------------------------------|:----------------------------------------------------------|
-| A provider key (NewsData.io, API Direct, Gemini, Apify) | Use of NITDA's paid accounts | NITDA's account owner revokes the key and issues a replacement; BeeSoft puts it in `.env.production` and runs `bash deploy/deploy.sh production --keys`; usage and bills are checked for misuse |
-| The Resend key | Emails sent in NITDA's name | As above, and Resend's sending log is checked |
+| The BeeSoft Social API client key | Use of the production client's capabilities and quotas, counted in NITDA's monthly usage statement (A-06); searches made in NITDA's name | BeeSoft revokes the client's key in the service, which refuses it from then on, and issues the client's key with its kit straight into `.env.production`; BeeSoft runs `bash deploy/deploy.sh production --keys`; BeeSoft checks the service's metadata log for the client's use. The platform holds no provider key: BeeSoft's provider keys stay in the service on BeeSoft's server (C-08) |
+| The Resend key | Emails sent in NITDA's name | NITDA's account owner revokes the key in Resend and creates another; BeeSoft puts it in `.env.production` and runs `bash deploy/deploy.sh production --keys`; Resend's sending log is checked |
 | `DJANGO_SECRET_KEY` (signs the sign-in tokens) | Forged sign-in tokens | Replace it in `sentinel.env` and run `bash update.sh`: everyone is signed out; review the audit trail |
 | `FIELD_ENCRYPTION_KEY`, together with a copy of the database | Two-step secrets readable | Set a new key, then reset two-step sign-in for every enrolled user (`bash dc.sh manage reset_mfa --email <address>`); users enrol again. Old secrets cannot be read with the new key, so the resets are required. New escrow copy to the custodian. |
 | The database password | Database access for someone already on the host | Treat as host compromise (below); change the role's password in PostgreSQL with `psql`'s `\password` command and in `sentinel.env` together, then `bash update.sh` |
 | The backup private key | Backups readable by whoever also has the files | New key pair; new public key in `SENTINEL_BACKUP_AGE_RECIPIENT`; a backup now. Older dumps stay readable with the old key: NITDA decides when to delete them, weighing recovery needs. |
 | A user's password or authenticator | Access with that user's rights | Deactivate the account in the console (access stops at once: tokens of deactivated users are refused); reset two-step sign-in; set a new password (`bash dc.sh manage changepassword <email>`); review the audit trail filtered on that user |
 | An administrator account | Changes to users, roles, settings visible in the console | As for a user, and review user and role changes in the audit trail since the suspected time |
-| The deployer's SSH key or workstation | Root access to the VM; the provider keys in `.env.production` | NITDA ITD removes the SSH key from the VM and reviews the VM's access logs; every provider key in `.env.production` is treated as exposed (first row) |
+| The deployer's SSH key or workstation | Root access to the VM; the client key and the email key in `.env.production` | NITDA ITD removes the SSH key from the VM and reviews the VM's access logs; the client key and the email key in `.env.production` are handled as in the first two rows |
 
 ## Ransomware or host compromise
 
@@ -540,8 +582,8 @@ decides whether it is a personal-data breach.
    storage copies must be versioned or write-once (prerequisite 9). With 14 days' retention, a compromise found more
    than 14 days after it began leaves no clean backup; NITDA weighs this when it sets the retention (A-09).
 5. **New secrets.** The new install generates a new Django secret key and database password. If the attacker could read
-   `sentinel.env`, also set a new `FIELD_ENCRYPTION_KEY` (all users re-enrol two-step sign-in), replace every provider
-   and email key, issue new SSH keys, and ask every user to set a new password.
+   `sentinel.env`, also set a new `FIELD_ENCRYPTION_KEY` (all users re-enrol two-step sign-in), handle the client key
+   and the email key as in *Key compromise*, issue new SSH keys, and ask every user to set a new password.
 6. **After.** NITDA security's forensic report; lessons; C-02 entries for any resulting change.
 
 RTO: 4 hours from the moment NITDA security releases a clean VM. RPO: the last backup taken before the compromise.
@@ -557,14 +599,15 @@ Implemented:
 | Container health checks (every service; table under *What runs*) | Each service is up and answering. `bash dc.sh ps` shows them. | Server (root) |
 | `GET /health/` | The API process answers. It does not query the database. | Public, no sign-in |
 | `GET /api/v1/system/health/` | The database answers: 200 "healthy", or 503 "unhealthy". The best target for an uptime probe. | Public, no sign-in |
-| `GET /api/v1/system/status/` | Database (with latency), cache, task queue (pending tasks, active workers), and whether each provider key is set ("configured" or "unconfigured"; the providers are not called) | Administrators |
+| `GET /api/v1/system/status/` | Database (with latency), cache, task queue (pending tasks, active workers), and one entry for the BeeSoft Social API, `beesoft_social_api`: `unconfigured`, `unhealthy` (key refused), `unavailable` (not reachable), `healthy` or `degraded`, with each capability's state and the service's version, from one request to the service's own status (no provider is called) | Administrators |
 | `GET /api/v1/system/status/detailed/` | The above, plus Python, Django and platform versions, debug flag, host uptime | Administrators |
 | `GET /api/v1/system/metrics/` | CPU, memory, disk (as seen from the API container), database size and connections | Administrators |
 | Backup freshness | The backup service's health (unhealthy after 26 hours); `ls -lt /opt/sentinel/backups`; `restore-tests.log` | Server |
 | Audit trail | Every sign-in step, every change, every export and download; Audit Log page with filters (actor, action, outcome, target, dates) and CSV export | Administrators |
 | Audit-trail hash chain | `bash dc.sh manage verify_audit_chain` recomputes every seal and reports any event changed, removed or inserted after sealing (events removed by the retention purge are reported as purged); it exits with an error and "AUDIT CHAIN BROKEN" when the chain fails, and prints the latest seal hash | Server (root) |
 | Flows | Status and step errors per flow on the Flows and Sessions pages | Operators, analysts |
-| Logs | `bash dc.sh logs <service>`. The API access log has the client address, request line, status, size and duration in milliseconds; never headers or bodies. | Server |
+| Logs | `bash dc.sh logs <service>`. The API access log has the client address, request line, status, size and duration in milliseconds; never headers or bodies. The worker's log has, for each failed call to the BeeSoft Social API, the service's error code and reason and the request ID, never a provider's name. | Server |
+| The BeeSoft Social API (BeeSoft's service; once deployed) | `https://social-api.beesoft.com.ng/healthz` answers publicly, without a key, and calls no provider (liveness only); on BeeSoft's server the container's health check probes it every 30 s | Public; BeeSoft (server) |
 
 Limits to know:
 
@@ -585,27 +628,33 @@ NITDA ITD runs first-line operations (A-08). When the probe or a user reports a 
 2. `bash dc.sh logs --tail 200 <service>`: the last lines of its log.
 3. `bash dc.sh restart <service>` for a service that is stuck; then `bash dc.sh ps` again.
 4. Backup freshness: `ls -lt /opt/sentinel/backups | head`.
-5. If the problem stays, log a ticket with the priority and call BeeSoft (A-08); a P1 by telephone.
+5. If the problem stays, log a ticket with the priority and call BeeSoft (A-08); a P1 by telephone. For flows that
+   complete with no data, or the BeeSoft Social API shown other than `healthy`, D-07 runbook R-08 gives the checks
+   (the client key, reachability from the API container, the error code and request ID in the worker's log).
 
 `deploy/README.md` (*Troubleshooting*) lists the known symptoms: a release stopped at "migrate failed", a 502 from the
-site, flows that complete with no data, AI steps failing because a model was retired, a flow left "running".
+site, flows that complete with no data (the BeeSoft Social API unreachable, its client key missing or refused, or a
+daily limit used up), AI steps failing because a model alias is not offered, a flow left "running".
 
 ## Proposed additions at go-live
 
 These are not in the kit. They are proposed for NITDA's agreement, and set up by NITDA ITD with BeeSoft's help.
 
-1. **External uptime probe** [tool, location]: every minute, `GET https://[production hostname]/login` (the console)
-   and `GET https://[production hostname]/api/v1/system/health/` (the API and its database): the availability measure
+1. **External uptime probe** (tool and location chosen by ITD): every minute, `GET https://<production hostname>/login`
+   (the console) and `GET https://<production hostname>/api/v1/system/health/` (the API and its database): the availability measure
    (see *Availability*). `/health/` shows only that the API process answers, so it is not used for availability. Alert
    after two failures in a row. The probe also warns 30 and 14 days before the certificate expires. Its history is the
    source of the availability figure.
-2. **Host checks in NITDA's monitoring** [system]: disk use of `/` and Docker's data directory (warning 70%, critical
+2. **Host checks in NITDA's monitoring**: disk use of `/` and Docker's data directory (warning 70%, critical
    85%), memory, CPU, Docker running, any container unhealthy for more than 5 minutes, clock synchronised, age of the
    newest backup on NITDA's storage (alert above 26 hours).
-3. **Log forwarding** to NITDA's log platform or SIEM [if available], so that logs are kept beyond Docker's size
+3. **Log forwarding** to NITDA's log platform or SIEM, if NITDA has one, so that logs are kept beyond Docker's size
    limit. This changes the logging configuration and goes through C-02.
-4. **Security monitoring** by NITDA's security operations [team], fed by the host logs and, on request, the audit
-   trail export.
+4. **Security monitoring** by NITDA's security operations, fed by the host logs and, on request, the audit trail
+   export.
+5. **The BeeSoft Social API**: its status entry `beesoft_social_api` (administrator token) or its public liveness check
+   every 5 minutes; alert when the entry is not `healthy` or the liveness check fails twice in a row (D-07 section
+   5.13). Which tool watches the public liveness check on BeeSoft's side is BeeSoft's decision.
 
 ## Thresholds and routing
 
@@ -617,9 +666,9 @@ These are not in the kit. They are proposed for NITDA's agreement, and set up by
 | Audit chain reported broken | — | Yes | NITDA security; Desk Officer; BeeSoft | P1 (security incident) |
 | Disk use | 70% | 85% | NITDA ITD; BeeSoft | P3; P2 at critical |
 | Certificate expiry (`files` mode) | 30 days | 14 days | NITDA ITD | P3; P2 at critical |
-| Flow failures | more than 20% of a day's flows | all flows failing | BeeSoft | P3; P2 at critical |
-| Provider spend | 80% of the monthly cap | 100% | NITDA account owner | P3 |
-| Failed or refused sign-ins | [number] per hour | [number] per hour | Platform administrators; NITDA security | Review |
+| Flow failures, or flows ending with no data | more than 20% of a day's flows | all flows | BeeSoft | P3; P2 at critical |
+| The BeeSoft Social API not `healthy`, or the production client refused for its limits (`rate_limited` in the worker's log) | Status entry not `healthy` | Liveness check failing twice in a row; flows refused for the limits | BeeSoft; NITDA ITD on-duty | P2 (A-08 section 4.5) |
+| Failed or refused sign-ins | Set with NITDA security | Set with NITDA security | Platform administrators; NITDA security | Review |
 
 ## Audit-trail review
 
@@ -649,7 +698,7 @@ handled under *Broken audit chain* in *Incident management*.
 |:---------------------|:------------------------------------------------------------------------------|
 | Service incident | An unplanned interruption or degradation of the platform |
 | Security incident | An actual or suspected breach of confidentiality, integrity or availability: unauthorised access, malware, exposed keys, data leaks |
-| Supply-chain incident | A compromise of, or a critical vulnerability in, a component or provider the platform depends on (the SBOM lists the components) |
+| Supply-chain incident | A compromise of, or a critical vulnerability in, a component or provider the platform depends on, including the BeeSoft Social API and the providers behind it (the SBOM lists the components) |
 | Personal-data breach | A security incident that affects personal data (NDPA 2023 s.40) |
 
 ## Process
@@ -661,13 +710,14 @@ review.
 
 | Event | Who notifies | Whom | When |
 |:-------------------------------------|:--------------|:------------------------------------|:-----------------------------|
-| Security or supply-chain incident affecting the solution | BeeSoft | Desk Officer, Product Owner, [NITDA security contact] | Within 24 hours of BeeSoft becoming aware (checklist Section 1, rule 7), in practice as soon as it is confirmed |
+| Security or supply-chain incident affecting the solution, including the BeeSoft Social API and BeeSoft's server that runs it | BeeSoft | Desk Officer, Product Owner, NITDA's security contact | Within 24 hours of BeeSoft becoming aware (checklist Section 1, rule 7), in practice as soon as it is confirmed |
 | Personal-data breach likely to put individuals' rights at risk | NITDA, as controller, with BeeSoft's facts | Nigeria Data Protection Commission (NDPC) | Within 72 hours of NITDA becoming aware (NDPA 2023 s.40) |
 | High risk to the people concerned | NITDA | The people concerned, or a public communication | "Immediately" (NDPA s.40); NITDA's decision |
-| P1 service incident | BeeSoft | NITDA ITD on-duty officer, Product Owner | Within [30 minutes] of detection |
-| Provider incident affecting flows | BeeSoft or NITDA's account owner | Analysts (users) | Same day |
+| P1 service incident | BeeSoft | NITDA ITD on-duty officer, Product Owner | Within 30 minutes of detection (proposed) |
+| Outage of the BeeSoft Social API, or of a provider behind it, affecting flows | BeeSoft | Analysts (users) | Same day |
 
-BeeSoft acts as NITDA's processor. The NDPA sets no deadline for a processor to tell its controller; the checklist's 24
+BeeSoft acts as NITDA's processor, for the platform's support and for the BeeSoft Social API (C-02 CL-44). The NDPA
+sets no deadline for a processor to tell its controller; the checklist's 24
 hours is BeeSoft's outer limit, so that NITDA keeps most of its 72 hours. Information can be given in stages. NITDA
 records every breach (NDPA s.40); BeeSoft keeps its own incident log.
 
@@ -692,16 +742,17 @@ database or the host (for example, the triggers switched off, or events inserted
 
 ## Review
 
-P1 incidents and every security incident get a written review within [5 working days]: timeline, cause, what worked,
-what changes (through E-05, recorded in C-02).
+P1 incidents and every security incident get a written review within 5 working days (proposed): timeline, cause,
+what worked, what changes (through E-05, recorded in C-02).
 
 ## Supply chain
 
 Each release has CycloneDX SBOMs for its six images. BeeSoft scans them and the dependency locks at every release and
 monthly (pip-audit, npm audit, Grype), and follows the security advisories of the main components (Django, Django REST
-framework, Next.js, Node.js, Python, PostgreSQL, Caddy). Patches follow A-08 (section 7.1): monthly maintenance
-releases; out of cycle, from the day a fix is available, critical vulnerabilities within [72 hours, proposed] and high
-within [14 days, proposed]. A critical vulnerability in a component in production is a supply-chain incident: NITDA is
+framework, Next.js, Node.js, Python, PostgreSQL, Caddy). The same scan script also covers the BeeSoft Social API's
+repository and image (counts in C-03; its raw results stay with BeeSoft, available on request). Patches follow A-08
+(section 7.1): monthly maintenance releases; out of cycle, from the day a fix is available, critical vulnerabilities within 72 hours (proposed) and high
+within 14 days (proposed). A critical vulnerability in a component in production is a supply-chain incident: NITDA is
 told within 24 hours, and the fix goes out within the patch times above: by the emergency route (E-05) if the
 vulnerability is under active attack (A-08 section 4.6), otherwise as an out-of-cycle standard change. On 22 November 2026 the first dependency
 scans found advisories against Django, Django REST framework and the console's packages; they were fixed the same day
@@ -719,7 +770,7 @@ operations need; where it and A-08 differ, A-08 (and the signed support agreemen
 As A-08 (section 4.1) proposes:
 
 - **Available**: the console sign-in page and the health endpoint answer correctly at the front door of production,
-  checked by an external probe every [probe interval: proposed 1 minute]. The health endpoint probed is
+  checked by an external probe every minute (proposed). The health endpoint probed is
   `/api/v1/system/health/`, which checks the database (`/health/` shows only that the API process answers; see
   *Proposed additions at go-live*). Downtime starts at the first of two failed probes in a row and ends at the first
   successful probe.
@@ -727,37 +778,41 @@ As A-08 (section 4.1) proposes:
   excluded minutes) × 100.
 - **Allowance**: 99.5% allows 216 minutes (3 hours 36 minutes) of downtime in a 30-day month and 223 minutes in a
   31-day month.
-- **Exclusions** (A-08, section 4.5): third-party services (the Gemini API, API Direct, NewsData.io, Resend, the
-  platforms' APIs); a social platform withdrawing access; NITDA's infrastructure (VMs, storage, network, DNS,
-  firewall, load balancer, TLS certificates NITDA supplies, power, backup storage); planned maintenance notified
-  [maintenance notice: proposed 5 working days] ahead; changes made outside change control by others; users' devices
-  and internet access; force majeure. During a provider outage the console, the stored data and the reports stay
-  available, and failed flows can be run again.
+- **Exclusions** (A-08, section 4.5): third-party services (the providers behind the BeeSoft Social API, C-08, P1 to
+  P4; Resend; the platforms' APIs); a social platform withdrawing access; NITDA's infrastructure (VMs, storage,
+  network, DNS, firewall, load balancer, TLS certificates NITDA supplies, power, backup storage); planned maintenance
+  notified 5 working days ahead (proposed); changes made outside change control by others; users' devices and internet
+  access; force majeure. The BeeSoft Social API itself is BeeSoft's service, not a third party: its outages, its limits
+  for the production client and BeeSoft's provider accounts are not excluded (proposed in A-08). During an outage of the
+  service or of a provider behind it the console, the stored data and the reports stay available, and failed flows can
+  be run again.
 
 ## Priorities
 
 NITDA sets the priority when it logs the ticket; the parties may change it by agreement. The targets are resolution
 targets (service restored, by a fix or by a workaround that removes the business impact), as A-08 proposes; response
-targets are [P1: 30 minutes; P2: 2 hours; P3: 1 working day, proposed in A-08]. The clock starts when the ticket is
-logged or a monitoring alert is raised, whichever is earlier; P1 and P2 run [24 hours a day, proposed]; P3 runs in
+targets are P1 30 minutes, P2 2 hours and P3 1 working day (proposed in A-08). The clock starts when the ticket is
+logged or a monitoring alert is raised, whichever is earlier; P1 and P2 run 24 hours a day (proposed); P3 runs in
 working days.
 
 | Priority | Definition (A-08) | Examples on this platform | Resolution target |
 |:----------|:------------------------------|:----------------------------------------------------|:----------|
 | P1 Critical | The platform is down or unusable for all users; or a security incident or personal-data breach is confirmed or suspected; or data is being lost or corrupted | Console or API not answering at the front door; no user can sign in; database down or corrupt; the audit trail stops recording or its chain is reported broken; unauthorised access to accounts or data; a defect sends personal data to the wrong recipient | 4 hours |
-| P2 High | A major function fails or is badly degraded for many users, with no acceptable workaround | Flows fail at the same step for every session; scheduled flows do not start; alerts are not created or alert emails are not sent; reports or exports fail; the nightly backup fails or a restore test fails; administrators cannot complete two-step sign-in; response times well above the SRS targets | 24 hours |
+| P2 High | A major function fails or is badly degraded for many users, with no acceptable workaround | Flows fail at the same step for every session, for example because the BeeSoft Social API is down or refuses the production client; scheduled flows do not start; alerts are not created or alert emails are not sent; reports or exports fail; the nightly backup fails or a restore test fails; administrators cannot complete two-step sign-in; response times well above the SRS targets | 24 hours |
 | P3 Medium or low | A function fails for some users or cases and a workaround exists, or the issue is cosmetic | One report format wrong; a chart mislabelled; a filter misbehaving; one user's problem, such as a lost authenticator; a documentation error | 5 working days |
 
 Requests for new features or changed behaviour are change requests (E-05), not incidents. Every P1 gets a root-cause
-report within [5 working days, proposed in A-08].
+report within 5 working days (proposed in A-08).
 
 ## Reporting
 
-BeeSoft sends a monthly service report to the Product Owner and the Desk Officer by [service report day] of the
-following month (contents in A-08, section 8): availability with the downtime log and exclusions claimed; incidents
-against the targets; changes and releases with their SBOMs; security patches and scan results; backups, restore tests
-and the audit-chain verification with the latest seal hash; AI model in use and drift results; provider usage and
-cost; capacity; data-protection counts. A service review meeting is held every quarter. During hypercare a status
+BeeSoft sends a monthly service report to the Product Owner and the Desk Officer early in the following month, on a day
+set in the support agreement (contents in A-08, section 8): availability with the downtime log and exclusions claimed;
+incidents against the targets; changes and releases with their SBOMs; security patches and scan results; backups,
+restore tests and the audit-chain verification with the latest seal hash; the AI alias in use and its build, and drift
+results; use and cost of the data and AI services, from BeeSoft's monthly usage statement for the production client
+key, and of email; any outage of the BeeSoft Social API, and any provider outage behind it claimed as an exclusion;
+capacity; data-protection counts. A service review meeting is held every quarter. During hypercare a status
 report also goes out weekly (E-03).
 
 ## Funding
@@ -777,7 +832,7 @@ values follow the kit's own guidance for a 4 vCPU, 8 GB VM; D-03 confirms or cor
 |:----------|:----------------------------------------------|:----------------------|:----------------------|
 | db | `SENTINEL_DB_MEMORY`, `SENTINEL_DB_CPUS` | 512 MB, 1.0 CPU | 2 GB, 1.5 CPUs |
 | api | `SENTINEL_API_MEMORY`, `SENTINEL_API_CPUS` | 768 MB, 1.0 CPU | 2 GB, 2.0 CPUs |
-| worker | `SENTINEL_WORKER_MEMORY`, `SENTINEL_WORKER_MEMORY_SWAP`, `SENTINEL_WORKER_CPUS` | 1 GB (1.5 GB with swap), 1.0 CPU | 2 GB ([2.5 GB] with swap), 1.0 CPU |
+| worker | `SENTINEL_WORKER_MEMORY`, `SENTINEL_WORKER_MEMORY_SWAP`, `SENTINEL_WORKER_CPUS` | 1 GB (1.5 GB with swap), 1.0 CPU | 2 GB (2.5 GB with swap), 1.0 CPU |
 | web | `SENTINEL_WEB_MEMORY`, `SENTINEL_WEB_CPUS` | 384 MB, 0.5 CPU | unchanged unless D-03 shows a need |
 | gateway, backup, edge, migrate | fixed in the compose files | 128 MB / 256 MB / 256 MB / 768 MB; 0.5 / 0.5 / 0.5 / 1.0 CPU | unchanged |
 
@@ -795,7 +850,7 @@ request; PDF reports are generated inside the request.
 `Q_CLUSTER_WORKERS` (default 2) is the number of flows that can run at once; alert emails share these workers. Other
 flows wait in the database queue. A flow running longer than `Q_CLUSTER_TIMEOUT` (3600 seconds) is stopped;
 `Q_CLUSTER_RETRY` (4200) must stay above it. There is exactly one worker container. Raising the number of workers
-raises memory use and the number of parallel calls to the providers.
+raises memory use and the number of parallel calls to the BeeSoft Social API.
 
 ## Data growth
 
@@ -805,14 +860,21 @@ The database grows with the posts and articles collected. The retention purge bo
 size: 14 dumps stay on the VM. As the database grows, the VM can keep fewer dumps (`SENTINEL_BACKUP_KEEP_DAYS`) while
 NITDA's storage keeps the agreed period, or the disk is enlarged.
 
-## Provider limits
+## Service limits
 
-Provider plans are NITDA's (A-06). Limits that affect capacity (from the providers' published terms):
+News, social data and AI come through the BeeSoft Social API, whose limits for the production client are BeeSoft's
+settings in the service (C-08). As configured in the service's kit on 2 December 2026 (not yet deployed):
 
-- API Direct: 5,000 requests per hour per IP address and 10 concurrent requests per endpoint; HTTP 429 beyond.
+- Rate limits per hour: news 240, social 1,200 and AI 1,200 requests; daily quotas, per UTC day: 12,000 requests and
+  120 million characters of AI prompts. Over a limit the service refuses the call (HTTP 429, `rate_limited`) and the
+  flow gets no data from it. The limits are kept in the service's memory and start again at zero when it restarts.
+- Time budgets per request: news 45 s, social 35 s, AI 300 s; past its budget a request ends with an error. The
+  platform waits 30 s longer (75 s for news and social, 330 s for AI).
+- One instance with one worker serves staging and production; it runs at most 4 AI generations at a time for all its
+  clients together.
+- The providers' own limits behind the service are BeeSoft's concern, as account holder (C-08). BeeSoft bills their use
+  monthly, with a usage statement per client key (A-06).
 - Resend: 10 requests per second per team; the free plan allows 100 emails a day (paid plans have no daily limit).
-- NewsData.io: credits per plan; the free plan is for testing and personal projects.
-- Gemini API: usage tiers grow with spend; the paid tier needs a billing account.
 
 ## Scaling path
 
@@ -822,8 +884,9 @@ server, more API instances) is a design change (B-01, C-02).
 ## Capacity triggers
 
 Reported monthly in the service report and reviewed every quarter (A-08). Action is needed when: CPU above 70% for an
-hour or more; memory near a cap or containers killed for memory; disk above 70%; flows waiting more than [30 minutes]
-in the queue; API response times above the D-03 targets.
+hour or more; memory near a cap or containers killed for memory; disk above 70%; flows waiting more than 30 minutes
+(proposed) in the queue; API response times above the D-03 targets; flows often refused for the production client's
+limits in the BeeSoft Social API.
 
 # Operational calendar
 
@@ -835,50 +898,53 @@ in the queue; API response times above the D-03 targets.
 | Daily | New alerts reviewed (acknowledge, resolve, dismiss) | Analysts | Alerts page |
 | Weekly | Audit-trail review | NITDA platform administrator | Review record |
 | Weekly | Disk, memory, CPU and database-size trend | NITDA ITD, BeeSoft | Metrics |
-| Weekly | Provider spend against caps | NITDA account owners | Provider dashboards |
+| Weekly | Errors from the BeeSoft Social API in the worker's log (outages, limits) | BeeSoft | Worker log |
 | Weekly | Retention purges ran (02:30 and 03:00 UTC) | BeeSoft | Worker log; audit events |
 | Weekly | Security advisories for the components in the SBOM | BeeSoft | Advisory log |
 | Monthly | Restore test | The custodian with BeeSoft | `restore-tests.log` |
-| Monthly | AI provider's model deprecation notices checked; retirement dates in the risk log (A-08) | BeeSoft | Risk log |
+| Monthly | AI provider's model deprecation notices checked by BeeSoft, as holder of the AI provider account (C-08 P1); retirement dates in the risk log (A-08) | BeeSoft | Risk log |
+| Monthly | AI drift run against the last accepted baseline, through the BeeSoft Social API, for the alias in use (B-05 section 9) | BeeSoft | `compliance/evidence/ai-eval/` |
 | Monthly | Audit chain verified (`bash dc.sh manage verify_audit_chain`); latest seal hash written in the service report | BeeSoft, NITDA platform administrator | Service report |
 | Monthly | Maintenance release (A-08, section 7.1): security updates of dependencies and base images (every build fetches the newest build of each pinned base image and applies the distributions' security updates; a newer release of Caddy, PostgreSQL, Python or Node.js is a change to its pin), then redeploy (E-05) | BeeSoft | Deployment record; SBOM |
 | Monthly | Dependency and image scans (pip-audit, npm audit, Grype on the current SBOMs) | BeeSoft | `compliance/evidence/security/<date>/` |
 | Monthly | Host operating-system patching | NITDA ITD | NITDA record |
 | Monthly | Memory of the API container (`docker stats`, against its cap): the API's processes run until the next release, as workers are not recycled (CL-38); a steady climb is reported, and `SENTINEL_MAX_REQUESTS` can turn recycling back on | BeeSoft | Service report |
+| Monthly | Use of the data and AI services against A-06, from BeeSoft's usage statement for the production client key | BeeSoft; Product Owner | Service report |
 | Monthly | Service report | BeeSoft | Report |
-| Quarterly | Access review: platform users and roles, administrators, SSH keys on the VM, provider-account members | Product Owner, NITDA ITD | Signed review |
-| Quarterly | AI drift run against the go-live baseline [frequency per B-05] | BeeSoft | `compliance/evidence/ai-eval/` |
-| Quarterly | Provider and platform terms reviewed (B-04 Social Platform API Access Plan; C-08 Sub-contractor and Fourth-Party Provider Disclosure) | BeeSoft; NITDA account owners | Note to the Product Owner |
+| Quarterly | Access review: platform users and roles, administrators, SSH keys on the VM, members of NITDA's email account | Product Owner, NITDA ITD | Signed review |
+| Quarterly | Provider and platform terms reviewed (B-04 Social Platform API Access Plan; C-08 Sub-contractor and Fourth-Party Provider Disclosure) | BeeSoft (the providers behind the BeeSoft Social API, as account holder); NITDA (email account, platform agreements) | Note to the Product Owner |
 | Quarterly | Capacity review: disk, database size, memory and CPU against the caps | BeeSoft; NITDA ITD | Service review minutes |
 | Quarterly | Service review meeting | Product Owner, NITDA ITD, Desk Officer, BeeSoft | Minutes |
 | Quarterly | Desk exercise of one BC/DR scenario | BeeSoft, NITDA ITD | Minutes |
-| Annually | VAPT re-test by a licensed testing organisation (E-05) | [Contractor or NITDA, per A-08] commissions it; BeeSoft supports and fixes | Report |
+| Annually | VAPT re-test by a licensed testing organisation (E-05) | The Contractor or NITDA, as A-08 and Procurement decide, commissions it; BeeSoft supports and fixes | Report |
 | Annually | SBOM refresh and resubmission to ITD (E-05; D-09) | BeeSoft | SBOMs and vulnerability summary |
 | Annually | DPIA review (D-06) | NITDA DPO, with BeeSoft's inputs | Review record |
 | Annually | Full DR exercise: restore onto a separate VM, smoke tests, RTO measured | BeeSoft, NITDA ITD | DR report |
 | Annually | Review of this pack and of the support terms (A-08) | BeeSoft, Product Owner | Updated documents |
 | Annually | Software class review (NITDA's testing framework reviews classes annually) | NITDA | Class record |
-| On event | Release (E-05); model or prompt change (AI re-evaluation first); significant change (certification renewal); incident | as assigned | C-02; deployment record |
+| On event | Release (E-05); model alias or prompt change (AI re-evaluation first); advance notice of a change to the BeeSoft Social API, such as a change of the provider behind a capability or of where the service runs (C-08 section 6.1); significant change (certification renewal); incident | as assigned | C-02; deployment record |
 
 # Roles and contacts
 
 | Role | Organisation | Name | Contact | Responsibility here |
 |:------------------------------|:----------|:------------------|:------------------|:--------------------------------------------|
-| Product Owner | NITDA ITD | Engr. Usman Badamasi | [phone, email] | Owns the service; approves changes and rollbacks of consequence; funds support |
-| Desk Officer | NITDA ITD | Dr. Adamu Sani | [phone, email] | Single channel for submissions and incident notices |
-| Infrastructure (VM, network, backup storage, monitoring) | NITDA ITD | [name] | [ ] | Prerequisites; on-duty officer for P1 |
-| Security operations | NITDA | [name or team] | [ ] | Receives security notices; leads forensics |
-| Data Protection Officer | NITDA | [name] | [ ] | Breach assessment; NDPC notification; DPIA |
-| Backup key custodian | NITDA | [name] | [ ] | Backup private key; `FIELD_ENCRYPTION_KEY` escrow |
-| Platform administrators | NITDA | [names] | [ ] | Users and roles; audit-trail review |
-| Provider account owners | NITDA | [names] | [ ] | NewsData.io, API Direct, Google, Resend, Apify accounts and spend |
-| Project Manager | BeeSoft | [name] | [phone, email] | Single BeeSoft contact; reports |
-| Support desk and on-call | BeeSoft | [rota] | [P1 number; email] | Incidents; daily checks in hypercare |
-| Technical lead | BeeSoft | [name] | [ ] | Deployments, rollbacks, restores |
-| Escalation | BeeSoft | [name, designation] | [ ] | Commercial and resourcing escalation |
+| Product Owner | NITDA ITD | Engr. Usman Badamasi | | Owns the service; approves changes and rollbacks of consequence; funds support |
+| Desk Officer | NITDA ITD | Dr. Adamu Sani | | Single channel for submissions and incident notices |
+| Infrastructure (VM, network, backup storage, monitoring) | NITDA ITD | | | Prerequisites; on-duty officer for P1 |
+| Security operations | NITDA | | | Receives security notices; leads forensics |
+| Data Protection Officer | NITDA | | | Breach assessment; NDPC notification; DPIA |
+| Backup key custodian | NITDA | | | Backup private key; `FIELD_ENCRYPTION_KEY` escrow |
+| Platform administrators | NITDA | | | Users and roles; audit-trail review |
+| Email account owner | NITDA | | | NITDA's Resend account, its key and its sending domain |
+| Project Manager | BeeSoft | Ahmad Abbati Bako | +2347031015096; ahmadabbati@beesoft.com.ng | Single BeeSoft contact; reports |
+| Support desk and on-call | BeeSoft | | | Incidents; daily checks in hypercare |
+| Technical lead | BeeSoft | | | Deployments, rollbacks, restores |
+| BeeSoft Social API (service contact) | BeeSoft | | Through the support desk | Operates the service on BeeSoft's server; holds the accounts with the providers behind it (C-08, P1 to P4); issues and revokes client keys; sets the production client's limits and default alias; restores the service in an outage; monthly usage statement |
+| Escalation | BeeSoft | | | Commercial and resourcing escalation |
 
-Escalation on the NITDA side follows the checklist: Desk Officer, then the Product Owner, then the Director, ITD.
-BeeSoft's side: support engineer, technical lead, Project Manager, [designation].
+Names and contacts left blank are supplied by their organisation before go-live (*Inputs needed*). Escalation on the
+NITDA side follows the checklist: Desk Officer, then the Product Owner, then the Director, ITD. BeeSoft's side: support
+engineer, technical lead, Project Manager, then BeeSoft's escalation contact.
 
 # Operational cautions
 
@@ -903,51 +969,59 @@ Things the kit does that every operator must know:
   A flow that fails with an unexpected error is marked failed (defect KD-08 in C-01, fixed on 22 November 2026). The
   Flows page's "Stop Flow" only stops following the flow in the browser (defect KD-05): use Terminate on the session's
   page.
-- **No Apify key in production** until the DPO approves enrichment (see *Prerequisites from NITDA*, item 11).
+- **Enrichment stays off in production** until the DPO approves it (see *Prerequisites from NITDA*, item 11):
+  `ENRICHMENT_ENABLED` stays off, and the BeeSoft Social API refuses scraping for every client key.
+- **The client key, the email keys and the model alias pins are changed only in `.env.production`** on the deployer's
+  workstation, followed by `bash deploy/deploy.sh production --keys`: that file is authoritative for their names, and an
+  edit to them in `sentinel.env` is overwritten at the next upload.
 
 # Inputs needed
 
 **From NITDA ITD**
 
-- Data centre [location] of the production VM; VM [disk size; proposed at least 100 GB, to be confirmed from D-03
-  Performance and Load Test Report].
-- Decision on root SSH access for the deploy account, or approval of the `sudo` change [decision].
-- [production hostname]; the TLS mode; [user networks: NITDA network, VPN or internet].
-- Outbound access at deploy time, or a NITDA proxy or mirror [decision].
-- Backup storage: copy mechanism and time [proposed: as soon as each dump is written]; retention [14 days, proposed in
-  A-09; the DPO decides] (also shown as [14 days, proposed in A-09]); versioning or write-once; [recovery site and
-  zone]; [NITDA file backup of these paths, not of the settings file].
-- Backup key custodian [backup key custodian] / [name], and the [locations] of the sealed private-key copies.
-- Monitoring [system], uptime probe [tool, location], log platform [if available], security operations [team] or
-  [name or team], and the [NITDA security contact] for incident notices.
-- Rollback decision maker on the NITDA side [name].
+- The data centre of the production VM; its disk size (at least 100 GB proposed, to be confirmed from D-03 Performance
+  and Load Test Report).
+- Decision on root SSH access for the deploy account, or approval of the `sudo` change.
+- The production hostname; the TLS mode; the user networks (NITDA network, VPN or internet).
+- The outbound rule from the production VM to `social-api.beesoft.com.ng` (HTTPS) and to the email API; outbound
+  access at deploy time, or a NITDA proxy or mirror.
+- Backup storage: copy mechanism and time (as soon as each dump is written, proposed); retention (14 days proposed in
+  A-09; the DPO decides); versioning or write-once; the recovery site and its zone; whether NITDA's file backup covers
+  the state paths (not the settings file).
+- The backup key custodian, and where the sealed private-key copies are kept.
+- The monitoring system, the uptime probe (tool and location), the log platform if any, the security operations team
+  and NITDA's security contact for incident notices.
+- The rollback decision maker on the NITDA side.
 
 **From NITDA (other owners)**
 
-- Provider accounts and their owners [names]; email sender [domain]; alert [recipients].
-- Platform administrator [name] and email address.
-- DPO decisions: retention period, enrichment, DPIA status.
-- [Gemini model settings at go-live] (B-05).
-- Restore demonstration [date] and the ITSA&G witness.
+- The email account owner, the sender domain and the alert recipients.
+- The platform administrator and email address.
+- DPO decisions: retention period, enrichment, DPIA status, and production data in transit through Finland
+  (D-06 R15).
+- Procurement and Legal: the NITDA–BeeSoft processor agreement for the BeeSoft Social API.
+- With BeeSoft: the model alias settings at go-live (B-05).
+- The restore demonstration date and the ITSA&G witness.
 
 **From A-08 (to be agreed there)**
 
-- [deployment role: BeeSoft with ITD's approval, or ITD with BeeSoft's support].
-- [probe interval: proposed 1 minute].
-- [maintenance notice: proposed 5 working days].
-- Response targets [P1: 30 minutes; P2: 2 hours; P3: 1 working day, proposed in A-08]; P1 and P2 clock [24 hours a
-  day, proposed]; root-cause report [5 working days, proposed in A-08]; [service report day].
-- Patch times [72 hours, proposed] and [14 days, proposed].
-- Who commissions the yearly VAPT [Contractor or NITDA, per A-08].
+- Who runs later releases: BeeSoft with ITD's approval, or ITD with BeeSoft's support.
+- The probe interval (1 minute proposed) and the maintenance notice (5 working days proposed).
+- Response targets (P1 30 minutes, P2 2 hours, P3 1 working day, proposed in A-08); the P1 and P2 clock (24 hours a
+  day, proposed); the root-cause report (5 working days, proposed in A-08); the day of the monthly service report.
+- Patch times (72 hours and 14 days, proposed).
+- Who commissions the yearly VAPT: the Contractor or NITDA.
+- Whether the BeeSoft Social API's outages, its limits for the production client and BeeSoft's provider accounts count
+  toward the service levels, as proposed (A-08 section 4.5).
 
-**From BeeSoft or set at the rehearsal**
+**From BeeSoft, or set at the rehearsal**
 
-- Durations [measured at the rehearsal] / [at the rehearsal]: first install, update, rollback, full restore, restart
-  interruption, VM rebuild.
-- Release window [proposed: a weekday after 18:00 WAT]; restore-test day [proposed: first Tuesday of the month].
-- P1 notification time [30 minutes]; flow queue wait [30 minutes]; incident review period [5 working days].
-- Failed sign-in threshold [number] per hour; worker swap limit [2.5 GB].
-- AI drift-run frequency [frequency per B-05].
-- Contacts in *Roles and contacts*: [phone, email], [names], [rota], [P1 number; email], BeeSoft escalation
-  [name, designation] and [designation].
-- Restore-test record fields: [date], [yes/no], [OK/failed].
+- The `sentinel-production` client key, issued at the production gate.
+- Durations measured at the rehearsal: first install, update, rollback, full restore, restart interruption, VM rebuild.
+- Agreement of the proposed release window (a weekday after 18:00 WAT) and restore-test day (first Tuesday of the
+  month).
+- Agreement of the proposed P1 notification time (30 minutes), flow queue wait (30 minutes), incident review period
+  (5 working days) and worker swap limit (2.5 GB); the failed sign-in thresholds, set with NITDA security.
+- Agreement of the monthly AI drift run (B-05 section 9).
+- The names and contacts left blank in *Roles and contacts*: NITDA's for its rows; BeeSoft's support desk and on-call
+  rota (with the P1 telephone number), technical lead and escalation contact.

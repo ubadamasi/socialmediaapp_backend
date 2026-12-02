@@ -2,9 +2,12 @@
 ref: C-06
 title: User Acceptance Test Plan and Scripts
 item: "User acceptance testing: plan, scripts, execution in the target environment, signed UAT report"
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "UAT environment and entry criteria with the BeeSoft Social API client key in place of provider accounts; enrichment also refused by the service (not granted to the client key); AI model by alias bsa-ai-1; transit through Finland in the DPO's test-data decision; expected texts updated (news attribution \"News: BeeSoft Social API\" in UAT-08, system status in UAT-35, no scraping request in UAT-17 and UAT-28, no copy in the service in UAT-39); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -18,7 +21,10 @@ UAT is acceptance by NITDA's users, by role, of the web console's functions agai
 Product Requirements Document (A-04). It does not replace the functional, integration and AI tests (C-05), the
 security audit (C-03), the load test (D-03) or the independent VAPT (D-02).
 
-The scripts describe the console as it is in the release candidate of 22 November 2026. Where a page does not yet
+The scripts describe the console as it is in the release candidate of 22 November 2026, with the changes of issue 1.1
+(2 December 2026): news, social data and AI analysis come through the BeeSoft Social API, BeeSoft's integration
+service (C-02 CL-42 to CL-50), and the dashboard's news attribution reads "News: BeeSoft Social API" (CL-47). These
+changes are implemented and verified locally (C-05 section 9), not yet deployed. Where a page does not yet
 behave as required, the script states the required behaviour and names the open defect (section 8); BeeSoft fixes
 those defects before UAT. The Deep Trace preview (KD-01) is the exception: it is kept as it is until BeeSoft and the
 Product Owner decide otherwise (C-01, decision 4), and UAT-28 tests it as it is.
@@ -62,15 +68,18 @@ Table: Script groups
 
 **Target environment.** A production-like environment on NITDA's infrastructure in Nigeria, built with the same
 deployment kit, container images and production settings module as production: Sentinel's own front door, TLS as ITD
-chooses, PostgreSQL 16, NITDA's own provider accounts. It may be a separate VM or, if ITD agrees, the production VM
-before go-live; in that case the UAT accounts and data are removed before go-live and the removal is recorded (C-01,
-decision 2).
+chooses, PostgreSQL 16. News, social data and AI analysis come through the BeeSoft Social API, with a client key that
+BeeSoft issues (C-08, P0); NITDA holds no provider account (C-02 CL-44). The environment needs outbound HTTPS to
+`social-api.beesoft.com.ng` (ITD). It may be a separate VM or, if ITD agrees, the production VM before go-live; in
+that case the UAT accounts and data are removed before go-live and the removal is recorded (C-01, decision 2).
 
 Settings during UAT:
 
-- Enrichment switched off (`ENRICHMENT_ENABLED` off, the default), and no Apify key configured.
+- Enrichment switched off (`ENRICHMENT_ENABLED` off, the default). The BeeSoft Social API also refuses enrichment: it
+  is not granted to the client key.
 - Retention period as set by the DPO, or 0 (keep) until then.
-- AI model `gemini-3.5-flash-lite` (the code's default), unless NITDA decides otherwise (C-02, CL-09).
+- AI model alias `bsa-ai-1`, the client key's default in the BeeSoft Social API (no `SENTINEL_AI_*` setting), unless
+  NITDA decides otherwise (C-02, CL-09 and CL-46).
 - Alert emails sent to a UAT mailbox, with NITDA's email account.
 - Two-step sign-in required for the Administrator role (the default).
 
@@ -87,6 +96,8 @@ defect fixes, through the deployment kit, as a new recorded release, at times ag
 
 - **If the DPO allows collection on NITDA's infrastructure before the DPIA is approved** (C-01, decision 3): flows
   collect live public posts for agreed test keywords and news categories that concern public topics, not individuals.
+  The collection passes through the BeeSoft Social API on BeeSoft's server at Hetzner, Helsinki, Finland (in transit;
+  the service stores nothing; C-08, D-06), so the DPO's decision also covers that transit.
 - **Otherwise:** BeeSoft loads synthetic data with the `seed_load_data` command (every record is marked "loadtest" and
   none is about a real person). Scripts that need live collection are run as far as the data allows, and the gaps are
   recorded as deviations in the UAT report.
@@ -133,8 +144,10 @@ UAT starts when the Product Owner confirms that all of these are met:
    Product Owner (C-01, decision 4) is recorded.
 3. The UAT environment runs the release under test on NITDA's infrastructure: every service healthy, HTTPS working at
    the UAT address, the release and its SBOMs recorded.
-4. NITDA's provider accounts are configured and a test flow completes (BeeSoft smoke test).
-5. The DPO's decision on UAT data is recorded and the test keywords are agreed.
+4. The BeeSoft Social API client key is configured, the environment reaches `social-api.beesoft.com.ng` over HTTPS,
+   the system status reports the BeeSoft Social API "healthy", and a test flow completes (BeeSoft smoke test).
+5. The DPO's decision on UAT data (including the transit through Finland, section 2.4) is recorded and the test
+   keywords are agreed.
 6. UAT accounts exist, administrators have enrolled in two-step sign-in, and the testers have had the UAT briefing.
 7. The Product Owner has approved the scripts, and each script is traced to A-04.
 8. The defect log is ready and the daily triage time is agreed.
@@ -202,7 +215,7 @@ Table: UAT schedule
 
 # 8. Open defects that affect the scripts
 
-The expected results in section 9 state the required behaviour. On 22 November 2026 the following open defects (C-01,
+The expected results in section 9 state the required behaviour. On 2 December 2026 the following open defects (C-01,
 section 5) make some steps fail. They are to be fixed before UAT (section 4, criterion 2), except KD-01, on which
 BeeSoft and the Product Owner decide; UAT-28 tests the Deep Trace preview as it is. KD-02, KD-07, KD-08 and KD-10 were
 fixed on 22 November 2026 (C-01, section 4.3): the scripts that cover them (UAT-01, UAT-12, UAT-17, UAT-29 and
@@ -381,7 +394,7 @@ Table: Open defects and the scripts they affect
 | 3 | Compare "Dominant Sentiment" and its breakdown with "Overall Sentiment Distribution" on the Analytics page | They agree with the measured data (KD-04) | |
 | 4 | Look at "Platform Coverage" | The counted split of posts between X and Instagram (KD-04) | |
 | 5 | In the signal field, select a signal | That signal's page opens | |
-| 6 | "Recent News": select an article | The source article opens in a new tab. Below the articles the card shows "Powered by NewsData.io API" | |
+| 6 | "Recent News": select an article | The source article opens in a new tab. Below the articles the card shows "News: BeeSoft Social API" | |
 | 7 | "Recent Posts": look at a post; select it | Each post shows the platform, the author's name or handle, a sentiment colour, the text, engagements and time. The post opens on X or Instagram in a new tab | |
 | 8 | Change the time-range selector in the top bar | The pages show the chosen period, or the selector is absent (KD-06) | |
 
@@ -394,7 +407,8 @@ Table: Open defects and the scripts they affect
 ### UAT-09 Start an autonomous flow
 
 - Role: Operator; server operator for step 9.
-- Preconditions: provider accounts configured; enrichment off; no flow running in this browser.
+- Preconditions: the BeeSoft Social API client key configured (section 4, criterion 4); enrichment off; no flow running
+  in this browser.
 
 | Step | Action | Expected result | P/F |
 |:--|:----------|:----------|:--|
@@ -540,7 +554,7 @@ Table: Open defects and the scripts they affect
 |:--|:----------|:----------|:--|
 | 1 | Open the signal | "Enrich Signal" is shown, or it is disabled with a note that enrichment is switched off | |
 | 2 | If the button is active, select it | The request is refused, and the console shows the server's message "Author enrichment is switched off on this platform until the data protection impact assessment approves it." (KD-12: the console does not show it yet). Nothing is queued | |
-| 3 | (Server operator) Check the worker log and the enrichment records | No call to the scraping provider; no enrichment record created | |
+| 3 | (Server operator) Check the worker log and the enrichment records | No scraping (enrichment) request to the BeeSoft Social API; no enrichment record created | |
 | 4 | (Administrator) Audit Log, filter by the tester's email | If step 2 was run: `signals.enrich` with outcome "Failure" (HTTP status 409) | |
 
 | Result (Pass/Fail) | Tester (name and role) | Date | Defect IDs |
@@ -734,7 +748,7 @@ Table: Open defects and the scripts they affect
 | 1 | Open "Deep Trace" as the Viewer, then as the Administrator; open it again after a flow has run (UAT-09) | The same static sample entries each time, for both roles: nothing on the page comes from data the platform collected | |
 | 2 | "Add Target": enter a test name; confirm | The dialog closes and no entry is added; after the page is reloaded the entries are the same as before: nothing is stored | |
 | 3 | On a sample profile, select "Configure Alerts", "Sync Profiles", "Pause Tracing" and "Archive Profile"; reload the page | Nothing has changed after the reload; nothing is stored | |
-| 4 | (Server operator) Check the database and the worker log | No Deep Trace or enrichment data; no call to the scraping provider | |
+| 4 | (Server operator) Check the database and the worker log | No Deep Trace or enrichment data; no scraping (enrichment) request to the BeeSoft Social API | |
 
 | Result (Pass/Fail) | Tester (name and role) | Date | Defect IDs |
 |:---|:---|:---|:---|
@@ -851,7 +865,7 @@ cannot change their own roles); it is covered by the automated tests in C-05.
 
 | Step | Action | Expected result | P/F |
 |:--|:----------|:----------|:--|
-| 1 | Administrator: open "System" | The page shows the platform's live status from the API (database, cache, task queue, which provider accounts are configured) and its resource use (KD-03) | |
+| 1 | Administrator: open "System" | The page shows the platform's live status from the API (database, cache, task queue, and the BeeSoft Social API "healthy", with its capabilities, scraping disabled, and its version) and its resource use (KD-03) | |
 | 2 | (Server operator) `bash dc.sh ps` | The services' health agrees with the page | |
 | 3 | Viewer: look at the sidebar; open /system | No "System" entry; no system data is shown (KD-03) | |
 
@@ -930,7 +944,7 @@ cannot change their own roles); it is covered by the automated tests in C-05.
 | 4 | Look for the author's posts in "Recent Posts", in a signal's "Top Posts", in alert flags, and for reports naming the handle in "Generated Reports" | None remains | |
 | 5 | Audit Log | `data.erase_author` with the requester's email, target "author" with the platform and handle, and the counts and reference in the details | |
 | 6 | Run a directed flow on a keyword the author used | The author's new posts are not stored | |
-| 7 | The DPO notes what the command does not reach (A-05 F-05): excerpts in signal summaries and narrative results, and copies in backups until they expire after 14 days | Recorded in the response to the request | |
+| 7 | The DPO notes what the command does not reach (A-05 F-05): excerpts in signal summaries and narrative results, and copies in backups until they expire after 14 days. The BeeSoft Social API stores nothing, so it holds no copy | Recorded in the response to the request | |
 
 | Result (Pass/Fail) | Tester (name and role) | Date | Defect IDs |
 |:---|:---|:---|:---|
@@ -964,7 +978,7 @@ BeeSoft fills in this report at the end of UAT. The Product Owner signs it; D-04
 | Release under test | Bundle: ; back-end commit: ; console commit: |
 | SBOM reference | `compliance/evidence/releases/` (release folder): |
 | Environment | UAT environment on NITDA's infrastructure, hostname: ; deployed on: |
-| Settings | AI model: ; enrichment: off ; retention period: ; alert mailbox: |
+| Settings | AI model alias: ; enrichment: off ; retention period: ; alert mailbox: |
 | Test data | Live collection / synthetic data (DPO decision of: ) |
 | UAT period | Cycle 1: ; cycle 2: |
 
@@ -1049,6 +1063,8 @@ Clearance Certificate and does not authorise deployment, which needs the Phase 3
 - The UAT hostname and the UAT environment on NITDA's infrastructure (C-01, decision 2).
 - A UAT mailbox for alert emails.
 - The names of the testers, by role; the DPO's name; the names of the ITD infrastructure staff (section 3).
-- The DPO's decision on test data, and the agreed UAT keywords and categories.
+- The DPO's decision on test data (including the transit through Finland, section 2.4), and the agreed UAT keywords
+  and categories.
+- ITD's outbound rule from the UAT environment to `social-api.beesoft.com.ng` (HTTPS).
 - The agreed channel for first passwords for new accounts (UAT-29).
 - The A-04 story references for each script, once A-04 is baselined.

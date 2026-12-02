@@ -2,10 +2,13 @@
 ref: D-03
 title: Performance and Load Test Report
 item: Performance and load test report against the SRS targets (report and raw results)
-version: "1.0"
-date: 2026-11-22
+version: "1.1"
+date: 2026-12-02
 status: Draft for Desk Officer review
 classification: "Internal: NITDA and Contractor"
+history:
+  - {version: "1.0", date: 2026-11-22, change: First issue}
+  - {version: "1.1", date: 2026-12-02, change: "Ingestion test with the BeeSoft Social API stubbed on the VM and the real service in UAT; the load scenario calls no outside service; AI latency through the service; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -14,6 +17,11 @@ This report gives the performance and load tests run on the release candidate of
 they found, the fixes made, and the results against the proposed SRS targets (B-06), with the raw results (checklist
 D-03). It is a **baseline on a production-mode test stack**, not the formal acceptance test: that runs on NITDA's
 production-like VM before go-live (section 8), with this report's method and scripts.
+
+Since this test, flows reach news, social data and AI only through the BeeSoft Social API, BeeSoft's service (C-02
+CL-42 to CL-50; implemented and verified locally on 1-2 December 2026, not yet deployed). The load scenario (section 3)
+reads the platform's own database through the console and the API and calls no outside service; the formal test
+(section 8) repeats it on the release that includes the change.
 
 | Checklist element | Section |
 |---|---|
@@ -103,9 +111,12 @@ longer cache period for the aggregates. The formal test on NITDA's VM (section 8
 
 - **Formal test on NITDA's production-like VM** before go-live (BeeSoft with ITD; Month 5), same scripts and data
   volumes, and a one-hour soak test at 50 users; results added to this report.
-- **Ingestion throughput** (100,000 posts a day): flows depend on the providers' quotas and latency; it is measured
-  with provider stubs on the production-like VM and with real providers in UAT (B-04 limits apply).
-- **AI request latency** is reported in B-05 and C-05 (median 4.1 s per request of 10 posts for the default model).
+- **Ingestion throughput** (100,000 posts a day): flows depend on the BeeSoft Social API, on the production client's
+  rate limits and daily quotas in it, and on the providers behind it (C-08, P1 to P3); it is measured with the service
+  stubbed on the production-like VM and with the real service in UAT (B-04 limits apply).
+- **AI request latency** is reported in B-05 (§5.2 and §5.4): median 4.1 s per request of 10 posts for the default model on
+  22 November 2026, when the platform called the AI provider directly (C-08 P1), and 3.5 s through the BeeSoft Social
+  API (alias `bsa-ai-1`) on 2 December 2026.
 
 # 9. Raw results
 
@@ -115,5 +126,5 @@ longer cache period for the aggregates. The formal test on NITDA's VM (section 8
 
 # Inputs needed
 
-- [NITDA ITD] A production-like VM and a test window for the formal performance test and soak test (section 8).
-- [Product Owner] Agreement of the targets in section 2 (B-06).
+- NITDA ITD: a production-like VM and a test window for the formal performance test and soak test (section 8).
+- Product Owner: agreement of the targets in section 2 (B-06).
