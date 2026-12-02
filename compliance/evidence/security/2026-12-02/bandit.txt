@@ -1,0 +1,538 @@
+Run started:2026-12-02 02:18:08.235594+00:00
+
+Test results:
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'Correct-Horse-9'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/audit/tests/test_audit.py:16:11
+15	def make_user(email, role_code=None, **extra):
+16	    user = AdminUser.objects.create_user(email=email, password="Correct-Horse-9", is_staff=True, **extra)
+17	    if role_code:
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'x'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/audit/tests/test_audit.py:53:80
+52	    def test_auth_endpoints_are_left_to_their_own_events(self):
+53	        APIClient().post("/api/v1/auth/token/", {"email": "nobody@example.org", "password": "x"}, format="json")
+54	        self.assertFalse(AuditEvent.objects.exclude(action__startswith="auth.").exists())
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'Correct-Horse-Battery-9'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/audit/tests/test_seals.py:71:15
+70	        from users.models import AdminUser
+71	        user = AdminUser.objects.create_user(email="leaver@example.org", password="Correct-Horse-Battery-9")
+72	        event(8, actor=user)
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'Correct-Horse-Battery-9'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/common/tests/test_params.py:82:16
+81	        super().setUp()
+82	        admin = AdminUser.objects.create_user(email="admin@example.org", password="Correct-Horse-Battery-9",
+83	                                              is_staff=True)
+84	        UserRole.objects.create(user=admin, role=Role.objects.get(code="administrator"), is_primary=True)
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: /src/common/tests/test_production_settings.py:6:0
+5	import os
+6	import subprocess
+7	import sys
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'test'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/common/tests/test_production_settings.py:25:11
+24	    env = {**os.environ, "DJANGO_SETTINGS_MODULE": "project_sentinel.settings.production",
+25	           "DJANGO_SECRET_KEY": "test", "FIELD_ENCRYPTION_KEY": "test", "SENTINEL_HOSTNAME": "sentinel.example",
+26	           "SENTINEL_DB_PASSWORD": "test", "BEESOFT_SOCIAL_API_URL": url, "PYTHONDONTWRITEBYTECODE": "1"}
+27	    done = subprocess.run([sys.executable, "-c", PROBE], cwd=ROOT, env=env, capture_output=True, text=True,
+28	                          timeout=60)
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'test'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/common/tests/test_production_settings.py:26:11
+25	           "DJANGO_SECRET_KEY": "test", "FIELD_ENCRYPTION_KEY": "test", "SENTINEL_HOSTNAME": "sentinel.example",
+26	           "SENTINEL_DB_PASSWORD": "test", "BEESOFT_SOCIAL_API_URL": url, "PYTHONDONTWRITEBYTECODE": "1"}
+27	    done = subprocess.run([sys.executable, "-c", PROBE], cwd=ROOT, env=env, capture_output=True, text=True,
+28	                          timeout=60)
+29	    return done.stdout.strip().splitlines()[-1] if done.stdout.strip() else done.stderr[-500:]
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: /src/common/tests/test_production_settings.py:27:11
+26	           "SENTINEL_DB_PASSWORD": "test", "BEESOFT_SOCIAL_API_URL": url, "PYTHONDONTWRITEBYTECODE": "1"}
+27	    done = subprocess.run([sys.executable, "-c", PROBE], cwd=ROOT, env=env, capture_output=True, text=True,
+28	                          timeout=60)
+29	    return done.stdout.strip().splitlines()[-1] if done.stdout.strip() else done.stderr[-500:]
+
+--------------------------------------------------
+>> Issue: [B112:try_except_continue] Try, Except, Continue detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b112_try_except_continue.html
+   Location: /src/flows/engine/state.py:118:20
+117	                            break
+118	                    except Exception:
+119	                        continue
+120	
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: /src/flows/tasks/sentiment_analysis.py:314:12
+313	                Signal.objects.filter(id=signal_id).update(post_count=len(posts_content))
+314	            except Exception:
+315	                pass
+316	
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'testpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/flows/tests/test_models.py:19:20
+18	            email="test@example.com",
+19	            password="testpass123",
+20	        )
+21	        self.session = ListeningSession.objects.create(
+22	            name="Test Session",
+23	            flow_type=FlowType.DIRECTED.value,
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: /src/integrations/base/scraping.py:199:12
+198	                results.append(profile)
+199	            except Exception:
+200	                # Skip failed profiles, log handled elsewhere
+201	                pass
+202	        return results
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: /src/integrations/evaluation/metrics.py:33:4
+32	    """
+33	    assert len(gold) == len(predicted)
+34	    total = len(gold)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b311-random
+   Location: /src/integrations/evaluation/runner.py:38:8
+37	        order = list(items)
+38	        random.Random(seed).shuffle(order)
+39	        answers, latencies, failures = {}, [], []
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'private-search-term-4711'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/integrations/tests/test_client.py:315:22
+314	    def test_the_key_and_the_body_never_reach_logs_or_messages(self):
+315	        secret_term = "private-search-term-4711"
+316	        rec = Recorder(edge_page(502), edge_page(502), lambda request: json_response(
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Correct-Horse-9'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/mfa/tests/test_mfa.py:16:11
+15	
+16	PASSWORD = "Correct-Horse-9"
+17	
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'django-insecure-wclb4m=yvf=2p-*d5-)s%($3^iyage4f_m78ehslp_ia7*wf(-'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/project_sentinel/settings.py:23:13
+22	# SECURITY WARNING: keep the secret key used in production secret!
+23	SECRET_KEY = 'django-insecure-wclb4m=yvf=2p-*d5-)s%($3^iyage4f_m78ehslp_ia7*wf(-'
+24	
+
+--------------------------------------------------
+>> Issue: [B406:blacklist] Using escape to parse untrusted XML data is known to be vulnerable to XML attacks. Replace escape with the equivalent defusedxml package, or make sure defusedxml.defuse_stdlib() is called.
+   Severity: Low   Confidence: High
+   CWE: CWE-20 (https://cwe.mitre.org/data/definitions/20.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b406-import-xml-sax
+   Location: /src/reporting/pdf_generator.py:12:0
+11	from datetime import datetime
+12	from xml.sax.saxutils import escape as _xml_escape
+13	
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: /src/reporting/pdf_generator.py:475:8
+474	            story.append(Spacer(1, 3 * mm))
+475	        except Exception:
+476	            pass
+477	
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+   Location: /src/reporting/pdf_generator.py:489:8
+488	            gen_at = datetime.fromisoformat(gen_at).strftime("%B %d, %Y at %H:%M")
+489	        except Exception:
+490	            pass
+491	    parts = []
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'Correct-Horse-Battery-9'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/reporting/tests/test_performance.py:69:16
+68	
+69	        admin = AdminUser.objects.create_user(email="admin@example.org", password="Correct-Horse-Battery-9",
+70	                                              is_staff=True)
+71	        UserRole.objects.create(user=admin, role=Role.objects.get(code="administrator"), is_primary=True)
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'Correct-Horse-Battery-9'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/reporting/tests/test_performance.py:103:15
+102	        from rest_framework.test import APIClient
+103	        user = AdminUser.objects.create_user(email="viewer@example.org", password="Correct-Horse-Battery-9")
+104	        UserRole.objects.create(user=user, role=Role.objects.get(code="viewer"), is_primary=True)
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'Correct-Horse-Battery-9'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/signals/tests/test_enrich_endpoint.py:11:20
+10	    def setUp(self):
+11	        self.user = AdminUser.objects.create_user(email="analyst@example.org", password="Correct-Horse-Battery-9",
+12	                                                  is_staff=True)
+13	        UserRole.objects.create(user=self.user, role=Role.objects.get(code="analyst"), is_primary=True)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b311-random
+   Location: /src/system/management/commands/seed_load_data.py:53:14
+52	            raise CommandError(f"no user {opts['owner']}")
+53	        rng = random.Random(20261122)
+54	        now = timezone.now()
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Passwords do not match.'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/users/serializers.py:202:17
+201	            raise serializers.ValidationError(
+202	                {"password_confirm": "Passwords do not match."}
+203	            )
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'New passwords do not match.'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/users/serializers.py:308:17
+307	            raise serializers.ValidationError(
+308	                {"new_password_confirm": "New passwords do not match."}
+309	            )
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'testpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:14:15
+13	            email="test@example.com",
+14	            password="testpass123",
+15	        )
+16	        self.assertEqual(user.email, "test@example.com")
+17	        self.assertTrue(user.check_password("testpass123"))
+18	        self.assertFalse(user.is_superuser)
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'testpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:25:12
+24	                email="",
+25	                password="testpass123",
+26	            )
+27	
+28	    def test_create_superuser(self):
+29	        """Test creating a superuser."""
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'adminpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:32:15
+31	            email="admin@example.com",
+32	            password="adminpass123",
+33	        )
+34	        self.assertTrue(user.is_superuser)
+35	        self.assertTrue(user.is_staff)
+36	
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'adminpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:42:12
+41	                email="admin@example.com",
+42	                password="adminpass123",
+43	                is_staff=False,
+44	            )
+45	
+46	    def test_create_superuser_without_is_superuser_raises_error(self):
+47	        """Test creating superuser without is_superuser raises error."""
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'adminpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:51:12
+50	                email="admin@example.com",
+51	                password="adminpass123",
+52	                is_superuser=False,
+53	            )
+54	
+55	    def test_user_str(self):
+56	        """Test string representation of user."""
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'testpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:59:15
+58	            email="test@example.com",
+59	            password="testpass123",
+60	        )
+61	        self.assertEqual(str(user), "test@example.com")
+62	
+63	    def test_get_full_name(self):
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'testpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:67:15
+66	            email="test@example.com",
+67	            password="testpass123",
+68	            first_name="John",
+69	            last_name="Doe",
+70	        )
+71	        self.assertEqual(user.get_full_name(), "John Doe")
+72	
+73	    def test_get_full_name_fallback(self):
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'testpass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:77:15
+76	            email="test@example.com",
+77	            password="testpass123",
+78	        )
+79	        self.assertEqual(user.get_full_name(), "test@example.com")
+80	
+81	    def test_is_admin_property(self):
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'pass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:85:23
+84	            email="regular@example.com",
+85	            password="pass123",
+86	        )
+87	        staff_user = AdminUser.objects.create_user(
+88	            email="staff@example.com",
+89	            password="pass123",
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'pass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:89:21
+88	            email="staff@example.com",
+89	            password="pass123",
+90	            is_staff=True,
+91	        )
+92	        self.assertFalse(regular_user.is_admin)
+93	        self.assertTrue(staff_user.is_admin)
+94	
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'pass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:99:8
+98	            email="test@example.com",
+99	            password="pass123",
+100	        )
+101	        with self.assertRaises(Exception):
+102	            AdminUser.objects.create_user(
+103	                email="test@example.com",
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'pass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:104:12
+103	                email="test@example.com",
+104	                password="pass123",
+105	            )
+106	
+107	    def test_username_field_is_email(self):
+108	        """Test that email is used as the username field."""
+
+--------------------------------------------------
+>> Issue: [B106:hardcoded_password_funcarg] Possible hardcoded password: 'pass123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b106_hardcoded_password_funcarg.html
+   Location: /src/users/tests/test_models.py:115:15
+114	            email="Test@EXAMPLE.COM",
+115	            password="pass123",
+116	        )
+117	        self.assertEqual(user.email, "Test@example.com")
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'password123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/users/tests/test_security.py:45:74
+44	        client = client_for(self.admin)
+45	        weak = client.post("/api/v1/users/", {"email": "new@example.org", "password": "password123",
+46	                                             "password_confirm": "password123"}, format="json")
+47	        self.assertEqual(weak.status_code, 400)
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'password123'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/users/tests/test_security.py:46:45
+45	        weak = client.post("/api/v1/users/", {"email": "new@example.org", "password": "password123",
+46	                                             "password_confirm": "password123"}, format="json")
+47	        self.assertEqual(weak.status_code, 400)
+48	        self.assertIn("password", weak.data)
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'short'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/users/tests/test_security.py:82:86
+81	        client = client_for(user)
+82	        weak = client.post("/api/v1/users/change_password/", {"old_password": STRONG, "new_password": "short",
+83	                                                             "new_password_confirm": "short"}, format="json")
+84	        self.assertEqual(weak.status_code, 400)
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'short'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/users/tests/test_security.py:83:61
+82	        weak = client.post("/api/v1/users/change_password/", {"old_password": STRONG, "new_password": "short",
+83	                                                             "new_password_confirm": "short"}, format="json")
+84	        self.assertEqual(weak.status_code, 400)
+85	        ok = client.post("/api/v1/users/change_password/", {"old_password": STRONG,
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Another-Battery-Staple-4'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/users/tests/test_security.py:86:59
+85	        ok = client.post("/api/v1/users/change_password/", {"old_password": STRONG,
+86	                                                           "new_password": "Another-Battery-Staple-4",
+87	                                                           "new_password_confirm": "Another-Battery-Staple-4"},
+88	                         format="json")
+89	        self.assertEqual(ok.status_code, 200)
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Another-Battery-Staple-4'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: /src/users/tests/test_security.py:87:59
+86	                                                           "new_password": "Another-Battery-Staple-4",
+87	                                                           "new_password_confirm": "Another-Battery-Staple-4"},
+88	                         format="json")
+89	        self.assertEqual(ok.status_code, 200)
+90	        self.assertTrue(BlacklistedToken.objects.filter(token__jti=refresh["jti"]).exists())
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 20966
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 45
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 34
+		High: 11
+Files skipped (0):

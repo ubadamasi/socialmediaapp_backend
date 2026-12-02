@@ -1,0 +1,70 @@
+{
+  "service": "BeeSoft Social API",
+  "run": "2026-12-02",
+  "tools": [
+    {
+      "heading": "Bandit (Python SAST): 6 finding(s) (high 0, medium 1, low 5)",
+      "counts": {
+        "total": 6,
+        "high": 0,
+        "medium": 1,
+        "low": 5
+      }
+    },
+    {
+      "heading": "Semgrep (social-api): 0 finding(s) (error 0, warning 0, info 0)",
+      "counts": {
+        "total": 0,
+        "error": 0,
+        "warning": 0,
+        "info": 0
+      }
+    },
+    {
+      "heading": "pip-audit (Python dependencies): 35 package(s), 0 with known vulnerabilities",
+      "counts": {
+        "packages": 35,
+        "vulnerable_packages": 0,
+        "advisories": 0
+      }
+    },
+    {
+      "heading": "pip-audit (Python dependencies, requirements.txt): 9 package(s), 0 with known vulnerabilities",
+      "counts": {
+        "packages": 9,
+        "vulnerable_packages": 0,
+        "advisories": 0
+      }
+    },
+    {
+      "heading": "Grype beesoft-social-api: 273 match(es) (critical 3, high 58, medium 114, low 21, negligible 74, unknown 3)",
+      "counts": {
+        "total": 273,
+        "critical": 3,
+        "high": 58,
+        "medium": 114,
+        "low": 21,
+        "negligible": 74,
+        "unknown": 3
+      }
+    },
+    {
+      "heading": "SBOM (CycloneDX, Syft) of beesoft-social-api:local local-2b50f101-dirty: 141 package(s)",
+      "counts": {
+        "packages": 141
+      }
+    },
+    {
+      "heading": "Gitleaks (every commit of the history): 0 finding(s)",
+      "counts": {
+        "total": 0
+      }
+    },
+    {
+      "heading": "Gitleaks (the working tree): 0 finding(s)",
+      "counts": {
+        "total": 0
+      }
+    }
+  ]
+}
