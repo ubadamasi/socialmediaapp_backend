@@ -13,7 +13,8 @@ bash deploy/deploy.sh production            # NITDA production (once deploy/envi
 | **staging** | **https://sentinel.beesoft.com.ng**, BeeSoft's Hetzner server `95.217.152.157` (Ubuntu, Docker), shared with the EFMS UAT stack. Test and demonstration only. | EFMS's Caddy (`efms`) | [`environments/staging.env`](environments/staging.env); keys from the backend's `.env` |
 | **production** | A Linux VM with Docker on NITDA's infrastructure, in Nigeria; host, address and access from NITDA ITD. | Sentinel's own (`standalone`) | [`environments/production.env`](environments/production.env) (placeholders until ITD provides the values: `deploy.sh` refuses to run while any `<...>` is left); keys from `.env.production` (never committed), NITDA's own accounts |
 
-Neither file holds a secret. [`deploy.env`](deploy.env) only says where the web console's repository is on the Mac.
+Neither file holds a secret. [`deploy.env`](deploy.env) says where the web console's repository is on the Mac, and
+which other BeeSoft services' sites the staging front door may serve (`SENTINEL_EDGE_EXTRA_SITES`, below).
 Each release's SBOMs (one CycloneDX file per image) are copied back to `compliance/evidence/releases/<version>/sbom/`
 after a deploy (checklist C-04, D-09).
 
@@ -97,8 +98,11 @@ Both scripts are idempotent: running one again repeats the release without losin
 /opt/sentinel/backups/     database dumps (14 days)
 /opt/sentinel/bundles/     the last three bundles
 /opt/sentinel/previous/    the code before the last update
-/opt/edge/sites.d/         staging: the front door's per-project site files (sentinel.caddy)
-/opt/edge/backups/         staging: EFMS's files as they were before the hook was added
+/opt/edge/sites.d/         staging: the front door's site files (sentinel.caddy and the other BeeSoft services')
+/opt/edge/sites.pending/   staging: site files other BeeSoft services' kits hand over (applied by ensure_edge)
+/opt/edge/sites.applied    staging: digest of sites.d when the front door last loaded it
+/opt/edge/rejected/        staging: handed-over site files that were refused
+/opt/edge/backups/         staging: EFMS's files before the hook was added; sites.d before each change (last 10)
 ```
 
 ## Operating it (on the server, as root)
@@ -111,7 +115,8 @@ bash dc.sh restart worker
 bash dc.sh manage showmigrations           # any Django management command, in a one-off container
 bash dc.sh exec backup sentinel-backup now # a database dump now
 bash dc.sh admin-reset                     # a new administrator password (printed once, saved in state/)
-bash dc.sh edge                            # staging: check/repair the front door hook (after an EFMS update)
+bash dc.sh edge [--no-wait]                # staging: check/repair the front door hook (after an EFMS update) and
+                                           # apply vetted site files handed over by other BeeSoft services
 bash dc.sh restore-test --key /root/age.key  # restore the newest backup into a scratch database and check it
 bash dc.sh sbom                            # CycloneDX SBOMs of the running images (state/releases/<version>/sbom/)
 bash dc.sh manage reset_mfa --email someone@example.org   # lost authenticator and recovery codes
@@ -189,22 +194,53 @@ a small hook in two of EFMS's files, each line marked `sentinel-edge-hook`:
 - `deploy/demo-host/Caddyfile` imports `/etc/caddy/sites.d/*.caddy`;
 - `deploy/demo-host/compose.demo.yaml` mounts `/opt/edge/sites.d` there and puts EFMS's `caddy` on the `edge` network.
 
-Sentinel's site file is `/opt/edge/sites.d/sentinel.caddy` (`sentinel.beesoft.com.ng → sentinel-gateway:8080`).
-Every deploy checks the hook (`ensure_edge` in [`lib.sh`](lib.sh)):
+Sentinel's site file is `/opt/edge/sites.d/sentinel.caddy` (`sentinel.beesoft.com.ng → sentinel-gateway:8080`). The same
+front door also serves other BeeSoft services on the host (the BeeSoft Social API, `social-api.beesoft.com.ng →
+beesoft-social-api:8080`). Their kits never write `sites.d` and never touch `/opt/efms`: they hand their site file over
+in `/opt/edge/sites.pending/` (written under a temporary name, then renamed into place), and Sentinel's `ensure_edge`,
+under Sentinel's deploy lock, is the only writer of `sites.d`. Every deploy, and `bash dc.sh edge`, checks it all
+(`ensure_edge` in [`lib.sh`](lib.sh)):
 
-1. The complete new configuration (EFMS's Caddyfile with the import, every site file, the new `sentinel.caddy`) is
-   staged and loaded in throwaway containers, with the environment of the running Caddy and with the one compose would
-   give a new one. If either fails, nothing of EFMS's is touched.
-2. Nothing changed and the hook is in place: nothing is done.
-3. Otherwise the site file is written and the hook added where missing (EFMS's files are copied to `/opt/edge/backups`
-   first). A file that carries the marker but not the hook (edited by hand) is left alone and the deploy stops.
-4. EFMS's Caddy gets a graceful reload, or, only when its container lacks the mount or the network, one recreate (a
+1. **Handed-over site files are vetted** (`edge_sites`). One is accepted only if it is exactly one site block, for one
+   plain host listed in `SENTINEL_EDGE_EXTRA_SITES` ([`deploy.env`](deploy.env), part of this kit, reviewed like code),
+   that holds nothing but `reverse_proxy` to that entry's own `alias:port` (optionally with
+   `transport http { keepalive <time> }`) and `request_body { max_size <size> }`: one directive per line, whole-line
+   comments only. Global options, snippets, imports, placeholders, quotes, any other directive or upstream, a symbolic
+   link, a file over 4 KB or one named `sentinel.caddy` are refused: the reason is printed, the file is moved to
+   `/opt/edge/rejected/` and never reaches EFMS's Caddy, and the run goes on with the other site files.
+2. The complete new configuration (EFMS's Caddyfile with the import, the live site files, the accepted handed-over
+   files over them, a freshly rendered `sentinel.caddy`) is staged and loaded in throwaway containers (no network),
+   with the environment of the running Caddy and with the one compose would give a new one. If it does not load with
+   the handed-over files, they are refused (as above) and it is tried again without them. If it does not load at all,
+   nothing of EFMS's is touched and the deploy stops.
+3. The hook is in place and the staged site files are exactly the ones the front door last loaded (their digest
+   equals `/opt/edge/sites.applied`): nothing is done, not even a reload.
+4. Otherwise `sites.d` is copied to `/opt/edge/backups/sites.d.<time>/` (the last 10 are kept), the changed site files
+   are written and the hook added where missing (EFMS's files are copied to `/opt/edge/backups` first). A file that
+   carries the marker but not the hook (edited by hand) is left alone and the deploy stops.
+5. EFMS's Caddy gets a graceful reload, or, only when its container lacks the mount or the network, one recreate (a
    few seconds of downtime for EFMS; its certificates are kept). If it does not run steadily with the hook, or EFMS's
-   own site stops answering, everything this run changed is put back and EFMS's Caddy is brought back as it was.
+   own site stops answering, everything this run changed (EFMS's files and `sites.d`) is put back and EFMS's Caddy is
+   brought back as it was; handed-over files stay where they are for the next run.
+6. On success the digest of `sites.d` is recorded in `/opt/edge/sites.applied`, and each handed-over file that was
+   applied is removed, but only if it is still byte for byte what was applied: one handed over again meanwhile stays
+   for the next run.
+
+Nothing runs unattended (no timer): a handed-over file is applied by the next Sentinel deploy, or at once by
+`bash /opt/sentinel/backend/deploy/dc.sh edge --no-wait`, which the other service's kit runs after taking Sentinel's
+lock (`--no-wait` skips the wait for Sentinel's own address). `dc.sh edge` fails when it refused a handed-over file;
+a Sentinel deploy only reports it. To stop serving another service's site: move its file from `sites.d` to
+`/opt/edge/backups/`, then `bash dc.sh edge --no-wait` (a validated reload).
 
 **After an EFMS update** (`/opt/efms` is replaced by its bundle) the hook is gone and Sentinel is unreachable until
 `bash /opt/sentinel/backend/deploy/dc.sh edge` (or the next Sentinel deploy) puts it back. [`edge/efms-hook.patch`](edge/efms-hook.patch)
 is the same change for the EFMS repository; once EFMS carries it, the hook is permanent.
+
+**Rehearsal.** `bash deploy/tests/edge-rehearsal.sh [site file ...]` runs this whole path on the Mac against a stand-in
+front door (a throwaway `caddy:2.11.9-alpine` container on an internal Docker network, a temporary folder for
+`/opt/edge` and `/opt/efms`, a dummy EFMS Caddyfile): vetting, refusals, the fallback, the stamp, the rollback and a
+file handed over again mid-run. No real host is involved. Each site file given is also vetted against the real
+allowlist. Run it after any change to `ensure_edge`.
 
 ## Troubleshooting
 

@@ -1,4 +1,5 @@
 # Shared by setup.sh, update.sh and dc.sh on the server (sourced, not run).
+# shellcheck shell=bash
 #
 # Layout on the server:
 #   /opt/sentinel/backend      the backend's code; this kit is backend/deploy
@@ -8,7 +9,10 @@
 #   /opt/sentinel/backups      the database dumps (the backup service writes them)
 #   /opt/sentinel/bundles      the uploaded bundles (the last three are kept)
 #   /opt/sentinel/previous     the code of the version before the last update
-#   /opt/edge/sites.d          the front door's per-project site files (sentinel.caddy is ours)
+#   /opt/edge/sites.d          the front door's per-project site files (sentinel.caddy is ours; ensure_edge writes them all)
+#   /opt/edge/sites.pending    site files other BeeSoft services' kits hand over; ensure_edge vets and applies them
+#   /opt/edge/sites.applied    the digest of sites.d at the front door's last successful load
+#   /opt/edge/rejected         handed-over site files that were refused (each with the time it was refused)
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="$(dirname "$KIT")"
 ROOT="$(dirname "$BACKEND")"
@@ -22,6 +26,12 @@ PROJECT=sentinel
 # imports every /opt/edge/sites.d/*.caddy and sits on the shared "edge" network (ensure_edge; deploy/README.md).
 EDGE_DIR="${SENTINEL_EDGE_DIR:-/opt/edge}"
 EDGE_SITES="$EDGE_DIR/sites.d"
+EDGE_PENDING="$EDGE_DIR/sites.pending"
+EDGE_STAMP="$EDGE_DIR/sites.applied"
+EDGE_REJECTED="$EDGE_DIR/rejected"
+# The other BeeSoft services the front door may serve, "host=docker-alias:port" each: SENTINEL_EDGE_EXTRA_SITES in
+# deploy.env, which is part of this kit (a service's own kit cannot widen it).
+EDGE_EXTRA_SITES="$(sed -n 's/^SENTINEL_EDGE_EXTRA_SITES=//p' "$KIT/deploy.env" 2>/dev/null | tail -n 1 | tr -d "\"'")"
 EFMS_DEPLOY="${SENTINEL_EFMS_DEPLOY:-/opt/efms/deploy}"
 EFMS_CADDYFILE="$EFMS_DEPLOY/demo-host/Caddyfile"
 EFMS_COMPOSE="$EFMS_DEPLOY/demo-host/compose.demo.yaml"
@@ -178,7 +188,7 @@ published_port() {
 # Wait for the public address to answer over HTTPS, the console and the API both (the front door gets the
 # certificate on the first request; that can take a minute).
 wait_https() {
-  local url i host tls curl_opts=(-fsS -o /dev/null --max-time 20)
+  local url host tls curl_opts=(-fsS -o /dev/null --max-time 20)
   url="$(app_url)" host="$(envval SENTINEL_HOSTNAME)" tls="$(envval SENTINEL_TLS)"
   if is_standalone; then
     # Checked on this server itself (its own front door, on the ports SENTINEL_HTTP(S)_PUBLISH give it), so neither
@@ -192,7 +202,7 @@ wait_https() {
       *)        curl_opts+=(--connect-to "$host:443:127.0.0.1:$https_port") ;;
     esac
   fi
-  for i in $(seq 1 30); do
+  for _ in $(seq 1 30); do
     if curl "${curl_opts[@]}" "$url/login" && curl "${curl_opts[@]}" "$url/health/"; then
       echo "$url answers (console and API)"
       return 0
@@ -348,8 +358,15 @@ ensure_admin() {
 # and puts it back. Nothing of EFMS's is touched before the complete new configuration has been validated in a
 # throwaway container, against both the environment of the running Caddy and the one compose would give a new one;
 # EFMS's Caddy is recreated only when its container lacks the mount or the network; and if a reload or the recreate
-# leaves EFMS's own site unreachable, EFMS's files are restored and its Caddy brought back as it was.
+# leaves EFMS's own site unreachable, EFMS's files and sites.d are restored and its Caddy brought back as it was.
 # deploy/edge/efms-hook.patch is the same change for the EFMS repository, which makes it permanent.
+#
+# Other BeeSoft services on the host (the BeeSoft Social API) never write sites.d: their kits hand a site file over in
+# /opt/edge/sites.pending, and ensure_edge, under Sentinel's deploy lock, is the only writer of sites.d. A handed-over
+# file is applied only if edge_sites accepts it (one site block for a host on EDGE_EXTRA_SITES, nothing but a proxy to
+# that host's own upstream) and the complete configuration loads with it; otherwise it is moved to /opt/edge/rejected
+# and the run goes on without it. The front door is reloaded only when the site files differ from the digest recorded
+# at its last successful load (sites.applied). Nothing runs unattended: a Sentinel deploy, or dc.sh edge, applies them.
 # ---------------------------------------------------------------------------------------------------------------------
 
 edge_network() { local n; n="$(envval SENTINEL_EDGE_NETWORK)"; echo "${n:-edge}"; }
@@ -407,12 +424,277 @@ edge_validate() {
   return "$rc"
 }
 
+# Site files handed over by other BeeSoft services' kits, vetted before they come near EFMS's Caddy (Caddy's own
+# validation checks syntax, not intent). Accepted: exactly one site block, for one plain host on EDGE_EXTRA_SITES, that
+# holds only `reverse_proxy <that host's alias:port>` (optionally with `transport http { keepalive <time> }`) and
+# `request_body { max_size <size> }`, one directive per line, brace on the same line; whole-line comments. Anything
+# else is refused: global options, snippets, imports, placeholders, quotes, other directives, other upstreams.
+#   edge_sites vet <file>                      "ok", or the reason (and a failure status)
+#   edge_sites pending <dir> <copies dir>      per *.caddy file of <dir>: "accept <name> <sha256>" (what was read is
+#                                              copied into <copies dir>) or "reject <name> <sha256|-> <reason>"
+#   edge_sites digest <file|dir>               sha256 of a regular file ("-" if it is none), or of a folder's *.caddy
+#                                              files, names and contents
+#   edge_sites clear <dir> <name:sha256>...    remove each file still byte for byte what was read; a newer one stays
+#   edge_sites reject <dir> <to dir> <name> <sha256>   move the file to <to dir>, unless it changed since it was read
+# clear and reject first rename the file to a private name, atomically, so a kit handing over a newer file meanwhile
+# (written, then renamed into place) never loses it.
+edge_sites() {
+  python3 - "$EDGE_EXTRA_SITES" "$@" <<'PY'
+import hashlib, os, re, stat, sys, time
+
+allow_spec, mode, args = sys.argv[1], sys.argv[2], sys.argv[3:]
+MAX_BYTES = 4096
+LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+HOST_RE = re.compile(rf"(?=.{{1,253}}\Z){LABEL}(?:\.{LABEL})+")
+UPSTREAM_RE = re.compile(r"([a-z][a-z0-9-]{0,62}):([1-9][0-9]{0,4})")
+NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\.caddy")
+SIZE_RE = re.compile(r"[1-9][0-9]{0,8}(?:[KMG]i?B)?", re.IGNORECASE)
+KEEPALIVE_RE = re.compile(r"[1-9][0-9]{0,3}[sm]|off")
+
+
+def allowed_sites():
+    sites = {}
+    for entry in allow_spec.split():
+        host, sep, upstream = entry.partition("=")
+        m = UPSTREAM_RE.fullmatch(upstream)
+        if not sep or not HOST_RE.fullmatch(host) or not m or m.group(1) == "localhost" or int(m.group(2)) > 65535:
+            sys.exit(f"SENTINEL_EDGE_EXTRA_SITES (deploy/deploy.env): '{entry}' is not host=docker-alias:port")
+        sites[host] = upstream
+    return sites
+
+
+def shown(token):  # a piece of a refused file, safe to print in a log
+    return re.sub(r"[^A-Za-z0-9_.:{}()/*-]", "?", token)[:48]
+
+
+def vet(data, sites):
+    """None when the site file is acceptable, else why not."""
+    try:
+        text = data.decode("ascii")
+    except UnicodeDecodeError:
+        return "not plain ASCII text"
+    if "\r" in text or "\0" in text:
+        return "carriage returns or NUL bytes"
+    state, host, seen = "top", None, set()
+    for no, raw in enumerate(text.split("\n"), 1):
+        line = raw.strip(" \t")
+        if not line or line.startswith("#"):
+            continue
+        at = f"line {no}"
+        if any(c in line for c in "\"'`\\$<>|;"):
+            return f"{at}: quotes, backslashes, placeholders and heredocs are not allowed"
+        t = line.split()
+        if state in ("top", "done"):
+            if t[0] == "{":
+                return f"{at}: a global options block is not allowed"
+            if state == "done":
+                return f"{at}: only one site block per file"
+            if t[0] == "import":
+                return f"{at}: an import is not allowed"
+            if len(t) != 2 or t[1] != "{":
+                return f"{at}: expected '<host> {{' (one plain host name, the brace on the same line)"
+            if not HOST_RE.fullmatch(t[0]):
+                return f"{at}: '{shown(t[0])}' is not a plain host name"
+            if t[0] not in sites:
+                return f"{at}: {t[0]} is not on the allowlist (SENTINEL_EDGE_EXTRA_SITES in deploy/deploy.env)"
+            host, state = t[0], "site"
+        elif state == "site":
+            if t == ["}"]:
+                if "reverse_proxy" not in seen:
+                    return f"{at}: the site block has no reverse_proxy"
+                state = "done"
+            elif t[0] in ("reverse_proxy", "request_body") and t[0] in seen:
+                return f"{at}: {t[0]} appears twice"
+            elif t == ["request_body", "{"]:
+                seen.add("request_body")
+                state = "request_body"
+            elif t[0] == "reverse_proxy" and len(t) in (2, 3) and t[2:] in ([], ["{"]):
+                if t[1] != sites[host]:
+                    return f"{at}: {host} may only be proxied to {sites[host]}, not to '{shown(t[1])}'"
+                seen.add("reverse_proxy")
+                state = "reverse_proxy" if len(t) == 3 else "site"
+            elif t[0] in ("reverse_proxy", "request_body"):
+                return f"{at}: expected 'reverse_proxy {sites[host]}' or 'request_body {{', and nothing else on the line"
+            else:
+                return f"{at}: '{shown(t[0])}' is not allowed here (only reverse_proxy and request_body)"
+        elif state == "request_body":
+            if t == ["}"] and "max_size" in seen:
+                state = "site"
+            elif t[0] == "max_size" and len(t) == 2 and "max_size" not in seen and SIZE_RE.fullmatch(t[1]):
+                seen.add("max_size")
+            else:
+                return f"{at}: request_body holds exactly one 'max_size <size>', nothing else"
+        elif state == "reverse_proxy":
+            if t == ["}"]:
+                state = "site"
+            elif t == ["transport", "http", "{"] and "transport" not in seen:
+                seen.add("transport")
+                state = "transport"
+            else:
+                return f"{at}: reverse_proxy may only hold 'transport http {{ keepalive <time> }}'"
+        elif state == "transport":
+            if t == ["}"] and "keepalive" in seen:
+                state = "reverse_proxy"
+            elif t[0] == "keepalive" and len(t) == 2 and "keepalive" not in seen and KEEPALIVE_RE.fullmatch(t[1]):
+                seen.add("keepalive")
+            else:
+                return f"{at}: transport http holds exactly one 'keepalive <time>', nothing else"
+    if state == "top":
+        return "no site block"
+    if state != "done":
+        return "the site block is not closed (unbalanced braces)"
+    return None
+
+
+def read_regular(path):
+    """The file's bytes (at most MAX_BYTES + 1), or None if it is not a regular file (a symbolic link, say)."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    with os.fdopen(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            return None
+        return f.read(MAX_BYTES + 1)
+
+
+def digest_of(path):
+    data = read_regular(path)
+    return "-" if data is None else hashlib.sha256(data).hexdigest()
+
+
+def digest_dir(path):
+    h = hashlib.sha256()
+    names = sorted(os.listdir(path)) if os.path.isdir(path) else []
+    for name in names:
+        p = os.path.join(path, name)
+        if name.endswith(".caddy") and os.path.isfile(p):
+            with open(p, "rb") as f:
+                h.update(f"{name}\0{hashlib.sha256(f.read()).hexdigest()}\n".encode())
+    return h.hexdigest()
+
+
+def claim(directory, name):
+    """Rename <name> to a private name (atomic); None if it is gone."""
+    path, private = os.path.join(directory, name), os.path.join(directory, f".{name}.claimed.{os.getpid()}")
+    try:
+        os.rename(path, private)
+    except FileNotFoundError:
+        return None
+    return private
+
+
+def put_back(directory, name, private):
+    try:
+        os.link(private, os.path.join(directory, name))  # never over a newer file handed over meanwhile
+        print(f"{name} changed during this run: left in {directory} for the next run")
+    except FileExistsError:
+        print(f"{name} changed during this run: the newest one is left in {directory} for the next run")
+    os.unlink(private)
+
+
+if mode == "vet":
+    data = read_regular(args[0])
+    reason = ("not a regular file" if data is None else
+              f"larger than {MAX_BYTES} bytes" if len(data) > MAX_BYTES else vet(data, allowed_sites()))
+    print(reason or "ok")
+    sys.exit(1 if reason else 0)
+elif mode == "pending":
+    src, out = args
+    sites = allowed_sites()
+    for name in sorted(os.listdir(src)) if os.path.isdir(src) else []:
+        if not name.endswith(".caddy"):
+            continue  # a kit's file being written (it is renamed into place when complete), or a claimed one
+        if not NAME_RE.fullmatch(name):
+            print(f"WARNING: {src}/{shown(name)} ignored: a site file's name is lower-case letters, digits and "
+                  "hyphens, then .caddy", file=sys.stderr)
+            continue
+        data = read_regular(os.path.join(src, name))
+        digest = "-" if data is None else hashlib.sha256(data).hexdigest()
+        if name == "sentinel.caddy":
+            reason = "sentinel.caddy is Project Sentinel's own site file and comes only from its kit"
+        elif data is None:
+            reason = "not a regular file (a symbolic link?)"
+        elif len(data) > MAX_BYTES:
+            reason = f"larger than {MAX_BYTES} bytes"
+        else:
+            reason = vet(data, sites)
+        if reason:
+            print(f"reject {name} {digest} {reason}")
+            continue
+        with open(os.open(os.path.join(out, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644), "wb") as f:
+            f.write(data)
+        print(f"accept {name} {digest}")
+elif mode == "digest":
+    path = args[0]
+    print(digest_dir(path) if os.path.isdir(path) and not os.path.islink(path) else digest_of(path))
+elif mode == "clear":
+    directory = args[0]
+    for item in args[1:]:
+        name, _, wanted = item.partition(":")
+        private = claim(directory, name)
+        if private is None:
+            continue
+        if digest_of(private) == wanted:
+            os.unlink(private)
+            print(f"{name} applied: removed from {directory}")
+        else:
+            put_back(directory, name, private)
+elif mode == "reject":
+    directory, to, name, wanted = args
+    private = claim(directory, name)
+    if private is None:
+        sys.exit(0)
+    if digest_of(private) == wanted:
+        os.makedirs(to, mode=0o700, exist_ok=True)
+        dest = os.path.join(to, f"{name}.{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.{os.getpid()}")
+        os.rename(private, dest)
+        print(f"  moved to {dest}; it never reached the front door")
+    else:
+        put_back(directory, name, private)
+else:
+    sys.exit(f"edge_sites: unknown mode {mode}")
+PY
+}
+
+# A refused handed-over file: the reason, then out of the way (unless it changed since it was read).
+edge_reject_pending() {   # <name> <sha256 as read> <reason>
+  EDGE_REJECTED_COUNT=$((EDGE_REJECTED_COUNT + 1))
+  printf '\033[31mREFUSED %s: %s\033[0m\n' "$EDGE_PENDING/$1" "$3" >&2
+  edge_sites reject "$EDGE_PENDING" "$EDGE_REJECTED" "$1" "$2" >&2
+}
+
+# The candidate in <stage>: sites.d (the live site files except ours, the accepted handed-over ones over them, and
+# Sentinel's own freshly rendered) and EFMS's Caddyfile with the import. <accepted>: "name:sha256 ..." whose copies,
+# as read, are in <stage>/pending.
+edge_stage() {   # <stage> <accepted>
+  local stage="$1" n
+  rm -rf "$stage/sites.d" && mkdir -p "$stage/sites.d"
+  find "$EDGE_SITES" -maxdepth 1 -name '*.caddy' ! -name sentinel.caddy -exec cp -p {} "$stage/sites.d/" \;
+  for n in $2; do cp "$stage/pending/${n%%:*}" "$stage/sites.d/${n%%:*}"; done
+  render_site > "$stage/sites.d/sentinel.caddy"
+  cp "$EFMS_CADDYFILE" "$stage/Caddyfile"
+  grep -Eq "$IMPORT_RE" "$stage/Caddyfile" || printf '\nimport /etc/caddy/sites.d/*.caddy\n' >> "$stage/Caddyfile"
+  chmod -R a+rX "$stage"
+}
+
+# Does the staged configuration load, with the running Caddy's environment and with the one compose would give a new one?
+edge_validate_stage() {   # <stage> <running image> <compose's image>
+  edge_validate "$1/env.running" "$2" "$1/Caddyfile" "$1/sites.d" \
+    && edge_validate "$1/env.compose" "$3" "$1/Caddyfile" "$1/sites.d"
+}
+
+edge_prune_backups() {   # the last 10 copies of sites.d are kept
+  find "$EDGE_DIR/backups" -maxdepth 1 -type d -name 'sites.d.*' | sort -r | tail -n +11 \
+    | while IFS= read -r d; do rm -rf "$d"; done
+}
+
 # EFMS's own site answering over HTTPS (any HTTP status counts; no answer at all does not).
 efms_answers() {
-  local c="$1" host code i
+  local c="$1" host code
   host="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" | sed -n 's/^EFMS_HOSTNAME=//p')"
   [ -n "$host" ] || return 0
-  for i in 1 2 3 4 5 6; do
+  for _ in 1 2 3 4 5 6; do
     code="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 10 "https://$host/" || true)"
     [ -n "$code" ] && [ "$code" != 000 ] && return 0
     sleep 5
@@ -422,8 +704,8 @@ efms_answers() {
 
 # Wait for the front door to run steadily (not restarting) with the hook, up to 90 s; prints its id.
 wait_edge_steady() {
-  local c i
-  for i in $(seq 1 45); do
+  local c
+  for _ in $(seq 1 45); do
     if c="$(edge_container)" && [ "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$c")" = "true 0" ] \
        && edge_container_hooked "$c"; then
       sleep 5
@@ -434,15 +716,18 @@ wait_edge_steady() {
   return 1
 }
 
-EDGE_RUN_BACKUP_CADDYFILE="" EDGE_RUN_BACKUP_COMPOSE="" EDGE_RUN_PREV_SITE=""
+EDGE_RUN_BACKUP_CADDYFILE="" EDGE_RUN_BACKUP_COMPOSE="" EDGE_RUN_PREV_SITES="" EDGE_REJECTED_COUNT=0
 
-# Put back what this run changed: EFMS's two files (the Caddyfile in place, as it is bind-mounted), our site file, then
-# EFMS's Caddy as compose now describes it.
+# Put back what this run changed: EFMS's two files (the Caddyfile in place, as it is bind-mounted), the site files
+# (sites.d exactly as this run found it), then EFMS's Caddy as compose now describes it. The stamp is left alone.
 edge_rollback() {
   echo "Rolling the front door back to how this run found it" >&2
   if [ -n "$EDGE_RUN_BACKUP_CADDYFILE" ]; then cat "$EDGE_RUN_BACKUP_CADDYFILE" > "$EFMS_CADDYFILE"; fi
   if [ -n "$EDGE_RUN_BACKUP_COMPOSE" ]; then cp -p "$EDGE_RUN_BACKUP_COMPOSE" "$EFMS_COMPOSE"; fi
-  if [ -n "$EDGE_RUN_PREV_SITE" ]; then cp -p "$EDGE_RUN_PREV_SITE" "$EDGE_SITES/sentinel.caddy"; else rm -f "$EDGE_SITES/sentinel.caddy"; fi
+  if [ -n "$EDGE_RUN_PREV_SITES" ]; then
+    find "$EDGE_SITES" -maxdepth 1 -name '*.caddy' -exec rm -f {} +
+    find "$EDGE_RUN_PREV_SITES" -maxdepth 1 -name '*.caddy' -exec cp -p {} "$EDGE_SITES/" \;
+  fi
   efms_dc up -d --no-deps caddy >&2 || true
   local c
   if c="$(edge_container)"; then docker exec "$c" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true; fi
@@ -503,52 +788,77 @@ PY
 }
 
 ensure_edge() {
-  local c stage running_image resolved
+  local c stage running_image resolved verdict name digest reason accepted="" n f staged
   say "Front door: $(app_url) through the host's Caddy"
   [ -f "$EFMS_CADDYFILE" ] && [ -f "$EFMS_COMPOSE" ] && [ -f "$EFMS_DC" ] \
     || die "the EFMS front door is not where this kit expects it ($EFMS_DEPLOY); see deploy/README.md, 'The front door'"
   ensure_edge_network
-  install -d -m 755 "$EDGE_SITES"
+  install -d -m 755 "$EDGE_SITES" "$EDGE_PENDING"
   install -d -m 700 "$EDGE_DIR/backups"
   c="$(edge_container)" || die "no single container publishes port 443"
-
-  # 1. The complete new configuration, staged and validated; nothing of EFMS's is touched yet.
+  EDGE_REJECTED_COUNT=0
   stage="$(mktemp -d)"
-  mkdir -p "$stage/sites.d"
-  find "$EDGE_SITES" -maxdepth 1 -name '*.caddy' ! -name sentinel.caddy -exec cp -p {} "$stage/sites.d/" \;
-  render_site > "$stage/sites.d/sentinel.caddy"
-  cp "$EFMS_CADDYFILE" "$stage/Caddyfile"
-  grep -Eq "$IMPORT_RE" "$stage/Caddyfile" || printf '\nimport /etc/caddy/sites.d/*.caddy\n' >> "$stage/Caddyfile"
+  mkdir -p "$stage/pending"
+
+  # 1. Site files handed over by other BeeSoft services' kits: vetted; a copy of each accepted one, as read, is what
+  #    this run applies.
+  edge_sites pending "$EDGE_PENDING" "$stage/pending" > "$stage/pending.txt" \
+    || { rm -rf "$stage"; die "could not vet the site files in $EDGE_PENDING (above); EFMS untouched"; }
+  while read -r verdict name digest reason; do
+    case "$verdict" in
+      accept) accepted="$accepted $name:$digest"; echo "handed-over site file accepted: $name" ;;
+      reject) edge_reject_pending "$name" "$digest" "$reason" ;;
+    esac
+  done < "$stage/pending.txt"
+
+  # 2. The complete new configuration, staged and validated; nothing of EFMS's is touched yet. If it does not load
+  #    with the handed-over files, they are refused and the run goes on without them.
   docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" | grep -v '^$' > "$stage/env.running"
   running_image="$(docker inspect -f '{{.Config.Image}}' "$c")"
-  resolved="$(efms_caddy_resolved)" || die "could not read EFMS's compose configuration"
+  resolved="$(efms_caddy_resolved)" || { rm -rf "$stage"; die "could not read EFMS's compose configuration"; }
   printf '%s\n' "$resolved" | tail -n +2 > "$stage/env.compose"
-  chmod -R a+rX "$stage"
-  if ! edge_validate "$stage/env.running" "$running_image" "$stage/Caddyfile" "$stage/sites.d" \
-     || ! edge_validate "$stage/env.compose" "$(printf '%s\n' "$resolved" | head -n 1)" "$stage/Caddyfile" "$stage/sites.d"; then
-    rm -rf "$stage"
-    die "the front door's configuration would not load with Sentinel's site (above); EFMS untouched"
+  edge_stage "$stage" "$accepted"
+  if ! edge_validate_stage "$stage" "$running_image" "$(printf '%s\n' "$resolved" | head -n 1)"; then
+    if [ -z "$accepted" ]; then
+      rm -rf "$stage"
+      die "the front door's configuration would not load with Sentinel's site (above); EFMS untouched"
+    fi
+    echo "The configuration does not load with the handed-over site file(s); trying without them" >&2
+    edge_stage "$stage" ""
+    if ! edge_validate_stage "$stage" "$running_image" "$(printf '%s\n' "$resolved" | head -n 1)"; then
+      rm -rf "$stage"
+      die "the front door's configuration would not load even without the handed-over site files (above); EFMS untouched"
+    fi
+    for n in $accepted; do
+      edge_reject_pending "${n%%:*}" "${n#*:}" "the front door's configuration does not load with it (Caddy's message above)"
+    done
+    accepted=""
   fi
 
-  # 2. Already in place and unchanged: nothing to do.
-  if edge_container_hooked "$c" && cmp -s "$stage/sites.d/sentinel.caddy" "$EDGE_SITES/sentinel.caddy"; then
+  # 3. Nothing to do when the hook is in place and the staged site files are exactly the ones the front door loaded
+  #    last time (the stamp); handed-over files identical to them are done with.
+  staged="$(edge_sites digest "$stage/sites.d")"
+  if edge_container_hooked "$c" && [ "$staged" = "$(edge_sites digest "$EDGE_SITES")" ] \
+     && [ "$staged" = "$(cat "$EDGE_STAMP" 2>/dev/null || true)" ]; then
     rm -rf "$stage"
-    echo "front door already serves $(app_url) (unchanged)"
+    # shellcheck disable=SC2086  # "name:sha256" words
+    [ -z "$accepted" ] || edge_sites clear "$EDGE_PENDING" $accepted
+    echo "front door already serves $(app_url) and the other site files (unchanged)"
     return 0
   fi
 
-  # 3. Apply: our site file, then the hook in EFMS's files where missing.
-  EDGE_RUN_BACKUP_CADDYFILE="" EDGE_RUN_BACKUP_COMPOSE="" EDGE_RUN_PREV_SITE=""
-  if [ -f "$EDGE_SITES/sentinel.caddy" ]; then
-    EDGE_RUN_PREV_SITE="$EDGE_DIR/backups/sentinel.caddy.$(date -u +%Y%m%dT%H%M%SZ)"
-    cp -p "$EDGE_SITES/sentinel.caddy" "$EDGE_RUN_PREV_SITE"
-  fi
-  install -m 644 "$stage/sites.d/sentinel.caddy" "$EDGE_SITES/sentinel.caddy"
+  # 4. Apply: the site files (sites.d copied first, for the rollback), then the hook in EFMS's files where missing.
+  EDGE_RUN_BACKUP_CADDYFILE="" EDGE_RUN_BACKUP_COMPOSE=""
+  EDGE_RUN_PREV_SITES="$(mktemp -d "$EDGE_DIR/backups/sites.d.$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")"
+  find "$EDGE_SITES" -maxdepth 1 -name '*.caddy' -exec cp -p {} "$EDGE_RUN_PREV_SITES/" \;
+  for f in "$stage/sites.d"/*.caddy; do
+    cmp -s "$f" "$EDGE_SITES/${f##*/}" || { install -m 644 "$f" "$EDGE_SITES/${f##*/}"; echo "site file written: ${f##*/}"; }
+  done
   rm -rf "$stage"
   patch_efms_caddyfile
   patch_efms_compose
 
-  # 4. Load it: a graceful reload when the container already has the mount and the network, else one recreate.
+  # 5. Load it: a graceful reload when the container already has the mount and the network, else one recreate.
   if edge_container_hooked "$c"; then
     if ! docker exec "$c" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || ! efms_answers "$c"; then
       edge_rollback
@@ -563,4 +873,11 @@ ensure_edge() {
     fi
     echo "front door recreated with the hook"
   fi
+
+  # 6. Recorded: the stamp of what the front door now serves; then the handed-over files applied (each only if it is
+  #    still what was applied: one handed over meanwhile stays for the next run).
+  edge_sites digest "$EDGE_SITES" > "$EDGE_STAMP.tmp" && mv "$EDGE_STAMP.tmp" "$EDGE_STAMP"
+  # shellcheck disable=SC2086  # "name:sha256" words
+  [ -z "$accepted" ] || edge_sites clear "$EDGE_PENDING" $accepted
+  edge_prune_backups
 }
