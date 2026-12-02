@@ -7,7 +7,7 @@ date: 2026-12-02
 status: Draft for Desk Officer review
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "New P0, the BeeSoft Social API, operated by BeeSoft as NITDA's processor, with P1 to P4 as BeeSoft's sub-processors on BeeSoft's accounts (NITDA holds no provider account); correction on author handles sent to P1; news licence and attribution with BeeSoft; past-tense model lifecycle and model aliases; new notice triggers; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "New P0, the BeeSoft Social API, operated by BeeSoft as NITDA's processor, with P1 to P4 as BeeSoft's sub-processors on BeeSoft's accounts (NITDA holds no provider account); correction on author handles sent to P1; news licence and attribution with BeeSoft; past-tense model lifecycle and model aliases; new notice triggers; P10: GitHub also runs the back end's CI; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -79,7 +79,7 @@ Social API is BeeSoft's own service, not a sub-contractor; it is listed as P0 in
 | P7 | Let's Encrypt | TLS certificates: staging; the BeeSoft Social API's hostname `social-api.beesoft.com.ng` (shared front door; once deployed); production only with TLS mode `auto` (B-02) | The hostnames | Not applicable: no personal data |
 | P8 | Docker Hub, the Debian and Alpine Linux package repositories, PyPI, npm, Google Fonts, GitHub Container Registry | Base images, packages and the console's fonts at build time: images are built on the server at each release (Sentinel's, and the BeeSoft Social API's once deployed). GitHub Container Registry: the image of the dynamic scanner (OWASP ZAP) for BeeSoft's security tests | Nothing from the platform: download requests only | Not applicable |
 | P9 | DiceBear (avatar image service) | Avatar images on the Deep Trace preview, loaded by the viewer's browser whenever the page is opened | The viewer's IP address and browser details; the sample names in the image addresses | Not researched |
-| P10 | BeeSoft's development tools that hold source code or project documents, among them GitHub, which hosts the back end's source repository (organisation `BeeSoft-Office`) | Development and delivery | Source code and documents; no production data | GitHub: United States |
+| P10 | BeeSoft's development tools that hold source code or project documents, among them GitHub, which hosts the back end's source repository (organisation `BeeSoft-Office`) and, since 2 December 2026, runs its continuous integration (GitHub Actions: checks and tests; no platform data, no secrets) | Development and delivery | Source code and documents; no production data | GitHub: United States |
 
 **P0: no storage; metadata-only logs.** The BeeSoft Social API has no database, no cache and no file storage, and
 logs no request or response content. Its logs hold metadata only (time, request ID, client ID, method, path, status,

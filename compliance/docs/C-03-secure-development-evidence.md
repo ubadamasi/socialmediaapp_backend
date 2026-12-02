@@ -8,7 +8,7 @@ status: Draft for Desk Officer review
 classification: "Restricted: NITDA ITSA&G and Contractor"
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "Scans of 2 December 2026 over three repositories (section 4.8; the BeeSoft Social API's counts only); open findings updated (a critical console dependency with a fix not yet applied, image findings with no fix, no DAST in this run); record of fixes items 20 and 21; code review state; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "Scans of 2 December 2026 over three repositories (section 4.8; the BeeSoft Social API's counts only); open findings updated (a critical console dependency with a fix not yet applied, image findings with no fix, no DAST in this run); record of fixes items 20 and 21; code review state; the back end's CI (section 3); legacy settings module deleted (B-03 P10); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -59,8 +59,15 @@ available on request.
 **Current state**: Phase I and the security changes of 22 November 2026 were developed on the main branch by
 BeeSoft's developers without a recorded pull-request review. The move to the BeeSoft Social API was developed on the
 branch `refactor/beesoft-social-api` of the back end and the console, and on the main branch of the BeeSoft Social
-API's repository, also without a recorded pull-request review. None of the three repositories runs CI yet (the
-console's and the BeeSoft Social API's repositories have no remote yet). The changes of 22 November were reviewed in
+API's repository, also without a recorded pull-request review. Since 2 December 2026 the back end's repository has
+CI (`.github/workflows/ci.yml`, GitHub Actions): on every push and pull request it runs Django's system checks, a check
+that no migration is missing, the automated tests (with no secrets and no access to the BeeSoft Social API) and the
+deploy kit's ShellCheck and tests, but none of the scans of section 2. It was checked by a local emulation on
+2 December 2026 (331 tests, OK, one skipped because the service's repository is not checked out beside the back end;
+the kit's tests 80 and 133 passed); its runs will be listed in this report. A contributor guide (`CONTRIBUTING.md`), a
+security policy for private vulnerability reports (`SECURITY.md`) and a pull-request template came with it. Branch
+protection and required review are not yet turned on, and the console's and the BeeSoft Social API's repositories have
+no remote and no CI yet. The changes of 22 November were reviewed in
 the course of this work: by the automated checks below, by the production-mode verification (C-05 §4), and by a
 line-by-line review of the drafts against the code (the review found the defects listed as items 5, 7, 8, 11, 12 and
 14 in section 5; item 9 was found by code review during the AI evaluation, item 10 by the load test and item 13 by
@@ -85,7 +92,7 @@ Sections 4.1 to 4.7 give the earlier run, on the release candidate of 22 Novembe
 
 | Rule | Count | Assessment |
 |---|---|---|
-| B105/B106 hard-coded password | 26 | 23 are test fixtures (test passwords in `*/tests/`) and 2 are user-facing messages ("Passwords do not match."): not secrets. One is real but inert: a development secret key in the legacy `project_sentinel/settings.py`, a module Django never loads (the `settings/` package takes precedence); removal planned (B-03 P10) |
+| B105/B106 hard-coded password | 26 | 23 are test fixtures (test passwords in `*/tests/`) and 2 are user-facing messages ("Passwords do not match."): not secrets. One is real but inert: a development secret key in the legacy `project_sentinel/settings.py`, a module Django never loaded (the `settings/` package took precedence); deleted on 2 December 2026 (B-03 P10) |
 | B110/B112 try-except-pass/continue | 6 | Reviewed: best-effort paths (optional parsing, flag routing) that must not stop a flow; each logs or has a fallback |
 | B311 pseudo-random generator | 2 | Shuffling evaluation data and generating synthetic test data: not security uses |
 | B406 XML import | 1 | `xml.sax.saxutils.escape` is used to escape report text, not to parse XML: false positive |
@@ -208,7 +215,7 @@ Bandit, by rule:
 
 | Rule | Count | Assessment |
 |---|---|---|
-| B105/B106 hard-coded password | 34 | 31 test fixtures (test passwords and test settings in `*/tests/`), the 2 user-facing messages and the legacy settings module's development key, as on 22 November (removal planned, B-03 P10) |
+| B105/B106 hard-coded password | 34 | 31 test fixtures (test passwords and test settings in `*/tests/`), the 2 user-facing messages and the legacy settings module's development key, as on 22 November (the module was deleted after this scan, on the same day: B-03 P10) |
 | B110/B112 try-except-pass/continue | 5 | The same best-effort paths as on 22 November, one fewer: the direct client of the social data provider was removed (CL-42) |
 | B404/B603 subprocess | 2 | New: a test starts the Python interpreter with fixed arguments to check that the production settings refuse a plain-HTTP address for the BeeSoft Social API; no shell and no outside input |
 | B311 pseudo-random generator | 2 | As on 22 November: not security uses |
@@ -275,14 +282,13 @@ Table: The BeeSoft Social API, 2 December 2026 (counts only; its raw results sta
 | Cross-Origin-Embedder-Policy not set | DAST baseline | Low | Kept off while the Deep Trace preview loads sample avatars from DiceBear (KD-01) |
 | Tokens kept in the browser's localStorage | DAST baseline (informational); design review | Low | Refresh token in an HttpOnly cookie (B-03 section 7) |
 | Image vulnerabilities without a fixed release of the affected component: 5 critical, 171 high in all on 22 November (C-04 section 5); in the API image of 2 December, 3 critical and 58 high, none with a fix | Grype | Up to critical; none of the critical ones reachable | ITSA&G's acceptance with this release; fixed in the first build after each fix appears; smaller runtime images (B-03 P15) |
-| The legacy settings module | Bandit | Low | Deletion (B-03 P10) |
 | SQL-injection alert on the rate-limited sign-in endpoints | DAST API scan | False positive (section 4.6) | Injection tested again by the independent VAPT (D-02) |
 | `cross-spawn` 7.0.0 to 7.0.6 in the console's dependencies (transitive): critical advisory, fix available, not yet applied | npm audit, 2 December 2026 (section 4.8) | Critical as rated; the advisory concerns Windows, and the console's image runs on Linux | Update the console's lock to the fixed release within the 7 days of section 7; npm audit again |
 | DAST, and image scans of the console, gateway, edge, database and backup images, not run on the code of 2 December 2026 | Scope of the run of 2 December 2026 | Not known until run | Image scans over the integration release's SBOMs, produced at its deploy (C-04 section 6); DAST on the next release candidate on the production-mode stack |
 | The BeeSoft Social API: Bandit 1 medium and 5 low; its image 3 critical and 58 high matches | Its scans, counts only (section 4.8) | BeeSoft's service (C-08 P0) | For BeeSoft to resolve in the service; the findings are in its repository, available on request |
 
 Planned controls: B-03 section 7 (least-privilege database role, inactivity time-out, refresh token in an HttpOnly
-cookie, digest-pinned and signed images, CI).
+cookie, digest-pinned and signed images, CI of the scans and of the console).
 
 # 7. Severity scheme and remediation times
 

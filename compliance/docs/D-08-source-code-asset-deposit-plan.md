@@ -7,7 +7,7 @@ date: 2026-12-02
 status: Draft for Desk Officer review
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "Integration code is now the BeeSoft Social API client; new interface deposit (the service's contract examples, the client and its contract tests) and new section 2.4 (the service's own source code is not deposited; escrow an option for Procurement and Legal); credentials reduced to the service's production client key and NITDA's email keys; open values stated by owner instead of placeholders; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "Integration code is now the BeeSoft Social API client; new interface deposit (the service's contract examples, the client and its contract tests) and new section 2.4 (the service's own source code is not deposited; escrow an option for Procurement and Legal); credentials reduced to the service's production client key and NITDA's email keys; open values stated by owner instead of placeholders; the back end's contributor files and CI (§2.1, §2.2, §4 step 6); expected test result (§5 step 2); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -37,7 +37,7 @@ Related documents: A-05 Phase I assets; B-01 High-Level and Low-Level Design (co
 
 | Repository | Content | History |
 |:----------------------------|:--------------------------------------------------------------------------------------------|:-------------|
-| `project_sentinel` (backend) | Django applications, flow engine and steps, the BeeSoft Social API client with its contract examples and tests, AI prompts, output schemas and evaluation harness, migrations, tests, deploy kit (`deploy/`), API specification (`docs/openapi.yaml`), compliance pack (`compliance/`) | Full git history: every branch and tag |
+| `project_sentinel` (backend) | Django applications, flow engine and steps, the BeeSoft Social API client with its contract examples and tests, AI prompts, output schemas and evaluation harness, migrations, tests, deploy kit (`deploy/`), API specification (`docs/openapi.yaml`), compliance pack (`compliance/`), contributor guide and security policy (`CONTRIBUTING.md`, `SECURITY.md`), CI workflow and pull-request template (`.github/`) | Full git history: every branch and tag |
 | `project-sentinel-web` (web console) | Next.js console, its Dockerfile, `package.json` and `package-lock.json`, a copy of the API specification | Full git history: every branch and tag |
 
 Phase I and Phase II code are in the same two repositories: Phase II continues the Phase I platform. The history before Phase II, and the IP position on the Phase I code, are confirmed by BeeSoft and NITDA Legal in A-05; BeeSoft's confirmation of the Phase I delivery history and IP position is still to be supplied.
@@ -62,7 +62,7 @@ The BeeSoft Social API, BeeSoft's integration service through which the platform
 | API specification | `docs/openapi.yaml` (and the console's copy) | OpenAPI 3.1 (B-01 §10) |
 | Compliance pack | `compliance/`: document sources, diagrams, notices to the Desk Officer (`compliance/notices/`), tools (`security-scan.sh`, `load-test.sh`, the document build), evidence (scans, AI evaluation, verification records) | The built Word and PDF files are delivered through the Desk Officer |
 | SBOMs | One CycloneDX file per image per release, copied by each deployment to `compliance/evidence/releases/<version>/sbom/` | Kept out of git by `.gitignore`; deposited as a release archive (§4 step 7) |
-| Documentation | `README.md` files, `deploy/README.md`, developer notes | Plus this document pack |
+| Documentation | `README.md` files, `deploy/README.md`, developer notes; for the back end also `CONTRIBUTING.md` (how changes are made and checked) and `SECURITY.md` (how to report a vulnerability) | Plus this document pack |
 
 ## 2.3 What is never in the repository
 
@@ -130,7 +130,7 @@ Production holds two external keys: the **BeeSoft Social API client key** that B
 
 6. **NITDA protects the main branch** of both repositories: no direct pushes; changes by pull request with at least one approval by reviewers NITDA designates; no force-push; no deletion of `main`; release and deposit tags protected. Where NITDA's platform runs pipelines, the test suite of §5 step 2 becomes a required check.
 
-    Code review and CI today: **not yet in place**. Phase I and the changes of 22 November 2026 were made on the main branch, and the move to the BeeSoft Social API on the branch `refactor/beesoft-social-api` of both repositories, without recorded pull-request review; neither repository has CI. Planned (BeeSoft, from Month 2 of Phase II): every change goes through a reviewed pull request, with branch protection and CI running the tests and the scans (C-03); this step carries the same rules into NITDA's repositories.
+    Code review and CI today: **not yet in place**, except the back end's CI. Phase I and the changes of 22 November 2026 were made on the main branch, and the move to the BeeSoft Social API on the branch `refactor/beesoft-social-api` of both repositories, without recorded pull-request review. Since 2 December 2026 the back end's repository has a CI workflow for GitHub Actions (`.github/workflows/ci.yml`: system checks, migration check, the test suite of §5 step 2 and the deploy kit's tests, on every push and pull request; no scans); branch protection and required review are not yet turned on; the console's repository has no CI. Planned (BeeSoft, from Month 2 of Phase II): every change goes through a reviewed pull request, with branch protection and CI running the tests and the scans (C-03); this step carries the same rules into NITDA's repositories.
 
 7. **BeeSoft deposits the release archives** that git does not hold: the SBOMs of each release (`compliance/evidence/releases/<version>/sbom/`) and the built document pack (Word and PDF), as release attachments or in a location NITDA ITD names.
 
@@ -168,7 +168,7 @@ python manage.py test
 deactivate
 ```
 
-Expected: result `OK`, with the number of tests reported in the release's test report (C-05). The tests use the development settings and SQLite, and need no key: `manage.py test` forces the BeeSoft Social API's address and key empty, and the integration tests answer from the contract examples through the in-process test double, so no test reaches the service. They include the contract tests of the interface deposit (§2.2).
+Expected: result `OK (skipped=1)`, with the number of tests reported in the release's test report (C-05). The one skipped test compares the contract examples with the BeeSoft Social API's own files and runs only where that service's repository is checked out alongside (§4 step 3). The tests use the development settings and SQLite, and need no key: `manage.py test` forces the BeeSoft Social API's address and key empty, and the integration tests answer from the contract examples through the in-process test double, so no test reaches the service. They include the contract tests of the interface deposit (§2.2).
 
 **Step 3: container images.** `PRODUCTION_HOSTNAME` is the production hostname, from NITDA ITD (B-02):
 

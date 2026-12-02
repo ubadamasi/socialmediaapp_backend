@@ -7,7 +7,7 @@ date: 2026-12-02
 status: Draft for Desk Officer review
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "Sessions cover the BeeSoft Social API (data sent to it and the providers behind it, its contract, outages and limits, model aliases, enrichment refused); test count and evaluation of 2 December 2026; values still to be supplied left to their owners instead of bracketed placeholders; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "Sessions cover the BeeSoft Social API (data sent to it and the providers behind it, its contract, outages and limits, model aliases, enrichment refused); test count and evaluation of 2 December 2026; values still to be supplied left to their owners instead of bracketed placeholders; KT-02: the back end's CI; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -92,7 +92,7 @@ Table: KT-01
 | Objectives | Make ITD's developers able to read, test, build and change the code from NITDA's repository |
 | Prerequisites | Access to NITDA's repository (D-08); a workstation with Git, Docker, Python 3.13 and Node.js 22; KT-01 |
 | Materials | Both repositories; the developer notes in D-07; the test suite; `requirements.txt` and `constraints.txt`; the BeeSoft Social API's contract (its OpenAPI file and examples, copied into `integrations/tests/contract/`) |
-| Content | Back end: the Django apps (flows, integrations, listening, signals, alerts, reporting, users, mfa, audit, system), the flow engine, how to add a flow step, the client of the BeeSoft Social API (requests, neutral errors, time-outs) and why a new capability starts in the service's contract, the permission model, the audit middleware, migrations. Console: Next.js pages, the API client, the authentication store and route guards. Tests (322 back-end tests at 2 December 2026, including the contract tests against the service's published examples; C-05) and how to run them; dependency pinning; the pull-request review and CI set up under D-08 (planned from Month 2); the change rule (C-02) |
+| Content | Back end: the Django apps (flows, integrations, listening, signals, alerts, reporting, users, mfa, audit, system), the flow engine, how to add a flow step, the client of the BeeSoft Social API (requests, neutral errors, time-outs) and why a new capability starts in the service's contract, the permission model, the audit middleware, migrations. Console: Next.js pages, the API client, the authentication store and route guards. Tests (331 back-end tests at 2 December 2026, including the contract tests against the service's published examples; C-05) and how to run them; dependency pinning; the back end's CI (since 2 December 2026) and the pull-request review set up under D-08 (planned from Month 2); the change rule (C-02) |
 | Hands-on | Clone from NITDA's repository and build the images; run the back-end test suite; in a branch, make a small change (for example a new field in an API response) with a test, and open a pull request |
 | Competence check | A clean build from NITDA's repository (also evidence for D-08); the test suite passes; each attendee explains how to add a flow step and how a permission is checked. Met: build and tests pass, explanation correct |
 

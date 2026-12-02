@@ -8,7 +8,7 @@ status: Draft for Desk Officer review
 classification: "Internal: NITDA and Contractor"
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "Section 9 added: verification of 1 to 2 December 2026 (back-end, service and deploy-kit tests, the service run with its own kit, end-to-end flows, the service's log, defects fixed, the clean-up dry run); back-end test counts per app of 2 December 2026 (section 3); AI results by model alias, with the evaluation through the service (section 6); providers referred to by C-08 ID; open items (section 8); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "Section 9 added: verification of 1 to 2 December 2026 (back-end, service and deploy-kit tests, the service run with its own kit, end-to-end flows, the service's log, defects fixed, the clean-up dry run); back-end test counts per app of 2 December 2026 (section 3); AI results by model alias, with the evaluation through the service (section 6); providers referred to by C-08 ID; open items (section 8); the back end's CI and the comparison test skipped outside BeeSoft (section 3); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -61,7 +61,10 @@ service into a copy of the development database (section 9.3).
 The release candidate of 22 November 2026 had 179 tests, all passed (23 November 2026, 17 s). The test settings leave
 the BeeSoft Social API's address and client key empty and the tests that need the service use a stub, so the suite
 needs no network and no test can reach a real service. Contract tests check Sentinel's requests, and its reading of
-the answers, against the service's published examples (copied into `integrations/tests/contract/`).
+the answers, against the service's published examples (copied into `integrations/tests/contract/`). One test compares
+that copy with the service's own files and runs only where the service's repository is checked out beside the back
+end, as on BeeSoft's machine; elsewhere (in CI, on NITDA's build host) the result is `OK (skipped=1)`. Since
+2 December 2026 the back end's CI runs the suite on every push and pull request (C-03 section 3).
 
 | App | Tests | What they cover |
 |---|---|---|

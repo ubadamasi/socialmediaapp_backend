@@ -144,7 +144,8 @@ account with HTTP 403), with the guards `test_administrator_cannot_deactivate_th
 # 9. Gaps (planned; B-03 §7)
 
 Two-step sign-in for every role (a setting, NITDA decision); least-privilege database role; inactivity time-out;
-refresh token in an HttpOnly cookie; pull-request review and CI (Month 2); disk encryption and network protection on
+refresh token in an HttpOnly cookie; pull-request review, and CI of the scans and of the console (Month 2; the back
+end's CI runs its checks and tests since 2 December 2026); disk encryption and network protection on
 NITDA's VM; the independent VAPT (D-02); audit records of reads and author searches, which are not recorded today
 (D-06 M6).
 

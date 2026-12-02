@@ -7,7 +7,7 @@ date: 2026-12-02
 status: Draft for Desk Officer review
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "New section 3.6 (the move to the BeeSoft Social API, with the correction on author handles); AI evaluation tables by model alias (B-05 names the models), with the run of 2 December 2026; dependency D5 is now the BeeSoft Social API's production client key; risks R2, R3, R6, R8 and R12 reworded; new risk R13 (dependence on the BeeSoft Social API and its shared host); providers referred to by C-08 ID; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "New section 3.6 (the move to the BeeSoft Social API, with the correction on author handles); AI evaluation tables by model alias (B-05 names the models), with the run of 2 December 2026; dependency D5 is now the BeeSoft Social API's production client key; risks R2, R3, R6, R8 and R12 reworded; new risk R13 (dependence on the BeeSoft Social API and its shared host); providers referred to by C-08 ID; review and CI state (section 4: the back end's CI); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -279,10 +279,12 @@ staging). Nothing is deployed yet: staging still runs the earlier release.
 - **Definition of done.** Code reviewed through a pull request; automated tests pass; security scans show no new
   critical or high finding; documentation updated; deployed to staging; SBOM produced for the release; DSGF evidence
   filed where the item needs it.
-- **Review and CI: not yet in place.** Phase I and the compliance changes of 22 November 2026 were made on the main
-  branch, and the move to the BeeSoft Social API on a separate branch (and on the service's own main branch), all
-  without recorded pull-request review; none of the three repositories (back end, console and the BeeSoft Social API)
-  has continuous integration (CI). In Month 2
+- **Review and CI: not yet fully in place.** Phase I and the compliance changes of 22 November 2026 were made on the
+  main branch, and the move to the BeeSoft Social API on a separate branch (and on the service's own main branch), all
+  without recorded pull-request review. Since 2 December 2026 the back end's repository has continuous
+  integration (CI) that runs its checks, its automated tests and the deployment kit's tests on every push and pull
+  request, but not the security scans; branch protection and required review are settings its administrator has yet to turn on.
+  The console's and the BeeSoft Social API's repositories have no CI yet. In Month 2
   BeeSoft sets up reviewed pull requests with branch protection, and CI that runs the tests and scans (owner: BeeSoft
   Technical Lead; D-08). Until then the pull-request part of the definition of done cannot be met.
 - **Gated work.** Modules affected by the architecture review (new platform connectors, the Deep Trace back end) start

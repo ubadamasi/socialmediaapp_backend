@@ -7,7 +7,7 @@ date: 2026-12-02
 status: Draft for Desk Officer review
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "The BeeSoft Social API in the compliance statement and the EA views; client key (7.9, 8.31) and outbound rule (5.4, 8.23); supplier controls 5.14, 5.19 to 5.23; handle correction (5.34, 8.11); model aliases (4.2, 5.22); new gap G-13 (transit through BeeSoft's shared server); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "The BeeSoft Social API in the compliance statement and the EA views; client key (7.9, 8.31) and outbound rule (5.4, 8.23); supplier controls 5.14, 5.19 to 5.23; handle correction (5.34, 8.11); model aliases (4.2, 5.22); new gap G-13 (transit through BeeSoft's shared server); 8.25 (the back end's CI); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -276,7 +276,7 @@ Each of the 93 controls is listed with a status and a short note on how the plat
 | 8.22 | Segregation of networks | Partly | The database is on the stack's internal network only; the gateway alone joins the front door's network. The VM's network zone: hosting |
 | 8.23 | Web filtering | Hosting | NITDA's outbound allow-list, limited to the destinations in D-07 §5.2; for news, social data and AI a single rule, HTTPS to `social-api.beesoft.com.ng` (ITD decision) |
 | 8.24 | Use of cryptography | Implemented | TLS; PBKDF2-SHA256 password hashes; Fernet for TOTP secrets; salted SHA-256 recovery codes; HMAC-SHA256-signed tokens; SHA-256 hash chain; `age` (X25519) for backups. Keys generated on the server and kept root-only; the backup private key offline. Disk encryption: hosting |
-| 8.25 | Secure development life cycle | Partly | Automated tests (C-05), static analysis, dependency audits, image scans, secrets scan, dynamic testing, SBOM per release, all scripted (C-03). Not yet in place: review by pull request and CI (Phase I and the changes of 22 November 2026 were made on the main branch without recorded review). Planned: every change through a reviewed pull request, with branch protection and CI running the tests and scans. Owner: BeeSoft; date: Month 2 (D-08) |
+| 8.25 | Secure development life cycle | Partly | Automated tests (C-05), static analysis, dependency audits, image scans, secrets scan, dynamic testing, SBOM per release, all scripted (C-03); since 2 December 2026 the back end's CI runs its checks and tests on every push and pull request. Not yet in place: review by pull request (Phase I and the changes of 22 November 2026 were made on the main branch without recorded review), and CI of the scans and of the console. Planned: every change through a reviewed pull request, with branch protection and CI running the tests and scans. Owner: BeeSoft; date: Month 2 (D-08) |
 | 8.26 | Application security requirements | Implemented | Security requirements and threat model (B-03); verification against OWASP ASVS at NITDA's level; non-functional requirements in the SRS (B-06) |
 | 8.27 | Secure system architecture and engineering principles | Implemented | Defence in depth (edge, gateway, application); least privilege for containers; one origin; deny by default; secrets outside images (B-01 §2.5, B-03) |
 | 8.28 | Secure coding | Implemented | Django ORM (parameterised queries); escaped PDF output; CSV formula neutralisation; schema validation of input and of AI output; static-analysis results reviewed (C-03) |

@@ -7,7 +7,7 @@ date: 2026-12-02
 status: Draft for Desk Officer review
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "Capabilities stated as reached through the BeeSoft Social API, with providers referred to by C-08 ID; news attribution \"News: BeeSoft Social API\" (CL-47); AI model settings by alias (SENTINEL_AI_MODEL, SENTINEL_AI_<TASK>_MODEL; CL-46); correction on author handles in AI requests and raw provider records no longer stored (CL-45); neutral news categories (CL-48); bounded time budgets (CL-49); one status entry for the service; dependencies, assumptions and inputs for BeeSoft's accounts and the processor agreement (CL-44); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "Capabilities stated as reached through the BeeSoft Social API, with providers referred to by C-08 ID; news attribution \"News: BeeSoft Social API\" (CL-47); AI model settings by alias (SENTINEL_AI_MODEL, SENTINEL_AI_<TASK>_MODEL; CL-46); correction on author handles in AI requests and raw provider records no longer stored (CL-45); neutral news categories (CL-48); bounded time budgets (CL-49); one status entry for the service; dependencies, assumptions and inputs for BeeSoft's accounts and the processor agreement (CL-44); definition of done: CI state (section 8.2); news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -1400,7 +1400,8 @@ the console and the API agree; the OpenAPI description, the user manual and the 
 the security scans show no new critical or high finding; the evidence is filed; and any change of scope is in the
 change log (C-02). Review by pull request, with branch protection and continuous integration (CI) running the tests
 and scans, is not yet in place: Phase I, the changes of 22 November 2026 and the move to the BeeSoft Social API were
-made without recorded review. It is set up in Month 2 (A-02 section 4; D-08).
+made without recorded review, and since 2 December 2026 only the back end has CI, which runs its checks and tests but
+not the scans. It is set up in Month 2 (A-02 section 4; D-08).
 
 ## 8.3 Release rule
 

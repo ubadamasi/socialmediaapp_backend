@@ -8,7 +8,7 @@ status: Draft for Desk Officer review
 classification: "Restricted: NITDA ITSA&G and Contractor"
 history:
   - {version: "1.0", date: 2026-11-22, change: First issue}
-  - {version: "1.1", date: 2026-12-02, change: "Trust boundaries TB4 (worker to the BeeSoft Social API, client key), TB8 (the service to the providers, BeeSoft) and TB9 (shared front door); new threat T28 (shared intermediary server) and planned item P16; client key in the secrets table; handle correction (T11); AI model by alias (T23); P13 done for new records; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
+  - {version: "1.1", date: 2026-12-02, change: "Trust boundaries TB4 (worker to the BeeSoft Social API, client key), TB8 (the service to the providers, BeeSoft) and TB9 (shared front door); new threat T28 (shared intermediary server) and planned item P16; client key in the secrets table; handle correction (T11); AI model by alias (T23); P13 done for new records; secure development state with the back end's CI (section 6, P12); P10 done; news, social data and AI through the BeeSoft Social API (C-02 CL-42 to CL-50)"}
 ---
 
 # 1. Purpose and scope
@@ -261,9 +261,12 @@ testing guideline (D-02 proposes the class); Appendix C gives the status per ASV
 
 **Current state, stated plainly**: Phase I and the security changes of 22 November 2026 were developed on the main
 branch, and the move to the BeeSoft Social API on the branch `refactor/beesoft-social-api` (back end and console) and
-on the BeeSoft Social API's main branch, without a recorded pull-request review; none of the three repositories runs
-continuous integration yet (the console's and the BeeSoft Social API's have no remote yet); the tests and scans below
-were run by the developers and their results kept as evidence. **From Month 2** (P12), every change:
+on the BeeSoft Social API's main branch, without a recorded pull-request review. Since 2 December 2026 the back end's
+repository runs continuous integration (`.github/workflows/ci.yml`: system checks, migration check, automated tests and
+the deploy kit's tests on every push and pull request; no scans yet), and has a contributor guide, a security policy
+for reporting vulnerabilities privately and a pull-request template; branch protection and required review are not
+yet turned on. The console's and the BeeSoft Social API's repositories have no remote and no CI yet; the tests and
+scans below were run by the developers and their results kept as evidence. **From Month 2** (P12), every change:
 
 1. is reviewed in a pull request before merging (security-relevant changes by a second engineer), with branch
    protection in the NITDA-controlled repository (D-08);
@@ -296,9 +299,9 @@ critical and high findings are fixed and re-tested before clearance.
 | P7 | Cross-border processing by the providers behind the BeeSoft Social API (C-08, P1 to P4) and by the email provider (T11) | NITDA DPO/Legal decision (D-06, B-02) | Before data ingestion |
 | P8 | Fairness of AI sentiment (T24) | BeeSoft with NITDA analysts (B-05) | Ongoing; before UAT |
 | P9 | Independent VAPT and re-test | BeeSoft, licensed tester agreed with ITD (D-02) | Month 5 |
-| P10 | Remove the unused legacy settings module, which holds a development key (never loaded by Django) | BeeSoft | Next release |
+| P10 | Remove the unused legacy settings module, which held a development key (never loaded by Django). **Done**: deleted on 2 December 2026 | BeeSoft | Done |
 | P11 | Inactivity time-out in the console (sign out after a proposed 30 minutes without activity) | BeeSoft | Month 3 |
-| P12 | Pull-request review with branch protection, and CI running the tests and scans on every change | BeeSoft | Month 2 |
+| P12 | Pull-request review with branch protection, and CI running the tests and scans on every change (since 2 December 2026 the back end's CI runs its checks and tests; not yet the scans, the console or the review) | BeeSoft | Month 2 |
 | P13 | Store only the provider fields the platform uses (not the full raw record, which can include follower counts and an Instagram location tag). **Done for new records** (CL-45, implemented and verified locally): new posts and articles store only the service name and the request ID. Records stored earlier keep the full raw record until `manage.py scrub_integration_history` is applied (dry run by default; not applied anywhere; `--apply` only on request, after a backup) | BeeSoft (code); applying the clean-up: on NITDA's request | New records: implemented 2 December 2026, in effect once the integration release is deployed (not yet); earlier records: on request |
 | P14 | Nonce-based Content-Security-Policy, removing `'unsafe-inline'` for scripts and styles (the DAST baseline's three medium findings; Next.js supports per-request nonces) | BeeSoft | Month 4 |
 | P15 | Smaller runtime images for the API and the console, to remove the Debian packages that carry most of the remaining image findings (C-04 section 5): evaluate a minimal ("distroless") runtime and Debian 13. Measured on 22 Nov 2026, the Debian 13 base images had no critical finding but more high ones than Debian 12 (84-85 against 62-65), so Debian 12 was kept | BeeSoft | Month 2 |

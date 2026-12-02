@@ -14,7 +14,7 @@ behind the BeeSoft Social API, which C-08 discloses; other documents name them o
 | Item | Fact |
 |---|---|
 | Engagement reference | NITDA/ITD/DSGF-ENG/NSMTAP/2026 (file names use `NITDA-ITD-DSGF-ENG-NSMTAP-2026_<Ref>_v<version>`) |
-| Project | NITDA Social Media Trends Analytics Platform (AI) Development, **Phase II** (ToR June 2026; six-month agile delivery). The checklist's title says "Phase I": a drafting slip; the project field says Phase II. |
+| Project | NITDA Social Media Trends Analytics Platform (AI) Development, **Phase II** (ToR June 2026; six-month agile delivery). The checklist's title says "Phase I"; its project field says Phase II. |
 | Contractor | **BeeSoft** (Phase II contractor). Project Manager: §12. Contract number and start date: not yet supplied by BeeSoft (left out of the documents until then; §12). |
 | Phase I assets | Today's platform, "Project Sentinel" (backend `project_sentinel`, web console `project-sentinel-web`), delivered in Phase I: X (Twitter) and Instagram integrated; news ingestion; AI signal discovery, sentiment, emotion, narrative; alerts; reports. |
 | Product Owner | Engr. Usman Badamasi (Head, Digital Solutions Management, ITD) |
@@ -82,8 +82,8 @@ which calls the providers directly, until the integration release is deployed af
 - **Deep Trace** (author-network analysis): a **Phase II** capability. The console page is a **preview with static
   sample data** (`lib/mock/data/deep-trace.ts` in the console), not connected to collected data; it carries no on-screen
   "preview" label, its sample data names real public figures with illustrative "threat levels", it has an inactive
-  "Add Target" form, and its avatars load from DiceBear in the viewer's browser. Kept as is in the Phase I console (BeeSoft's
-  decision); a change before further demonstrations is recommended. Its back end (enrichment) is switched off
+  "Add Target" form, and its avatars load from DiceBear in the viewer's browser. Kept as is in the Phase I console
+  (BeeSoft's decision); a change before further demonstrations is recommended. Its back end (enrichment) is switched off
   platform-wide (§8) and refused by the BeeSoft Social API for every client (§6.1).
 - **Known console defects (Phase I, open; C-01 KD list)**: the System page shows fixed sample values (it calls no API;
   not for monitoring); the dashboard's sentiment breakdown (22/35/43) and trend figures are fixed and "Platform
@@ -127,8 +127,11 @@ edge (writable certificate store; keeps only NET_BIND_SERVICE to bind 80/443) is
 per container. Images are built on the server from the bundle, so the VM needs outbound HTTPS to the registries at each
 release. The deploy kit needs root SSH on the server; it runs from macOS or Linux.
 
-API: REST/JSON under `/api/v1/` (OpenAPI 3.1: `docs/openapi.yaml`, **94 paths**, every implemented route, updated
-2 Dec 2026: neutral `NewsCategory` values, the `beesoft_social_api` status entry), JWT bearer tokens; lists page at 20 items, `?page_size=` up to 100 (audit list up to 200). Health: `/health/` (liveness of the API process only; fixed version string) and
+API: REST/JSON under `/api/v1/` (OpenAPI 3.1: `docs/openapi.yaml`, **94 paths** and 107 operations, every implemented
+route, updated 2 Dec 2026: neutral `NewsCategory` values, the `beesoft_social_api` status entry, then checked against
+the URL configuration and serializers the same day (§10, preparation of the repository); the console's copy is not yet
+refreshed), JWT bearer tokens; lists page at 20 items, `?page_size=` up to 100 (audit list up to 200). No API root
+page at `/api/v1/` and no `.json` suffix routes (since 2 Dec 2026). Health: `/health/` (liveness of the API process only; fixed version string) and
 `/api/v1/system/health/` (checks the database; public, counts against the 30/min unauthenticated limit).
 
 **Sentinel's side of the BeeSoft Social API** (since CL-42): `integrations/client.py` (`SocialApiClient`, httpx) sends
@@ -307,7 +310,7 @@ terms: written platform confirmations are checklist B-04.
 | Authentication | Email + password → JWT (1 h access, 1 d refresh, rotation, blacklist); passwords: Django validators, **min. 12 characters**, common/numeric/similarity checks; a password change revokes every refresh token, so every session (the current one included) ends when its access token expires (≤ 1 h); **sign-out revokes the refresh token on the server** (`/api/v1/auth/logout/`, audited; since 22 Nov 2026); no inactivity time-out yet (planned) | `users/`, tests |
 | Two-step sign-in (MFA) | TOTP (RFC 6238, authenticator app, issuer `NITDA-SMTAP`) **required for Administrators** (`MFA_REQUIRED_ROLE_LEVEL` = 40), optional for others; 10 one-time recovery codes (stored as salted SHA-256 hashes); 5 wrong codes lock the step for 15 min; challenge tokens signed, 5 min, die with a password change; replay of a used code refused; admin reset (console or `reset_mfa`) | `mfa/`, 17-check end-to-end run on the production-mode stack (§10) |
 | Rate limits | Sign-in 10/min per client; two-step endpoints 10/min; every other unauthenticated call (incl. token refresh) 30/min | settings |
-| RBAC | 4 roles by level, module × action permissions (table below); JWT carries role, level and permissions for the console; server-side checks on every endpoint; Users and Audit Log admin-only; the last active administrator cannot be revoked; administrators cannot deactivate themselves | `users/permissions.py`, tests |
+| RBAC | 4 roles by level, module × action permissions (table below); JWT carries role, level and permissions for the console; server-side checks on every endpoint; Users and Audit Log admin-only; the last active administrator cannot be revoked; administrators cannot deactivate themselves; role assignments change only through assign, revoke and set-primary (since 2 Dec 2026 PUT, PATCH and DELETE on `/api/v1/user-roles/{id}/` answer 405: before, they bypassed the last-administrator guard; the console never used them) | `users/permissions.py`, tests |
 | Audit trail | Every sign-in step, every write (POST/PUT/PATCH/DELETE), every export/download: actor, email, action, outcome, method, path, status, target, IP (proxy-aware), user agent, details; append-only in the application; **PostgreSQL trigger refuses UPDATE (except setting the actor to NULL when a user is deleted, every other column unchanged), DELETE of rows < 365 days and TRUNCATE** (verified); kept 400 days; admin view and CSV export. **Tamper evidence (hash chain)**: every 10 minutes the new events are sealed (SHA-256 digest of the events, chained to the previous seal: `audit_seals`, itself append-only with a PostgreSQL trigger); `manage.py verify_audit_chain` recomputes every seal and reports any event changed, removed or inserted after sealing (events removed by the retention purge are reported as purged) and prints the latest seal hash to record outside the platform | `audit/`, `audit/seals.py`, tests, trigger test (§10) |
 | Encryption in transit | HTTPS only (TLS by Caddy), HSTS 1 year, secure cookies, HTTP → HTTPS redirect. Sentinel → BeeSoft Social API: HTTPS (production settings refuse a non-`https://` address except localhost or a Docker network alias; staging's fallback `SENTINEL_BEESOFT_SOCIAL_API_INTERNAL` uses plain HTTP over the host's Docker `edge` network) | settings, gateway |
 | Encryption at rest | TOTP secrets: Fernet (AES-128-CBC + HMAC-SHA256) with `FIELD_ENCRYPTION_KEY`; passwords hashed with PBKDF2-SHA256, recovery codes with salted SHA-256; **backups: age (X25519) encryption** to an offline key (`SENTINEL_BACKUP_AGE_RECIPIENT`); database volume: relies on the host's disk encryption (NITDA VM requirement) | `common/crypto.py`, backup test (§10) |
@@ -317,7 +320,7 @@ terms: written platform confirmations are checklist B-04.
 | Object-level access | Sessions, flow runs, schedules and reports filtered by owner below Administrator; report generation checks session ownership | tests |
 | Backups and restore | Nightly dump, integrity-checked, 14 days, age-encrypted (in production from the first backup: the custodian's public key is given at installation); `dc.sh restore-test` restores into a scratch database, prints the live and restored row counts of 7 key tables side by side for the operator to compare, fails if a table is missing, and logs the run (verified, 1 s on test data) | §10 |
 | Supply chain | Pinned direct dependencies (`requirements.txt`) and a frozen lock (`constraints.txt`); CycloneDX SBOM per image per release (Syft 1.57.2, offline); dependency and image scans | `compliance/evidence/` |
-| Secure SDLC | Automated tests (see §10), SAST (Bandit, Semgrep), dependency scans (pip-audit, npm audit), image scans (Grype), secrets scan (Gitleaks) of the shipped bundle, DAST (OWASP ZAP baseline + authenticated API scan), all scripted; since 2 Dec 2026 the script also scans the BeeSoft Social API's repository and image (counts in the pack, raw results in its repository; §10). **Not yet in place**: Phase I and the 22 Nov 2026 compliance changes were developed on the main branch, and the move to the BeeSoft Social API on the branch `refactor/beesoft-social-api` (back end and console) and on the BeeSoft Social API's main branch, without recorded pull-request review (a code review of the move on 2 Dec 2026 found 11 defects, all fixed: §10); none of the three repositories has CI (the console's and the BeeSoft Social API's repositories have no remote yet); from Phase II every change goes through a reviewed pull request with branch protection and CI running the tests and scans (planned, Month 2; D-08) | `compliance/tools/security-scan.sh` |
+| Secure SDLC | Automated tests (see §10), SAST (Bandit, Semgrep), dependency scans (pip-audit, npm audit), image scans (Grype), secrets scan (Gitleaks) of the shipped bundle, DAST (OWASP ZAP baseline + authenticated API scan), all scripted; since 2 Dec 2026 the script also scans the BeeSoft Social API's repository and image (counts in the pack, raw results in its repository; §10). **CI, back end only (since 2 Dec 2026)**: `.github/workflows/ci.yml` (GitHub Actions) runs on every push and pull request the system checks, the migration check and the automated tests, and the deploy kit's ShellCheck and tests; it runs no security scan (the scans stay scripted per release); checked by a local emulation, not yet run on GitHub (§10). Contributor guide `CONTRIBUTING.md`, security policy `SECURITY.md` and a pull-request template (since 2 Dec 2026). **Not yet in place**: Phase I and the 22 Nov 2026 compliance changes were developed on the main branch, and the move to the BeeSoft Social API on the branch `refactor/beesoft-social-api` (back end and console) and on the BeeSoft Social API's main branch, without recorded pull-request review (a code review of the move on 2 Dec 2026 found 11 defects, all fixed: §10); branch protection and required review on the back end's `main` are settings its repository administrator has yet to turn on; the console's and the BeeSoft Social API's repositories have no remote and no CI yet; from Phase II every change goes through a reviewed pull request with branch protection and CI running the tests and scans (planned, Month 2; D-08) | `compliance/tools/security-scan.sh`, `.github/workflows/ci.yml` |
 
 Role matrix (from the database; module: actions):
 
@@ -473,7 +476,8 @@ re-evaluation before any model, alias or prompt change.
   proposed target met (the first run failed 30% of requests; see the fix list above). 100-user peak: D-03.
 - **Security scans** (`compliance/evidence/security/2026-11-22/`): Bandit 36 findings, all low (test passwords,
   messages, non-security random numbers, reviewed try/except blocks; one development key in the unused legacy
-  `project_sentinel/settings.py`, which Django never loads: recommended for deletion); Semgrep backend 0 findings (191
+  `project_sentinel/settings.py`, which Django never loaded: deleted on 2 December 2026, after the scans of that day,
+  so A-05 F-12 and B-03 P10 are done; §10, preparation of the repository); Semgrep backend 0 findings (191
   rules, 216 files); Semgrep console 0 findings (563 rules, 170 files); pip-audit final: 0 known vulnerabilities in 52
   packages; npm audit: 0; Gitleaks over the shipped bundle: 0. Images (Grype over the SBOMs; C-04): first pass 85
   critical and 609 high matches, 424 of them with a fix; after CL-34 and CL-36, 5 critical (Debian 12 "won't fix",
@@ -570,6 +574,37 @@ the working trees (not committed; nothing deployed; no server contacted):
 - **Service rebuilt and run with its kit** (`deploy/local.sh up`, then `smoke --live`): 10 of 10 checks passed (news
   200, 1 item; social 200, 23 items; AI 200, alias `bsa-ai-1`, build `526886573e99`; scraping 403
   `capability_disabled`); Sentinel's check reported `healthy` ("ai ok; news ok; scraping disabled; social ok").
+
+### Preparation of the repository for NITDA's developers and reviewers (2 December 2026)
+
+The back end's repository, in the working tree (not committed; nothing deployed):
+
+- **CI**: `.github/workflows/ci.yml` (GitHub Actions), on every push and pull request, with a read-only token, no
+  secrets and actions pinned by commit: Python 3.13, install with `-c constraints.txt`, `manage.py check`,
+  `makemigrations --check --dry-run`, `manage.py test`; for the deploy kit, ShellCheck (`-S warning`, its 10 scripts),
+  the key-transport tests and the front-door rehearsal. No security scan (scripted per release, §7). Checked by a local
+  emulation (Linux container: check clean, no migration missing, 331 tests OK (skipped=1); ShellCheck clean; kit tests
+  80 and 133 passed, 0 failed; actionlint 0 errors); not yet run on GitHub. Branch protection and required review on
+  `main`: not yet turned on (the repository administrator's settings).
+- **Contributor files**: `CONTRIBUTING.md` (pull requests into `main`, the checks, coding rules, the BeeSoft Social
+  API rules, what never goes into the repository, the compliance pack's rules), `SECURITY.md` (vulnerabilities
+  reported privately to BeeSoft's Project Manager; incidents notified to NITDA within 24 hours, C-08 §7), a
+  pull-request template, the README and `.env.example` rewritten for a new developer (Python 3.13, `-c
+  constraints.txt`, the administrator created with `ensure_admin`), and a secrets-scan configuration (`.gitleaks.toml`).
+- **Code**: PUT, PATCH and DELETE on `/api/v1/user-roles/{id}/` answer 405 (§7); the users app's router no longer
+  serves an API root or `.json` suffix routes (§4); log output silenced during `manage.py test`. Deleted, all unused:
+  the legacy `project_sentinel/settings.py` (A-05 F-12, B-03 P10), `project_sentinel/settings/testing.py` (the
+  settings modules are now `base`, `development`, used by the tests too, and `production`), `core/constants.py` and
+  14 empty files left by Django's app template (`admin.py`, `views.py`, `models.py`, `tests.py`).
+- **`docs/openapi.yaml`** checked against the URL configuration and serializers: 94 paths, 107 operations (PUT added
+  on `/flows/schedules/{id}/` and `/alerts/watchlists/{id}/`); `/roles/` and `/user-roles/` documented as pages; 409
+  `enrichment_disabled` on `/signals/{id}/enrich/`; `mfa_enabled` (user) and `config` (session) added; `schedule`
+  removed from flow runs; `max_posts_per_keyword` described as accepted without effect; two YAML errors fixed
+  (openapi-spec-validator: 0 errors). The console's copy is not yet refreshed.
+- **Tests after these changes**: 331 tests, OK; where the BeeSoft Social API's repository is not checked out
+  alongside (CI, NITDA's build host, a NITDA developer's machine), the one test comparing the copied contract examples
+  with the service's own files is skipped: 331 tests, OK (skipped=1). `manage.py check` clean; no migration missing;
+  key transport 80 passed.
 
 ## 11. Operations
 
