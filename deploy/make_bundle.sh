@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# On the Mac: pack the backend and the web console into dist/sentinel-<version>.tar.gz for the server.
+# On the operator's workstation (macOS or Linux): pack the backend and the web console into
+# dist/sentinel-<version>.tar.gz for the server.
 #   bash deploy/make_bundle.sh            prints the bundle's path on its last line
 # Each repository is packed as git sees its working tree: committed files plus uncommitted changes and new files that
 # .gitignore does not exclude (so never .env, db.sqlite3, node_modules or .next). BUNDLE records both commits and whether
@@ -14,8 +15,8 @@ source "$KIT/deploy.env"
 WEB="$(cd "$BACKEND" && cd "${SENTINEL_WEB_REPO:?set SENTINEL_WEB_REPO in deploy/deploy.env}" && git rev-parse --show-toplevel)"
 
 # Never packed, whatever git says: tooling folders, documents and the compliance pack (documents and evidence; it
-# stays in the repository), none of which the images use.
-EXCLUDE='^(\.claude|\.qodo|\.vercel|\.idea|\.vscode|docs|dist|compliance)/|(^|/)\.DS_Store$'
+# stays in the repository), and the coding assistant's instruction files (CLAUDE.md), none of which the images use.
+EXCLUDE='^(\.claude|\.qodo|\.vercel|\.idea|\.vscode|docs|dist|compliance)/|(^|/)\.DS_Store$|^CLAUDE(\.local)?\.md$'
 
 files_of() {   # NUL-separated paths of the working tree as git sees it (deleted files left out)
   local repo="$1"

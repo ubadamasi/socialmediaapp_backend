@@ -177,8 +177,9 @@ ensure_generated_secrets() {
 # The keys deploy.sh sends (--keys, and the first install): its upload begins with "# sentinel-keys: NAME ...", the
 # names it is authoritative for (deploy.sh KEY_NAMES). Only those names are taken from it (any other line is ignored,
 # and named); each of them the upload lacks is removed from sentinel.env, so a key deleted from the keys file on the
-# Mac is deleted here too. A file without that line (one made by hand) is merged as it is. Either way, an upload that
-# names or sets a setting this server generates or setup.sh owns is refused whole: those can never be claimed so.
+# workstation is deleted here too. A file without that line (one made by hand) is merged as it is. Either way, an
+# upload that names or sets a setting this server generates or setup.sh owns is refused whole: those can never be
+# claimed so.
 SERVER_OWNED_KEYS="DJANGO_SECRET_KEY POSTGRES_PASSWORD FIELD_ENCRYPTION_KEY SENTINEL_HOSTNAME SENTINEL_ADMIN_EMAIL
   SENTINEL_FRONT_DOOR SENTINEL_TLS SENTINEL_VERSION SENTINEL_BACKUP_PATH SENTINEL_BACKUP_AGE_RECIPIENT SENTINEL_EDGE_NETWORK"
 merge_keys() {   # merge_keys <keys file>

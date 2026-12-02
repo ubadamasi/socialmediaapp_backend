@@ -1,6 +1,7 @@
 # Build context of the API image (deploy/api/Dockerfile): the application code only. Never secrets or local data.
 .git
 .gitignore
+.gitleaks.toml
 .claude
 .env
 .env.*
@@ -14,11 +15,15 @@ staticfiles/
 logs/
 docs/
 dist/
+compliance/
 *.md
+**/*.md
 .DS_Store
+**/.DS_Store
 .coverage
 htmlcov/
 .pytest_cache/
+.ruff_cache/
 
 # Of the deployment kit, only the API's own files go in.
 deploy/*

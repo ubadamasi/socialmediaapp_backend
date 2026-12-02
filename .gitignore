@@ -55,7 +55,6 @@ pytest_cache/
 *.log
 local_settings.py
 db.sqlite3
-test_db.sqlite3
 *.sqlite3
 
 # Flask stuff
@@ -88,7 +87,8 @@ celerybeat.pid
 # SageMath parsed files
 *.sage.py
 
-# Environments (provider keys: .env for staging, .env.production for NITDA production; never committed)
+# Environments: local settings (.env) and the deploy keys files (.env.staging, .env.production), which hold the
+# BeeSoft Social API client key and the email keys; never committed
 .env
 .env.*
 !.env.example
@@ -117,18 +117,30 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
-# IDE
+# IDE and editor tooling
 .idea/
 .vscode/
+.cursor/
+.qodo/
+.vercel/
+.history/
+*.iml
+*.sublime-project
+*.sublime-workspace
 *.swp
 *.swo
 *~
 
-# macOS
+# macOS and Windows
 .DS_Store
 .AppleDouble
 .LSOverride
 ._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+desktop.ini
+$RECYCLE.BIN/
 
 # Thumbnails
 Thumbs.db
@@ -143,7 +155,6 @@ ehthumbs.db
 # Reports and exports
 *.csv
 *.xlsx
-!fixtures/*.csv
 
 # Logs
 logs/
@@ -151,6 +162,28 @@ logs/
 
 # Local development
 .claude/
+CLAUDE.local.md
+.ruff_cache/
+coverage.json
+lcov.info
+node_modules/
+
+# Keys, certificates and credentials (SSH and TLS keys, backup keys, copies of a server's settings or administrator
+# credentials) and database dumps: never committed
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_ed25519*
+*.age
+admin-credentials.txt
+sentinel.env
+keys.upload
+*.dump
+*.sql
+*.sql.gz
 
 # Docker
 *.pid

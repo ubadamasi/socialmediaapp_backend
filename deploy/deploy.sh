@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# On the Mac: deploy Project Sentinel (backend + web console) to an environment, in one command.
+# On the operator's workstation (macOS or Linux): deploy Project Sentinel (backend + web console) to an
+# environment, in one command.
 #   bash deploy/deploy.sh [staging|production]          install the first time, update every time after
 #   bash deploy/deploy.sh [staging|production] --keys   also send the BeeSoft Social API client key and the email keys
 #                                                       (always sent the first time); use it after changing one. The
@@ -33,7 +34,7 @@ SSH=(ssh -i "$SENTINEL_SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o Server
 SCP=(scp -q -i "$SENTINEL_SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes)
 KEYS_FILE="$BACKEND/${SENTINEL_KEYS_FILE:-.env}"
 
-# The keys the server takes from the keys file; nothing else from that file leaves the Mac. The list is authoritative:
+# The keys the server takes from the keys file; nothing else from that file is sent. The list is authoritative:
 # a name on it that the keys file lacks is removed from the server's sentinel.env (lib.sh merge_keys), so a pin or key
 # deleted here is deleted there. The service's address is not on it: compose.yaml has the default, and the rare
 # exception (deploy/README.md) is set in the server's sentinel.env.

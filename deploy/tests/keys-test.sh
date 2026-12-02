@@ -45,7 +45,7 @@ UNRELATED_SETTING='kept'
 EOF
   chmod 600 "$ENV_FILE"
 }
-# An upload exactly as deploy.sh builds it from a keys file on the Mac
+# An upload exactly as deploy.sh builds it from a keys file on the workstation
 upload_from() {   # upload_from <keys file> > upload
   local pattern
   pattern="^($(echo "$KEY_NAMES" | tr ' ' '|'))="
@@ -70,7 +70,7 @@ check "deploy.sh writes the line merge_keys reads" grep -qF 'echo "# sentinel-ke
 section "2. merge_keys: the upload is authoritative for KEY_NAMES"
 fresh_env
 cat > "$T/keys-file" <<'EOF'
-# the keys file on the Mac (values made up)
+# the keys file on the workstation (values made up)
 BEESOFT_SOCIAL_API_KEY='bsa_new'   # issued by clients.sh
 EMAIL_BACKEND="anymail.backends.resend.EmailBackend"
 DEFAULT_FROM_EMAIL='Sentinel Alerts <alerts@example.test>'
@@ -170,7 +170,7 @@ check "a warning, not a stop" test "$RC" = 0
 section "5. deploy.sh check_keys_file: the keys file before --keys sends it"
 eval "$(sed -n '/^check_keys_file() {/,/^}/p' "$KIT_DIR/deploy.sh")"
 check "check_keys_file read from deploy.sh" sh -c "$(declare -f check_keys_file) >/dev/null"
-keysfile() {   # keysfile <mode> [line...]: a keys file on the Mac
+keysfile() {   # keysfile <mode> [line...]: a keys file on the workstation
   rm -f "$T/keys.mac"; printf '%s\n' "${@:2}" > "$T/keys.mac"; chmod "$1" "$T/keys.mac"
 }
 keysfile 600 "BEESOFT_SOCIAL_API_KEY='bsa_made_up'" "EMAIL_BACKEND=x"

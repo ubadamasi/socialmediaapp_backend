@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Load a new version of Project Sentinel onto the server. Run as root (deploy/deploy.sh does this from the Mac):
+# Load a new version of Project Sentinel onto the server. Run as root (deploy/deploy.sh does this from the workstation):
 #   bash /opt/sentinel/backend/deploy/update.sh /opt/sentinel/bundles/sentinel-<version>.tar.gz [--keys <file>]
 #   bash /opt/sentinel/backend/deploy/update.sh [--keys <file>]      rebuild and restart the code already here
 # The new images are built while the running version keeps serving; then migrate runs and the stack restarts on the
@@ -31,8 +31,8 @@ main() {
     # kit removed once the cut-over answered (drop_env_keys): say so when neither sentinel.env nor this upload has one.
     if ! grep -q 'drop_env_keys' "$KIT/lib.sh" && [ -z "$(retired_keys_in "$ENV_FILE" ${keys:+"$keys"} || true)" ]; then
       echo "WARNING: $(bundle_version) predates the BeeSoft Social API and needs the provider keys, which neither \
-$ENV_FILE nor this update holds: its flows fail until they are sent. On the Mac, from that release's checkout, whose \
-keys file must still hold them: bash deploy/deploy.sh <environment> --keys (deploy/README.md, Rolling back)" >&2
+$ENV_FILE nor this update holds: its flows fail until they are sent. On the workstation, from that release's checkout, \
+whose keys file must still hold them: bash deploy/deploy.sh <environment> --keys (deploy/README.md, Rolling back)" >&2
     fi
     # The kit itself may have changed: run the rest from the new copy.
     exec bash "$KIT/update.sh" --after-unpack "$keys"

@@ -1,4 +1,4 @@
-The front-door hook for the EFMS repository (deploy/demo-host). On 95.217.152.157 the only Caddy on ports 80/443 is
+The front-door hook for the EFMS repository (deploy/demo-host). On the staging server the only Caddy on ports 80/443 is
 EFMS's; Project Sentinel (sentinel.beesoft.com.ng) is served through it. Sentinel's deploy kit adds the change below to
 the files under /opt/efms on the server, but an EFMS update replaces /opt/efms with its bundle and so removes it until
 Sentinel's next deploy (or `bash /opt/sentinel/backend/deploy/dc.sh edge`). Applied in the EFMS repository, it is

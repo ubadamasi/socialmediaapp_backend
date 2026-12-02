@@ -1,6 +1,9 @@
 # Deploying Project Sentinel
 
-One command from the Mac deploys the backend and the web console to an environment:
+One command from the operator's workstation (macOS or Linux) deploys the backend and the web console to an
+environment. It needs SSH access to the target server, the web console's repository (a separate repository) at
+`SENTINEL_WEB_REPO` in [`deploy.env`](deploy.env), and the environment's keys file (never committed). Staging is
+BeeSoft's test environment, operated by BeeSoft; production's values come from NITDA ITD.
 
 ```bash
 bash deploy/deploy.sh                       # staging: first install, and every update after
@@ -10,13 +13,13 @@ bash deploy/deploy.sh production            # NITDA production (once deploy/envi
 
 | Environment | Where | Front door | Settings |
 |---|---|---|---|
-| **staging** | **https://sentinel.beesoft.com.ng**, BeeSoft's Hetzner server `95.217.152.157` (Ubuntu, Docker), shared with the EFMS UAT stack. Test and demonstration only. | EFMS's Caddy (`efms`) | [`environments/staging.env`](environments/staging.env); keys from `.env.staging` (never committed): the `sentinel-staging` client key of the BeeSoft Social API and the email keys |
+| **staging** | **https://sentinel.beesoft.com.ng**, BeeSoft's server at Hetzner, Helsinki (Ubuntu, Docker), shared with the EFMS UAT stack. Test and demonstration only. | EFMS's Caddy (`efms`) | [`environments/staging.env`](environments/staging.env); keys from `.env.staging` (never committed): the `sentinel-staging` client key of the BeeSoft Social API and the email keys |
 | **production** | A Linux VM with Docker on NITDA's infrastructure, in Nigeria; host, address and access from NITDA ITD. | Sentinel's own (`standalone`) | [`environments/production.env`](environments/production.env) (placeholders until ITD provides the values: `deploy.sh` refuses to run while any `<...>` is left); keys from `.env.production` (never committed): the `sentinel-production` client key of the BeeSoft Social API and NITDA's own email keys |
 
-Neither file holds a secret. [`deploy.env`](deploy.env) says where the web console's repository is on the Mac, and
-which other BeeSoft services' sites the staging front door may serve (`SENTINEL_EDGE_EXTRA_SITES`, below).
-Each release's SBOMs (one CycloneDX file per image) are copied back to `compliance/evidence/releases/<version>/sbom/`
-after a deploy (checklist C-04, D-09).
+Neither file holds a secret. [`deploy.env`](deploy.env) says where the web console's repository is on the workstation,
+and which other BeeSoft services' sites the staging front door may serve (`SENTINEL_EDGE_EXTRA_SITES`, below). Each
+release's SBOMs (one CycloneDX file per image) are copied back to `compliance/evidence/releases/<version>/sbom/` after a
+deploy (checklist C-04, D-09).
 
 ## What runs
 
@@ -53,7 +56,8 @@ gateway is reachable, and only from the front door. Request bodies are capped (1
 
 Django's own admin (`/admin`) and the browsable API's login (`/api-auth`) are **not served publicly**: their password
 forms have no rate limit, unlike the API's sign-in. Administration happens in the console; for anything else use
-`bash dc.sh manage <command>` (`shell`, `changepassword`, `createsuperuser`, ...).
+`bash dc.sh manage <command>` (`shell`, `changepassword`, `reset_mfa`, ...). Make other administrators in the console:
+`createsuperuser` alone gives an account no role, which the API treats as a Viewer.
 
 | Service   | Image (built on the server)              | Source |
 |-----------|------------------------------------------|--------|
@@ -71,11 +75,12 @@ redelivered forever and missed schedules are skipped rather than replayed.
 
 ## How a deploy works
 
-1. **`make_bundle.sh`** (Mac) packs both repositories into `dist/sentinel-<backend>-<web>[-dirty].tar.gz`: each working
-   tree as git sees it (committed files, plus uncommitted changes and new files `.gitignore` allows; never `.env` or
-   `.env.*` such as `.env.staging` (it refuses to bundle one), databases, `node_modules` or `.next`). `BUNDLE` inside
-   records both commits. `-dirty` means uncommitted changes went in; commit first for a version you can reproduce.
-2. **`deploy.sh [staging|production]`** (Mac) reads `environments/<name>.env` and uploads the bundle to
+1. **`make_bundle.sh`** (workstation) packs both repositories into `dist/sentinel-<backend>-<web>[-dirty].tar.gz`: each
+   working tree as git sees it (committed files, plus uncommitted changes and new files `.gitignore` allows; never
+   `.env` or `.env.*` such as `.env.staging` (it refuses to bundle one), databases, `node_modules` or `.next`). `BUNDLE`
+   inside records both commits. `-dirty` means uncommitted changes went in; commit first for a version you can
+   reproduce.
+2. **`deploy.sh [staging|production]`** (workstation) reads `environments/<name>.env` and uploads the bundle to
    `/opt/sentinel/bundles/`. The first time, and with `--keys`, it also sends the keys from the environment's keys
    file (`.env.staging` or `.env.production`; only `KEY_NAMES`: `BEESOFT_SOCIAL_API_KEY SENTINEL_AI_MODEL
    SENTINEL_AI_DISCOVERY_MODEL SENTINEL_AI_SENTIMENT_MODEL SENTINEL_AI_NARRATIVE_MODEL EMAIL_BACKEND RESEND_API_KEY
@@ -138,18 +143,18 @@ bash dc.sh manage erase_author --platform twitter --handle someone --dry-run   #
 bash update.sh                             # rebuild and restart the code in place (after editing sentinel.env)
 ```
 
-**Settings.** `state/sentinel.env` holds everything ([`sentinel.env.example`](sentinel.env.example) explains each value).
-Edit it on the server, then `bash update.sh`. The keys (`KEY_NAMES` above) are the exception: change them in the
-environment's keys file on the Mac and run `bash deploy/deploy.sh <environment> --keys`, since that file overrides
-them. A new client key comes from BeeSoft (its kit's `clients.sh issue sentinel-staging --into <keys file>` writes it
-into the keys file without showing it); the old one is revoked on the BeeSoft Social API's side.
+**Settings.** `state/sentinel.env` holds everything ([`sentinel.env.example`](sentinel.env.example) explains each
+value). Edit it on the server, then `bash update.sh`. The keys (`KEY_NAMES` above) are the exception: change them in the
+environment's keys file on the workstation and run `bash deploy/deploy.sh <environment> --keys`, since that file
+overrides them. A new client key comes from BeeSoft (its kit's `clients.sh issue sentinel-staging --into <keys file>`
+writes it into the keys file without showing it); the old one is revoked on the BeeSoft Social API's side.
 
 **Retired settings.** `update.sh` removes from `sentinel.env`, once the new version answers, the settings no release
 reads any more (those of the direct provider integrations that the BeeSoft Social API replaced; C-02). The kit lists
 them by the SHA-256 of their names (`RETIRED_KEY_DIGESTS` in [`lib.sh`](lib.sh)), so that it names no provider itself;
 that is an identification, not a secret (marked `gitleaks:allow` for the secret scan). It is idempotent, and its output
-names what it removed; `bash dc.sh retired-keys --check` names any left (none after a successful update). Both this
-and the authoritative keys are tested by `bash deploy/tests/keys-test.sh` (on the Mac; no server, made-up values).
+names what it removed; `bash dc.sh retired-keys --check` names any left (none after a successful update). Both this and
+the authoritative keys are tested by `bash deploy/tests/keys-test.sh` (on the workstation; no server, made-up values).
 
 **Administrator.** `SENTINEL_ADMIN_EMAIL` (staging: `admin@beesoft.com.ng`), created on the first install with a
 generated password, shown once on the terminal that ran `deploy.sh` (never written to a log) and kept in
@@ -202,13 +207,13 @@ bash dc.sh up -d && bash dc.sh ps          # drop sentinel_before_restore once a
 **Rolling back** to the previous version: `bash deploy/deploy.sh` from an older checkout, or on the server
 `bash /opt/sentinel/backend/deploy/update.sh /opt/sentinel/bundles/<older bundle>`. Migrations are not reversed.
 
-**Rolling back across the move to the BeeSoft Social API** (to a release before it, such as the kit-only release
-below) needs that release's provider keys, and the server no longer has them: every update since the cut-over removed
-them from `sentinel.env` (retired settings, above). Roll back with `bash deploy/deploy.sh staging --keys` **from that
-release's checkout**, whose `environments/staging.env` takes the keys from `.env`: in a worktree, put a copy of the
-Mac's `.env` there first (`install -m 600 <backend repository>/.env .env`). The plain `update.sh <older bundle>` would
-start it without them (it warns: "predates the BeeSoft Social API and needs the provider keys"), and its flows would
-fail. This works only while the provider keys are still in the Mac's `.env`: they are deleted from it only after
+**Rolling back across the move to the BeeSoft Social API** (to a release before it, such as the kit-only release below)
+needs that release's provider keys, and the server no longer has them: every update since the cut-over removed them from
+`sentinel.env` (retired settings, above). Roll back with `bash deploy/deploy.sh staging --keys` **from that release's
+checkout**, whose `environments/staging.env` takes the keys from `.env`: in a worktree, put a copy of the workstation's
+`.env` there first (`install -m 600 <backend repository>/.env .env`). The plain `update.sh <older bundle>` would start
+it without them (it warns: "predates the BeeSoft Social API and needs the provider keys"), and its flows would fail.
+This works only while the provider keys are still in the workstation's `.env`: they are deleted from it only after
 staging has run on the BeeSoft Social API (step 5 below).
 
 ## The front door
@@ -279,8 +284,8 @@ reload).
 `bash /opt/sentinel/backend/deploy/dc.sh edge` (or the next Sentinel deploy) puts it back. [`edge/efms-hook.patch`](edge/efms-hook.patch)
 is the same change for the EFMS repository; once EFMS carries it, the hook is permanent.
 
-**Rehearsal.** `bash deploy/tests/edge-rehearsal.sh [site file ...]` runs this whole path on the Mac against a stand-in
-front door (a throwaway `caddy:2.11.9-alpine` container on an internal Docker network, a temporary folder for
+**Rehearsal.** `bash deploy/tests/edge-rehearsal.sh [site file ...]` runs this whole path on the workstation against a
+stand-in front door (a throwaway `caddy:2.11.9-alpine` container on an internal Docker network, a temporary folder for
 `/opt/edge` and `/opt/efms`, a dummy EFMS Caddyfile): vetting, refusals, the fallback, the stamp, the rollback and a
 file handed over again mid-run. No real host is involved. Each site file given is also vetted against the real
 allowlist. Run it after any change to `ensure_edge`.
@@ -311,7 +316,7 @@ done (G1). The service's side is in its own repository's `deploy/README.md`.
    B="$R/python_project/project_sentinel/project_sentinel" W="$R/react_project/project-sentinel-web"
    git worktree add "$B" release/kit-only
    git -C ../../../react_project/project-sentinel-web worktree add --detach "$W" cbbc1017   # SENTINEL_WEB_REPO
-   cd "$B" && bash deploy/tests/edge-rehearsal.sh | tail -n 1   # Docker on the Mac; 133 passed, 0 failed
+   cd "$B" && bash deploy/tests/edge-rehearsal.sh | tail -n 1   # Docker on the workstation; 133 passed, 0 failed
    bash deploy/make_bundle.sh | tail -n 1              # sentinel-<backend>-cbbc1017.tar.gz: stop if it ends in -dirty
    bash deploy/deploy.sh staging                       # no --keys: the server keeps the provider keys it reads
    ```
@@ -335,7 +340,7 @@ done (G1). The service's side is in its own repository's `deploy/README.md`.
    `bash dc.sh retired-keys --check` reports 0; the console's system status shows the service healthy; EFMS's own
    site answers. Then one directed and one autonomous flow: results stored, `raw_result.ai.model` an alias
    (`bsa-ai-…`), "News: BeeSoft Social API" in the console, and none of the flow's search terms in the service's log.
-   Only then delete the provider keys from the Mac's `.env`: the rollback across the move needs them until here.
+   Only then delete the provider keys from the workstation's `.env`: the rollback across the move needs them until here.
 
 ## Troubleshooting
 
@@ -349,8 +354,9 @@ done (G1). The service's side is in its own repository's `deploy/README.md`.
   --email <address>`; they enrol again at their next sign-in.
 - **Flows complete with no data, or the system status shows the BeeSoft Social API degraded or unconfigured**: the
   client key is missing or refused (`grep -c "^BEESOFT_SOCIAL_API_KEY='bsa_" state/sentinel.env` is 0 without one;
-  on the Mac, `bash deploy/deploy.sh <environment> --keys`), the service is unreachable, or a daily limit is used up.
-  The worker's log (`bash dc.sh logs worker`) has the service's error code and request id, which BeeSoft can trace.
+  on the workstation, `bash deploy/deploy.sh <environment> --keys`), the service is unreachable, or a daily limit is
+  used up. The worker's log (`bash dc.sh logs worker`) has the service's error code and request id, which BeeSoft can
+  trace.
   Reachability from the API container:
   `bash dc.sh exec api python -c "import urllib.request as u; print(u.urlopen('https://social-api.beesoft.com.ng/healthz', timeout=10).status)"`.
 - **Staging cannot reach `https://social-api.beesoft.com.ng` from its own containers** (the hairpin through the
@@ -365,6 +371,6 @@ done (G1). The service's side is in its own repository's `deploy/README.md`.
 - **AI steps fail with "The requested model alias is not known"** (or another model error): the alias pinned with
   `SENTINEL_AI_MODEL` or `SENTINEL_AI_{DISCOVERY,SENTIMENT,NARRATIVE}_MODEL` is not offered (any more). Remove the pin
   from the keys file to use the service's default for this deployment, or pin a current alias after evaluating it
-  (`manage.py evaluate_ai --model <alias>`), then, on the Mac, `bash deploy/deploy.sh <environment> --keys`.
+  (`manage.py evaluate_ai --model <alias>`), then, on the workstation, `bash deploy/deploy.sh <environment> --keys`.
 - **A flow stays "running"**: a worker restart or the 3600 s timeout ended it mid-step. Terminate it from its session
   page in the console, or `bash dc.sh manage shell -c "from flows.models import FlowExecution as F; F.objects.get(id='<id>').fail('stopped by restart')"`.

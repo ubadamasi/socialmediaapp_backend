@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Set up Project Sentinel on the server, the first time. Run as root (deploy/deploy.sh does all of this from the Mac):
+# Set up Project Sentinel on the server, the first time. Run as root (deploy/deploy.sh does all of this from the
+# operator's workstation):
 #   bash /opt/sentinel/backend/deploy/setup.sh <hostname> --admin-email <email> [--keys <file>]
 #        [--front-door efms|standalone] [--tls auto|files|internal|off] [--backup-recipient age1...]
 # --keys        a KEY=value file (the BeeSoft Social API client key and the email keys, from deploy.sh); merged into

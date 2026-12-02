@@ -1,0 +1,68 @@
+# Checks for every push and pull request. Needs no secrets: the tests never reach the BeeSoft Social API
+# (`manage.py test` empties its URL and key) and the deployment kit's tests use made-up values only.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Back end (check, migrations, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -c constraints.txt
+
+      # No .env: the development settings' defaults (SQLite, built-in development SECRET_KEY) are enough.
+      - name: Django system checks
+        run: python manage.py check
+
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Tests
+        run: python manage.py test
+
+  deploy-kit:
+    name: Deployment kit (ShellCheck, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ShellCheck
+        run: |
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
+            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            -S warning deploy/*.sh deploy/tests/*.sh deploy/api/entrypoint.sh deploy/backup/sentinel-backup
+
+      # How the kit carries keys and settings, against a temporary settings file (with Docker Compose's own checks).
+      - name: Key transport tests
+        run: bash deploy/tests/keys-test.sh
+
+      # The staging front door's site-file handling, against a throwaway Caddy container on an internal network.
+      - name: Front-door rehearsal
+        run: bash deploy/tests/edge-rehearsal.sh

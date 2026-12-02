@@ -1,0 +1,11 @@
+# Gitleaks settings for this repository: the default rules, minus known false positives in third-party scanner output
+# kept as compliance evidence. Run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 dir /repo --redact
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Third-party scanner output kept as evidence: an advisory's proof-of-concept text (pip-audit) and the public CPython release-signing key fingerprint (GPG_KEY) in the Python base images' metadata"
+paths = [
+  '''compliance/evidence/security/2026-11-22/pre-patch/pip-audit\.json$''',
+  '''compliance/evidence/security/2026-11-22/after-base-image-refresh/base-image-comparison/python_3\.13-slim-(bookworm|trixie)\.json$''',
+]

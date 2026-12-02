@@ -398,15 +398,16 @@ paths:
         Retrieve all available roles in the system.
         Requires Administrator role.
       operationId: listRoles
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
       responses:
         '200':
-          description: List of roles
+          description: A page of roles
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/RoleList'
+                $ref: '#/components/schemas/PaginatedRoleList'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -485,15 +486,15 @@ paths:
           description: Filter by user ID
           schema:
             type: integer
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
       responses:
         '200':
-          description: List of user role assignments
+          description: A page of user role assignments
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/UserRole'
+                $ref: '#/components/schemas/PaginatedUserRoleList'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -863,6 +864,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FlowSchedule'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - Flow Schedules
+      summary: Replace Flow Schedule
+      description: |
+        Full update: the same body and rules as creating a schedule (every required field). Cadence changes
+        recompute `next_run_at` and re-sync the scheduler entry, as with PATCH.
+
+        **Permissions:** Operator+
+      operationId: replaceFlowSchedule
+      parameters:
+        - $ref: '#/components/parameters/FlowScheduleIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowScheduleCreateRequest'
+      responses:
+        '200':
+          description: Schedule updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowSchedule'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
     patch:
@@ -1622,6 +1652,20 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: |
+            Author enrichment is switched off on this platform (`ENRICHMENT_ENABLED`, off by default) until the data
+            protection impact assessment approves it. Body: `{"error": "...", "code": "enrichment_disabled"}`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                    enum: [enrichment_disabled]
 
   /api/v1/signals/{id}/archive/:
     post:
@@ -1928,6 +1972,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/KeywordWatchlist'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - Watchlists
+      summary: Replace Watchlist
+      description: Full update, with the same body and validation as creating a watchlist. **Permissions:** Operator+
+      operationId: replaceWatchlist
+      parameters:
+        - $ref: '#/components/parameters/WatchlistIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeywordWatchlistInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeywordWatchlist'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
     patch:
@@ -2604,7 +2673,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MfaSetup'}
-        '400': {description: Already enrolled, or the challenge is invalid}
+        '400': {description: 'Already enrolled, or the challenge is invalid'}
 
   /api/v1/auth/mfa/setup/confirm/:
     post:
@@ -2686,7 +2755,7 @@ paths:
                 code: {type: string}
       responses:
         '200': {description: 'Turned off: `{"enabled": false}`'}
-        '400': {description: Wrong password or code, or the role requires two-step sign-in}
+        '400': {description: 'Wrong password or code, or the role requires two-step sign-in'}
 
   /api/v1/users/{id}/reset_mfa/:
     post:
@@ -2786,11 +2855,18 @@ paths:
     get:
       tags: [Roles]
       summary: One role assignment (Administrators)
+      description: |
+        Assignments are changed only through `POST /api/v1/user-roles/`, `assign_role`, `revoke` and `set_primary`;
+        this path takes no PUT, PATCH or DELETE (405).
       operationId: getUserRole
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        '200': {description: The assignment}
+        '200':
+          description: The assignment
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserRole'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
 
@@ -3056,6 +3132,10 @@ components:
           items:
             $ref: '#/components/schemas/RoleList'
           readOnly: true
+        mfa_enabled:
+          type: boolean
+          readOnly: true
+          description: Whether two-step sign-in (TOTP) is enrolled
         date_joined:
           type: string
           format: date-time
@@ -3144,6 +3224,42 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/User'
+
+    PaginatedRoleList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleList'
+
+    PaginatedUserRoleList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserRole'
 
     # --- Two-step sign-in and audit (22 November 2026) ---
     MfaChallenge:
@@ -3834,14 +3950,24 @@ components:
           minimum: 1
           maximum: 500
           default: 50
+          description: >-
+            Upper bound, divided among the news categories (each gets this number divided by the number of
+            categories) and likewise among the news keywords; each category or keyword fetches at most 10 articles
+            (one page).
         max_posts_per_keyword:
           type: integer
           minimum: 1
           maximum: 500
           default: 100
+          description: >-
+            Accepted and stored, but it does not limit the search: each keyword fetches one page per platform, whose
+            size the BeeSoft Social API decides.
         enable_enrichment:
           type: boolean
           default: true
+          description: >-
+            Requests the enrichment step; it is skipped while the platform-wide `ENRICHMENT_ENABLED` is off (the
+            default).
 
     FlowTerminateRequest:
       type: object
@@ -3935,11 +4061,6 @@ components:
         listening_session:
           type: string
           format: uuid
-        schedule:
-          type: string
-          format: uuid
-          nullable: true
-          description: UUID of the FlowSchedule that triggered this execution. Null for manual initiations.
         created_at:
           type: string
           format: date-time
@@ -4765,6 +4886,10 @@ components:
           $ref: '#/components/schemas/FlowType'
         status:
           $ref: '#/components/schemas/FlowStatus'
+        config:
+          type: object
+          additionalProperties: true
+          description: The configuration the flow was started with (the FlowInitiateRequest fields)
         article_count:
           type: integer
         post_count:
@@ -5693,6 +5818,8 @@ components:
           enum: [healthy]
         version:
           type: string
+          description: The API's version (`info.version`, 1.0.0), not the deployed release
+          example: 1.0.0
 
     MessageResponse:
       type: object
