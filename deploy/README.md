@@ -237,9 +237,11 @@ under Sentinel's deploy lock, is the only writer of `sites.d`. Every deploy, and
    plain host listed in `SENTINEL_EDGE_EXTRA_SITES` ([`deploy.env`](deploy.env), part of this kit, reviewed like code),
    that holds nothing but `reverse_proxy` to that entry's own `alias:port` (optionally with
    `transport http { keepalive <time> }`) and `request_body { max_size <size> }`: one directive per line, whole-line
-   comments only. Global options, snippets, imports, placeholders, quotes, any other directive or upstream, a symbolic
-   link, a file over 4 KB or one named `sentinel.caddy` are refused: the reason is printed, the file is moved to
-   `/opt/edge/rejected/` and never reaches EFMS's Caddy, and the run goes on with the other site files.
+   comments only, held to the same characters as the directives (Caddy expands a `{$VAR}` placeholder even inside a
+   comment, across lines). Global options, snippets, imports, placeholders, quotes, backslashes, control characters
+   other than tab and line feed, any other directive or upstream, a symbolic link, a file over 4 KB or one named
+   `sentinel.caddy` are refused: the reason is printed, the file is moved to `/opt/edge/rejected/` and never reaches
+   EFMS's Caddy, and the run goes on with the other site files.
 2. The complete new configuration (EFMS's Caddyfile with the import, the live site files, the accepted handed-over
    files over them, a freshly rendered `sentinel.caddy`) is staged and loaded in throwaway containers (no network),
    with the environment of the running Caddy and with the one compose would give a new one. If it does not load with
@@ -268,8 +270,7 @@ mode**: such a run changes nothing of EFMS's and never recreates its Caddy; when
 update) it stops before step 4, says so and leaves the handed-over files pending, and Sentinel's operator puts the
 hook back with `bash dc.sh edge` (a change to EFMS's files, and possibly one recreate of its Caddy). Even so, the other
 service's deploy may **reload** EFMS's Caddy: whenever its site file changed, and always on the first run after this
-kit's upgrade (no `sites.applied` stamp yet). Sentinel's kit-only release (below) predates the reload-only mode: with
-it on the host, the other kit's run is a plain `dc.sh edge --no-wait`, which also puts a missing hook back.
+kit's upgrade (no `sites.applied` stamp yet). Sentinel's kit-only release (below) has the reload-only mode too.
 `dc.sh edge` fails when it refused a handed-over file; a Sentinel deploy only reports it. To stop serving another
 service's site: move its file from `sites.d` to `/opt/edge/backups/`, then `bash dc.sh edge --no-wait` (a validated
 reload).
@@ -290,30 +291,39 @@ Every step on the server needs explicit approval when it is reached, after the g
 Officer has been sent (G0), `social-api.beesoft.com.ng` resolves to the host (DNS), and the read-only host checks are
 done (G1). The service's side is in its own repository's `deploy/README.md`.
 
-1. **Sentinel's kit-only release:** the generalised `ensure_edge` (commit `cf7c9419`) on the code before the move
-   (backend `12c1f115`, console `cbbc1017`), so that the front door can take the service's site before Sentinel
-   depends on it. Never from the working trees (they hold the move itself): from two worktrees, laid out under a
-   folder of their own as the two repositories are, so that `deploy.env`'s `SENTINEL_WEB_REPO`
-   (`../../../react_project/project-sentinel-web`) finds the console's without an edit:
+1. **Sentinel's kit-only release:** the generalised `ensure_edge` on the code before the move (console `cbbc1017`),
+   so that the front door can take the service's site before Sentinel depends on it. It is built from the local
+   branch `release/kit-only` (never pushed; at `74596a2`): backend `12c1f115`, `cf7c9419` cherry-picked, and one
+   commit, "Deploy kit: edge hand-over fixes for the kit-only release", with the front-door parts of the later kit
+   fixes: the vetting of control characters and of comment lines (the same characters as directives), the rollback
+   of a failed reload or recreate that refuses the handed-over files and tries once more without them, the
+   reload-only mode (`dc.sh edge --no-hook-repair`, which the service's hand-over uses), and a stage that stays
+   private (only the Caddyfile and site files it validates are readable to the validation container). It has none of
+   the key transport (`merge_keys`, the BeeSoft Social API client key), the retired keys or the compose changes: those
+   come with step 4. Its `deploy/tests/edge-rehearsal.sh` passed in full on that branch (133 passed, 0 failed, on
+   2 December 2026), and its scripts are shellcheck-clean. Never from the working trees (they hold the move itself):
+   from two worktrees, laid out under a folder of their own as the two repositories are, so that `deploy.env`'s
+   `SENTINEL_WEB_REPO` (`../../../react_project/project-sentinel-web`) finds the console's without an edit:
 
    ```bash
    # in the backend repository
    R="$HOME/Code/release/kit-only"   # any new folder
    B="$R/python_project/project_sentinel/project_sentinel" W="$R/react_project/project-sentinel-web"
-   git worktree add -b release/kit-only "$B" 12c1f115 && git -C "$B" cherry-pick cf7c9419
+   git worktree add "$B" release/kit-only
    git -C ../../../react_project/project-sentinel-web worktree add --detach "$W" cbbc1017   # SENTINEL_WEB_REPO
-   cd "$B" && bash deploy/make_bundle.sh | tail -n 1   # sentinel-<backend>-cbbc1017.tar.gz: stop if it ends in -dirty
+   cd "$B" && bash deploy/tests/edge-rehearsal.sh | tail -n 1   # Docker on the Mac; 133 passed, 0 failed
+   bash deploy/make_bundle.sh | tail -n 1              # sentinel-<backend>-cbbc1017.tar.gz: stop if it ends in -dirty
    bash deploy/deploy.sh staging                       # no --keys: the server keeps the provider keys it reads
    ```
 
    This release reads the provider keys, which staging still holds; it takes no keys file (staging is installed).
-   It carries `cf7c9419` only: the later kit fixes (among them the reload-only mode of `dc.sh edge`) come with step 4.
    Its SBOMs land in the worktree's `compliance/evidence/releases/<version>/`: copy them into this repository's. Keep
    both worktrees until step 5 is done: they are the rollback (above), then `git worktree remove` them.
 2. **The BeeSoft Social API**, from its repository: `bash deploy/clients.sh issue sentinel-staging --into
-   <this repository>/.env.staging`, then its `deploy.sh`. Its hand-over runs this kit's `dc.sh edge`; with the
-   kit-only release on the host that is a plain `dc.sh edge --no-wait` (no reload-only mode), so run it soon after
-   step 1, while the hook is known to be in place. Pass: `curl -fsS https://social-api.beesoft.com.ng/healthz`.
+   <this repository>/.env.staging`, then its `deploy.sh`. Its hand-over runs this kit's
+   `dc.sh edge --no-wait --no-hook-repair` (the kit-only release has the reload-only mode): if the hook is missing it
+   stops and the site stays pending, until Sentinel's operator puts the hook back with `bash dc.sh edge`, which also
+   applies it. Pass: `curl -fsS https://social-api.beesoft.com.ng/healthz`.
 3. **Staging's keys file**, `.env.staging` (`chmod 600`): the email keys (`EMAIL_BACKEND`, `RESEND_API_KEY`,
    `DEFAULT_FROM_EMAIL`, `ALERT_NOTIFICATION_EMAILS`, copied from `.env`) and the client key from step 2. A per-task
    model choice in the server's `sentinel.env` (read its names only: `sed -n 's/=.*//p' state/sentinel.env`)

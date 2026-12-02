@@ -529,8 +529,9 @@ edge_validate() {
 # Site files handed over by other BeeSoft services' kits, vetted before they come near EFMS's Caddy (Caddy's own
 # validation checks syntax, not intent). Accepted: exactly one site block, for one plain host on EDGE_EXTRA_SITES, that
 # holds only `reverse_proxy <that host's alias:port>` (optionally with `transport http { keepalive <time> }`) and
-# `request_body { max_size <size> }`, one directive per line, brace on the same line; whole-line comments. Anything
-# else is refused: global options, snippets, imports, placeholders, quotes, other directives, other upstreams.
+# `request_body { max_size <size> }`, one directive per line, brace on the same line; whole-line comments, held to the
+# same characters as the rest (Caddy expands a {$VAR} placeholder even in a comment). Anything else is refused: global
+# options, snippets, imports, placeholders, quotes, other directives, other upstreams.
 #   edge_sites vet <file>                      "ok", or the reason (and a failure status)
 #   edge_sites pending <dir> <copies dir>      per *.caddy file of <dir>: "accept <name> <sha256>" (what was read is
 #                                              copied into <copies dir>) or "reject <name> <sha256|-> <reason>"
@@ -584,11 +585,13 @@ def vet(data, sites):
     state, host, seen = "top", None, set()
     for no, raw in enumerate(text.split("\n"), 1):
         line = raw.strip(" \t")
+        at = f"line {no}"
+        # Comment lines too: Caddy replaces {$VAR[:default]} in the file's raw text, comments included, before reading
+        # it, from the '{$' to the next '}' however many lines on, so a comment could swallow lines vetted below.
+        if any(c in line for c in "\"'`\\$<>|;"):
+            return f"{at}: quotes, backslashes, placeholders and heredocs are not allowed (not even in a comment)"
         if not line or line.startswith("#"):
             continue
-        at = f"line {no}"
-        if any(c in line for c in "\"'`\\$<>|;"):
-            return f"{at}: quotes, backslashes, placeholders and heredocs are not allowed"
         t = line.split()
         if state in ("top", "done"):
             if t[0] == "{":
@@ -792,7 +795,9 @@ edge_stage() {   # <stage> <accepted>
   render_site > "$stage/sites.d/sentinel.caddy"
   cp "$EFMS_CADDYFILE" "$stage/Caddyfile"
   grep -Eq "$IMPORT_RE" "$stage/Caddyfile" || printf '\nimport /etc/caddy/sites.d/*.caddy\n' >> "$stage/Caddyfile"
-  chmod -R a+rX "$stage"
+  # Only what the validation containers mount: the stage itself stays private (mktemp's 0700), and with it the copies
+  # of EFMS's Caddy environment (env.running, env.compose), which only the docker client reads.
+  chmod -R a+rX "$stage/Caddyfile" "$stage/sites.d"
 }
 
 # Does the staged configuration load, with the running Caddy's environment and with the one compose would give a new one?

@@ -87,6 +87,22 @@ efms_answers() { caddy_up "$1"; }
 
 reloads() { if [ -f "$T/reloads" ]; then wc -l < "$T/reloads" | tr -d ' '; else echo 0; fi; }
 served()  { command docker exec "$CID" wget -q -O - http://127.0.0.1:2019/config/ | grep -q "\"$1\""; }
+upstreams_of() {   # upstreams_of <host>: the upstreams the front door's routes for that host dial, space-separated
+  command docker exec "$CID" wget -q -O - http://127.0.0.1:2019/config/ | python3 -c '
+import json, sys
+dials = set()
+def walk(o):
+    if isinstance(o, dict):
+        dials.update([o["dial"]] if "dial" in o else [])
+        o = list(o.values())
+    for v in o if isinstance(o, list) else []:
+        walk(v)
+for server in json.load(sys.stdin)["apps"]["http"]["servers"].values():
+    for route in server.get("routes", []):
+        if any(sys.argv[1] in m.get("host", []) for m in route.get("match", [])):
+            walk(route.get("handle", []))
+print(" ".join(sorted(dials)))' "$1"
+}
 logged()  { grep -q -- "$2" "$T/$1.log"; }
 stamp_matches() { [ "$(cat "$EDGE_STAMP")" = "$(edge_sites digest "$EDGE_SITES")" ]; }
 efms_untouched() { cmp -s "$EFMS_CADDYFILE" "$T/efms-caddyfile.before"; }
@@ -101,7 +117,7 @@ compose_calls() { { grep '^efms_dc up' "$T/efms_dc.log" 2>/dev/null || true; } |
 
 bsa_site() {   # bsa_site <host> <max_size>: the shape of the BeeSoft Social API kit's site file
   cat <<EOF
-# BeeSoft Social API: https://$1 (written by its kit; applied by Project Sentinel's ensure_edge)
+# BeeSoft Social API: https://$1 (written by its kit, applied by the ensure_edge of Project Sentinel)
 $1 {
 	request_body {
 		max_size $2
@@ -114,6 +130,12 @@ $1 {
 }
 EOF
 }
+# A pair that, before comments were held to the same characters, passed the vetting file by file and still sent one
+# allowed host's traffic to another's upstream: Caddy expands {$VAR[:default]} in the raw text, comments included, from
+# the '{$' to the next '}' over line breaks, and carries a block left open at the end of one imported file into the next.
+# Loaded together they route social-api.rehearsal.test to other-service:9000, and other.rehearsal.test disappears.
+cross_host_t() { printf 'social-api.rehearsal.test {\n\t# {$X\n\treverse_proxy beesoft-social-api:8080\n\t# }\n\t# {$W\n}\n'; }
+cross_host_u() { printf '# {$Y\nother.rehearsal.test {\n\t# :\n\treverse_proxy other-service:9000\n\t# }\n# }\n}\n'; }
 handover() {   # handover <name> < site file: as a kit does it, written under a temporary name, then renamed into place
   cat > "$EDGE_PENDING/.$1.tmp"
   mv "$EDGE_PENDING/.$1.tmp" "$EDGE_PENDING/$1"
@@ -155,6 +177,15 @@ site $'\treverse_proxy beesoft-social-api:8080 {\n\t\ttransport http {\n\t\t\tke
 site $'\treverse_proxy beesoft-social-api:8080\n\treverse_proxy beesoft-social-api:8080' | vet_case refuse "reverse_proxy twice"
 site $'\trequest_body {\n\t\tmax_size 2MB\n\t}' | vet_case refuse "no reverse_proxy"
 site $'\treverse_proxy {$UPSTREAM}' | vet_case refuse "a placeholder upstream"
+# Comments are held to the same characters: Caddy expands {$VAR[:default]} before it reads comments, across lines.
+site $'\t# {$NOPE\n\treverse_proxy beesoft-social-api:8080\n\t# }' \
+  | vet_case refuse "a placeholder begun in a comment ('# {\$NOPE' ... '# }' would swallow the reverse_proxy)"
+cross_host_t | vet_case refuse "cross-host pair, first file (its proxy and closing brace swallowed by comments)"
+cross_host_u | vet_case refuse "cross-host pair, second file (continues the first file's open block)"
+for c in '"' "'" '`' '\' '<<EOF' '|' ';' '>'; do
+  site "$(printf '\t# a comment with %s in it\n\treverse_proxy beesoft-social-api:8080' "$c")" \
+    | vet_case refuse "$c in a comment"
+done
 site $'\treverse_proxy localhost:2019' | vet_case refuse "an upstream other than the host's own (Caddy's admin API)"
 site $'\treverse_proxy other-service:9000' | vet_case refuse "another allowed host's upstream"
 site $'\treverse_proxy beesoft-social-api:8080 # trailing comment' | vet_case refuse "a comment after a directive"
@@ -210,6 +241,13 @@ check "a badly named file is ignored, with a warning" \
   sh -c "! grep -q Bad_Name '$T/pending.out' && grep -q 'Bad_Name.caddy ignored' '$T/pending.err'"
 check "a file still being written (not .caddy) is ignored" sh -c "! grep -q half-written '$T/pending.out'"
 check "only the accepted file is copied" test "$(find "$C" -type f | wc -l | tr -d ' ')" = 1
+P2="$T/p2" C2="$T/p2-copies"
+mkdir -p "$P2" "$C2"
+cross_host_t > "$P2/t.caddy"
+cross_host_u > "$P2/u.caddy"
+edge_sites pending "$P2" "$C2" > "$T/pending2.out"
+check "the cross-host pair: both files refused, neither copied" sh -c "grep -q '^reject t.caddy .*(not even in a comment)' \
+  '$T/pending2.out' && grep -q '^reject u.caddy .*(not even in a comment)' '$T/pending2.out' && [ -z \"\$(ls -A '$C2')\" ]"
 
 section "4. edge_prune_backups keeps the last 10 copies of sites.d"
 mkdir -p "$EDGE_DIR/backups"
@@ -219,8 +257,25 @@ check "10 left, the newest" sh -c "[ \$(find '$EDGE_DIR/backups' -maxdepth 1 -na
   && [ -d '$EDGE_DIR/backups/sites.d.20260101T000021Z.x' ] && [ ! -d '$EDGE_DIR/backups/sites.d.20260101T000011Z.x' ]"
 rm -rf "$EDGE_DIR/backups"
 
-# --- 5. ensure_edge against the stand-in front door ---------------------------------------------------------------
-section "5. ensure_edge against a stand-in front door ($IMAGE on internal network $NET)"
+section "5. edge_stage widens only what the validation containers mount (under umask 077, as deploy.sh runs it)"
+S="$(umask 077 && mktemp -d)"
+( umask 077
+  mkdir -p "$S/pending"
+  printf 'EFMS_HOSTNAME=efms.rehearsal.test\n' > "$S/env.running"
+  printf 'EFMS_HOSTNAME=efms.rehearsal.test\n' > "$S/env.compose"
+  printf 'other.rehearsal.test {\n\treverse_proxy other-service:9000\n}\n' > "$S/pending/other.caddy"
+  edge_stage "$S" "other.caddy:-" )
+mode_of() { ls -ld "$1" | cut -c1-10; }
+check "the stage folder stays private (drwx------)" test "$(mode_of "$S")" = drwx------
+check "the copies of EFMS's Caddy environment stay owner-only (-rw-------)" \
+  sh -c "[ \"\$(ls -l '$S/env.running' | cut -c1-10)\" = -rw------- ] && [ \"\$(ls -l '$S/env.compose' | cut -c1-10)\" = -rw------- ]"
+check "the Caddyfile and sites.d (with the accepted and the rendered site files) are readable to all" \
+  sh -c "[ -f '$S/sites.d/other.caddy' ] && [ -f '$S/sites.d/sentinel.caddy' ] && [ -z \"\$(find '$S/Caddyfile' '$S/sites.d' \
+  \( -type f ! -perm -004 \) -o \( -type d ! -perm -005 \))\" ]"
+rm -rf "$S"
+
+# --- 6. ensure_edge against the stand-in front door ---------------------------------------------------------------
+section "6. ensure_edge against a stand-in front door ($IMAGE on internal network $NET)"
 command docker image inspect "$IMAGE" >/dev/null 2>&1 || command docker pull -q "$IMAGE" >/dev/null
 command docker network create --internal "$NET" >/dev/null
 CID="$(command docker run -d --name "$NET-caddy" --network "$NET" -e EFMS_HOSTNAME=efms.rehearsal.test \
@@ -356,6 +411,24 @@ check "i4: the hook back: the pending file is applied" \
   sh -c "[ '$RC' = 0 ] && cmp -s '$EDGE_SITES/beesoft-social-api.caddy' '$T/v6.caddy' && [ ! -e '$EDGE_PENDING/beesoft-social-api.caddy' ]"
 run_edge i5 --bogus
 check "i5: an unknown option is refused" test "$RC" != 0
+
+echo "  j. the cross-host pair handed over together, each in place of a live file (placeholders begun in comments)"
+reloads_before="$(reloads)" before="$(edge_sites digest "$EDGE_SITES")"
+rejected_before="$(find "$EDGE_REJECTED" -type f | wc -l | tr -d ' ')"
+cross_host_t | handover beesoft-social-api.caddy
+cross_host_u | handover other.caddy
+run_edge j
+check_rc j "j: ensure_edge succeeds without them"
+check "j: both refused by the vetting, with the reason" sh -c "grep -q 'REFUSED .*beesoft-social-api.caddy: .*(not even in a comment)' \
+  '$T/j.log' && grep -q 'REFUSED .*other.caddy: .*(not even in a comment)' '$T/j.log'"
+check "j: both moved to rejected/" sh -c "[ \$(find '$EDGE_REJECTED' -type f | wc -l) -eq $((rejected_before + 2)) ] \
+  && [ ! -e '$EDGE_PENDING/beesoft-social-api.caddy' ] && [ ! -e '$EDGE_PENDING/other.caddy' ]"
+check "j: sites.d unchanged, no reload" sh -c "[ '$(edge_sites digest "$EDGE_SITES")' = '$before' ] && [ '$(reloads)' = '$reloads_before' ]"
+own_upstreams() {
+  [ "$(upstreams_of social-api.rehearsal.test)" = beesoft-social-api:8080 ] \
+    && [ "$(upstreams_of other.rehearsal.test)" = other-service:9000 ]
+}
+check "j: the front door still sends each host to its own upstream only" own_upstreams
 
 echo "  h. throughout"
 check "h: EFMS's Caddyfile was never changed by the kit" efms_untouched
