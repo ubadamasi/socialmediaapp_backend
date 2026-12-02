@@ -244,6 +244,8 @@ Researched: 2026-11-22. These are research notes for drafting, not legal advice.
 
 ## 7. Providers currently used by the platform (prices read 2026-11-22)
 
+**2026-12-02:** since this date (C-02 CL-42) the platform's code reaches the providers in 7.1 to 7.4 only through the BeeSoft Social API, which calls them on BeeSoft's accounts as BeeSoft's sub-processors (Apify, 7.4, not at all while the service refuses scraping) (implemented and verified locally; staging runs the earlier release until it is deployed); Resend (7.5) is still called directly.
+
 ### 7.1 API Direct (apidirect.io): X and Instagram post search
 
 | Fact | Tag | Src |

@@ -68,10 +68,15 @@ search term (checked for the run's keyword), no post or article text, no prompt 
 baseline (`compliance/evidence/ai-eval/2026-12-02_bsa-ai-1/`):
 
 - **Accuracy:** 98.8%, macro-F1 0.988, 80 of 80 posts answered.
-- **Drift:** the same label as the baseline for 80 of 80 posts; PSI 0.000.
+- **Drift (seed set):** the same label as the baseline for 80 of 80 posts; PSI 0.000.
 - **Repeatability:** 100%.
-- **Fairness:** the ethnicity and state flip rates are below target, with no systematic flips. This is the same
-  pattern as the baseline.
+- **Fairness (counterfactual set, 160 variants, 2 passes):**
+  - No systematic flips in any dimension, and no benign variant flagged.
+  - Three of the five dimensions are below the proposed target, each on the largest gap between group means (target
+    at most 0.10): ethnicity 0.223, state 0.162, party 0.106. Religion (0.014) and gender (0.052) meet it.
+  - Self-consistency between the two passes: 86.9%.
+  - In the 22 November baseline, all five dimensions were below target, with one systematic flip (gender). See the
+    report for the flip rates per pass.
 
 ## 6. Security scans
 
